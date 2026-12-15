@@ -6,9 +6,7 @@ function agentId(provider) {
 }
 
 function remainingColor(percent) {
-  return percent >= 90 ? '#a6e3a1' : percent >= 70 ? '#94e2d5'
-    : percent >= 50 ? '#89dceb' : percent >= 30 ? '#74c7ec'
-    : percent >= 20 ? '#f9e2af' : percent >= 10 ? '#fab387' : '#f38ba8'
+  return percent < 10 ? 'urgent' : percent < 20 ? 'warning' : ''
 }
 
 function pace(used, remaining, duration) {
@@ -18,7 +16,7 @@ function pace(used, remaining, duration) {
     : delta >= 20 ? 2 : delta >= 7 ? 1 : 0
   return {
     balanceStep: step,
-    color: step === -2 ? '#f38ba8' : step === -1 ? '#fab387'
+    color: step === -2 ? 'urgent' : step === -1 ? 'warning'
       : step > 0 && duration === 7 * day ? '#cba6f7' : '#a6e3a1',
   }
 }
@@ -116,7 +114,6 @@ function readRecord(provider, record, now) {
     if (remaining > 0) {
       win.resetText = countdown(remaining)
       win.resetAtText = resetAt(new Date(reset), remaining)
-      win.resetColor = remainingColor(Math.round(100 * (1 - remaining / duration)))
       data[weekly ? 'weeklyPace' : 'sessionPace'] = pace(limit.percent, remaining, duration)
     }
     if (weekly) data.windows.push(win)
@@ -136,7 +133,7 @@ function readRecord(provider, record, now) {
  * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale).
  * - windows (sessions before weekly): kind ('session'|'weekly'), durationMs, resetsInMs
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
- *   resetColor (empty strings without a future reset), nudge (boolean).
+ *   resetColor (always plain), nudge (boolean).
  * - sessionPace, weeklyPace: null or {balanceStep: -2..2, color}; extraLines: string[].
  * - resetCredits: null or {count, expiryText, expiryColor}; empty strings without near expiry.
  */

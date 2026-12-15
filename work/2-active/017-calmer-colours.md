@@ -11,7 +11,7 @@ Dependencies: none new
 
 ## Steps
 
-- [ ] Colour roles in `Usage.js` (remaining, reset, expiry, pace) with unit tests watched failing first.
+- [x] Colour roles in `Usage.js` (remaining, reset, expiry, pace) with unit tests watched failing first.
 - [ ] QML maps roles to `Commons.Color.warning`/`urgent`/plain text in `HoverCard.qml`, `ProviderItem.qml`, `SettingsPopup.qml`, `PaceGauge.qml`.
 - [ ] Design docs and the pace decision updated; hover renders checked.
 

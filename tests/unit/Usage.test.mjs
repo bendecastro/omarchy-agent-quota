@@ -26,13 +26,20 @@ test('active limits only, ordered shortest first with model limits separate and 
   assert.match(short.resetAtText, /^\d\d:\d\d$/)
   assert.equal(week.label, 'Weekly')
   assert.equal(week.left, 65)
-  assert.equal(week.color, '#89dceb')
+  assert.equal(week.color, '')
   assert.equal(week.resetText, '3d12h')
-  assert.equal(week.resetColor, '#89dceb')
+  assert.equal(week.resetColor, '')
   assert.match(week.resetAtText, /\w{3}.*\d\d:\d\d/)
   assert.match(data.extraLines[0], /Fable Weekly.*65%/)
   assert.equal(data.sessionPace.color, '#a6e3a1')
   assert.equal(data.weeklyPace.color, '#cba6f7')
+})
+
+test('reset countdowns stay plain even at the start of a window', () => {
+  for (let hours = 1; hours <= 168; hours++) {
+    const data = read({ limits: [{ ...weekly, resetsAt: after(hours) }] })
+    assert.equal(data.windows[0].resetColor, '')
+  }
 })
 
 test('every whole percent left at half time maps to its balance step, colour and severity', () => {
@@ -41,9 +48,10 @@ test('every whole percent left at half time maps to its balance step, colour and
     const left = 100 - used
     const step = left <= 30 ? -2 : left <= 43 ? -1 : left < 57 ? 0 : left < 70 ? 1 : 2
     assert.equal(data.windows[0].left, left)
+    assert.equal(data.windows[0].color, left >= 20 ? '' : left >= 10 ? 'warning' : 'urgent')
     assert.equal(data.status, left <= 10 ? 'critical' : left <= 25 ? 'warning' : 'normal')
     assert.equal(data.weeklyPace.balanceStep, step)
-    assert.equal(data.weeklyPace.color, ['#f38ba8','#fab387','#a6e3a1','#cba6f7','#cba6f7'][step + 2])
+    assert.equal(data.weeklyPace.color, ['urgent','warning','#a6e3a1','#cba6f7','#cba6f7'][step + 2])
     assert.equal(data.sessionPace, null)
   }
   const exhausted = read({ limits: [{ ...session, label: '5h window', percent: 1, resetsAt: after(.25) }] })
@@ -77,7 +85,7 @@ test('available credits from any provider show, with expiry below fifteen days',
   const credits = read({ resetCredits }).resetCredits
   assert.equal(credits.count, 2)
   assert.equal(credits.expiryText, '5d')
-  assert.equal(credits.expiryColor, '#74c7ec')
+  assert.equal(credits.expiryColor, '')
   assert.equal(read({ resetCredits }, 'claude').resetCredits.count, 2)
   assert.equal(read({ resetCredits: { available: 0 } }).resetCredits, null)
   assert.equal(read({ resetCredits: { ...resetCredits, nextExpiresAt: after(360) } }).resetCredits.expiryText, "")
