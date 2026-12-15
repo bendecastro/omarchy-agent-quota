@@ -1,8 +1,22 @@
-function move(rows, current, dx, dy) {
+function move(rows, current, dx, dy, goal, centerX) {
   var row = rows.findIndex(line => line.includes(current))
   var column = rows[row].indexOf(current)
   var target = rows[(row + dy + rows.length) % rows.length]
-  return target[dy ? Math.min(column, target.length - 1) : (column + dx + target.length) % target.length]
+  if (!dy) return target[(column + dx + target.length) % target.length]
+  var preferred = goal || current
+  var match = target.find(item => preferred.action !== undefined && item.action === preferred.action)
+  if (match) return match
+  var nearest = target[Math.min(column, target.length - 1)]
+  if (!centerX || !Number.isFinite(preferred.x)) return nearest
+  var distance = Infinity
+  for (var item of target) {
+    var gap = Math.abs(centerX(item) - preferred.x)
+    if (gap < distance) {
+      nearest = item
+      distance = gap
+    }
+  }
+  return nearest
 }
 
 function rows(groups) {

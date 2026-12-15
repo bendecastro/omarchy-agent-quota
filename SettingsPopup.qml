@@ -211,12 +211,20 @@ KeyboardPanel {
   readonly property var cursorRows: PanelCursor.rows([headerControls, settingsTab])
   readonly property Item cursorTarget: PanelCursor.target(cursorRows, cursorRow, cursorAction)
 
-  function pointCursor(control) {
+  property var cursorGoal: null
+
+  function centerX(control) {
+    return control.mapToItem(headerControls, control.width / 2, 0).x
+  }
+
+  function pointCursor(control, goal) {
+    cursorGoal = goal || null
     cursorRow = control.cursorRow
     cursorAction = control.action
   }
 
   function resetCursor() {
+    cursorGoal = null
     cursorRow = "header"
     cursorAction = activeTab
   }
@@ -233,8 +241,9 @@ KeyboardPanel {
     }
     onMoveRequested: (dx, dy) => {
       if (!root.cursorTarget) return
-      var next = PanelCursor.move(root.cursorRows, root.cursorTarget, dx, dy)
-      root.pointCursor(next)
+      var current = root.cursorTarget
+      var goal = dy ? root.cursorGoal || { action: current.action, x: root.centerX(current) } : null
+      root.pointCursor(PanelCursor.move(root.cursorRows, current, dx, dy, goal, root.centerX), goal)
     }
     onActivateRequested: if (root.cursorTarget && root.cursorTarget.enabled) root.cursorTarget.clicked()
     onTabRequested: root.setActiveTab(root.activeTab === "overview" ? "settings" : "overview")

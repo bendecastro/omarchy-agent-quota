@@ -16,7 +16,7 @@ Keep the keyboard target distinct from hover and selection with `CursorButton`â€
 Use `Style.focusStateColor` at full strength because the shellâ€™s focus border alpha defaults to the same faint value as hover.
 Opening or switching tabs puts the cursor on the active tab.
 Tab and Shift+Tab switch Overview and Settings; Esc closes.
-Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, clamping the column to the last available control.
+Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, remembering the starting action and horizontal centre across rows. Each row selects the same action if present, otherwise the nearest centre, or the clamped column if positions are unavailable.
 Hovering or clicking moves the cursor to that button. Enter or Space invokes the same click action as the pointer.
 [PanelCursor.js](../../PanelCursor.js) visits visible, enabled buttons and visible disabled reorder arrows in layout order; adjacent buttons with the same `cursorRow` form a row.
 At either end of the provider list, the cursor stays on the newly disabled arrow. Enter and Space do nothing there.

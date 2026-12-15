@@ -76,3 +76,49 @@ test('visible reorder arrows stay targeted at both limits but disabled arrows ne
     assert.equal(moves, Number(visible && enabled))
   }
 })
+
+test('vertical moves keep common actions even when a provider lacks arrows', () => {
+  const codex = ['up', 'down', 'on', 'auto', 'off'].map((action, x) => ({ action, x }))
+  const grok = ['on', 'auto', 'off'].map((action, x) => ({ action, x }))
+  for (const [from, to] of [[codex, grok], [grok, codex]]) {
+    for (const button of from.filter(b => to.some(t => t.action === b.action))) {
+      for (const dy of [-1, 1]) {
+        assert.equal(cursor.move([from, to], button, 0, dy, button, item => item.x).action, button.action)
+      }
+    }
+  }
+})
+
+test('without a matching action, vertical moves minimize distance to the preferred centre', () => {
+  const logo = [{ action: 'left', x: 120 }, { action: 'center', x: 180 }]
+  for (let x = 0; x <= 240; x++) {
+    const auto = { action: 'auto', x }
+    const next = cursor.move([[auto], logo], auto, 0, 1, auto, item => item.x)
+    assert.equal(Math.abs(next.x - x), Math.min(...logo.map(item => Math.abs(item.x - x))))
+  }
+})
+
+test('crossing a toggle keeps the original action and centre for later rows', () => {
+  const popup = readFileSync(new URL('./SettingsPopup.qml', import.meta.url), 'utf8')
+  const handler = popup.match(/onMoveRequested: ([\s\S]*?\n    })/)[1]
+  const provider = ['up', 'down', 'on', 'auto', 'off'].map((action, i) => ({ action, x: i * 50 }))
+  const toggle = { action: 'toggle', x: 40 }
+  const session = ['full', 'bar', 'off'].map((action, i) => ({ action, x: 100 + i * 50 }))
+  const root = {
+    cursorRows: [provider, [toggle], session], cursorTarget: provider[3], cursorGoal: null,
+    centerX: item => item.x,
+    pointCursor(item, goal) { this.cursorTarget = item; this.cursorGoal = goal },
+  }
+  const move = vm.runInNewContext(`(${handler})`, { root, PanelCursor: cursor })
+  move(0, 1)
+  assert.equal(root.cursorTarget, toggle)
+  move(0, 1)
+  assert.equal(root.cursorTarget, session[1])
+  move(0, -1)
+  move(0, -1)
+  assert.equal(root.cursorTarget, provider[3])
+  move(1, 0)
+  move(0, 1)
+  move(0, 1)
+  assert.equal(root.cursorTarget, session[2])
+})
