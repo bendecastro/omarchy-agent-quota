@@ -9,3 +9,4 @@ Last reviewed: 2026-12-15 (4 ideas)
 - When the GitHub remote exists, add a repo-specific allow rule to `~/.config/agent-concepts/publish.yaml` (owner pushes that change).
 - Before publishing: check asset licences for provider logos, and meet the Omarchy plugin library's requirements.
 - When omacom/omarchy#18567 (Claude banked resets in usage records) ships in an Omarchy release, check Claude's reset credits appear on the bar; the PR also lists reset kinds (full, Fable) that the hover card could show.
+- Tidy root (owner option 1): move *.test.mjs to tests/, glossary.md to docs/ after 010/012 merge.
