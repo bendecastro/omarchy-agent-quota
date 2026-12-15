@@ -1,0 +1,49 @@
+# Which control should I reuse?
+
+## Shell controls
+
+Use `qs.Ui` controls rather than importing `QtQuick.Controls` in plugin QML.
+The shell implementations live in `/usr/share/omarchy/shell/Ui/` under the component names below.
+
+- `BarWidget` hosts the strip; `PopupCard` hosts both anchored overlays.
+- `PanelSectionHeader` labels settings groups; `PanelSeparator` divides groups, providers and hover sections.
+- `Button` supplies hover and selected states for actions, tabs and choices; `ToggleSwitch` displays binary state.
+- The plugin does not opt into `Button.focusable` (Tab and keyboard activation), define a keyboard cursor or add explicit accessibility names.
+
+## Pointer actions
+
+Use `qs.Ui` Button or ToggleSwitch rather than adding a `MouseArea` for another action.
+The three existing hit areas belong to the pill, empty strip and whole toggle row described below.
+
+## Bar and pills
+
+[BarWidget.qml](../../BarWidget.qml) repeats the plugin's [ProviderItem.qml](../../ProviderItem.qml) for enabled providers, including Auto pills that may be hidden.
+Left-click opens Overview, right-click opens Settings and middle-click requests a refresh for that provider.
+When no pill is visible, the one-off `fallbackBox` draws a shape and uses the bar tooltip to explain the left-click destination: Overview for Auto-hidden providers, Settings if none are enabled.
+Right-click on the fallback always opens Settings.
+
+- Reuse the pill's inline `ProviderIcon` for left or centre placement and `WindowLabel` for percentages and parenthesised countdowns on either side.
+- With no displayed windows the pill shows a dim dash for Idle and a question mark otherwise.
+- Provider logos come from `assets/<provider>.svg`; popup rows use their own `Image` instances, not the pill's inline component.
+
+## Hover card and overview
+
+[HoverCard.qml](../../HoverCard.qml) follows the hovered pill; the bar timers delay opening by 260 ms and closing by 180 ms, with a 350 ms warm period for quick return.
+The card shows one snapshot with plan, Auto and Stale indicators, windows, reset details, banked reset credits, extra lines and a click hint as applicable.
+[SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings with selected buttons beside Refresh.
+Overview repeats enabled providers, including hidden Auto providers, with compact window rows rather than embedding HoverCard.
+Both views use `statusSummary` locally when windows are absent and [Pace.js](../../Pace.js) for pace wording.
+`Commons.Translations` in BarWidget supplies [English strings](../../i18n/en.json); some hover phrases such as “Resets in” are local literals.
+
+## Pace gauges
+
+Reuse `PaceGauge` in ProviderItem or the local `MiniPaceGauge` in each popup instead of defining another pace gauge.
+These are inline components, not exported controls: the two popup definitions are separate copies.
+Each draws five segments from the centre toward the top for surplus and bottom for deficit; the popup variant is smaller.
+
+## Settings choices
+
+- Reuse `ChoiceButtons` in SettingsPopup for a row of mutually exclusive buttons, as in provider On / Auto / Off.
+- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: 5-hour window, percentages, reset countdowns, provider logo and poll interval.
+- The provider row dims disabled providers and shows reorder buttons only for enabled providers with peers; unavailable directions are disabled and dimmed.
+- The `optionRow` delegate pairs a non-interactive `ToggleSwitch` with one full-row click target for pace bars and banked reset credits.

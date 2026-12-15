@@ -39,9 +39,8 @@ or any case listed under **Stricter ask-cases**; never for taste calls.
 
 ## Pages
 
-<!-- Add one line per page as the project grows: `page.md`: the question it answers. -->
-
-(none yet)
+- [Theme and tokens](theme.md): which roles come from Omarchy and which are local?
+- [Surfaces and controls](controls.md): which shell or plugin part should I reuse?
 
 ## Checks
 
