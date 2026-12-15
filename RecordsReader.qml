@@ -33,7 +33,7 @@ Instantiator {
     for (const provider of enabled) {
       const agent = Usage.agentId(provider)
       if (onlyAgent && agent !== onlyAgent) continue
-      const file = objectAt(model.indexOf(provider))
+      const file = objectAt(Settings.supportedProviders.indexOf(provider))
       file.reload()
       file.text() // Finish the blocking read and deliver loaded/loadFailed before sampling.
       records[agent] = snapshots[provider] || Usage.snapshot(provider, null, Date.now())

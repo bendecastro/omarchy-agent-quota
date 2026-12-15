@@ -13,7 +13,7 @@ test('watch all records but reload only enabled agents for refresh, including Ge
   const Usage = load('Usage.js')
   const providers = [...load('Settings.js').supportedProviders]
   const reader = load('RecordsReader.qml', {
-    Usage, snapshots: {}, model: providers,
+    Usage, Settings: { supportedProviders: providers }, snapshots: {}, model: providers,
     objectAt(i) {
       const provider = providers[i]
       let pending

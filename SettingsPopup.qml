@@ -31,7 +31,6 @@ KeyboardPanel {
     id: shortcutProcess
     running: root.open
     command: ["omarchy-menu-keybindings", "--records"]
-    onStarted: root.shortcutRecords = ""
     stdout: StdioCollector { id: shortcutOutput; waitForEnd: true }
     onExited: (code, status) => {
       root.shortcutRecords = code === 0 && status === 0 ? shortcutOutput.text : ""
