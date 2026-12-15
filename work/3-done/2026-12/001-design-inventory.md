@@ -16,7 +16,7 @@ Dependencies: none new
 
 Review: integrator spot-check (docs and a source-text test only, no behaviour change); fixed one stale line after the poll setting was removed
 Gate: scripts/gate passed on merged tree (2026-12-15)
-Rounds: 0
+Rounds: 0 blocking reviews, 0 replans
 
 ## Outcome
 

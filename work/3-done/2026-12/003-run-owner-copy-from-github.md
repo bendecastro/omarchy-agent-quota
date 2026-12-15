@@ -17,7 +17,7 @@ Dependencies: none new
 
 Review: none (install and config only)
 Gate: scripts/gate passed on tree c9a15b1585c08b5983b9d759163c6f4e0dc51aa9 (2026-12-15)
-Rounds: 0
+Rounds: 0 blocking reviews, 0 replans
 
 ## Outcome
 
