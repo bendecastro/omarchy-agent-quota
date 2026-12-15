@@ -75,7 +75,6 @@ KeyboardPanel {
     return list
   }
 
-  // Rebuilding this Repeater on toggle can move its last cursor row past the other settings.
   readonly property var displayOptions: [
     { key: "showPace", labelKey: "setting.showPace", fallback: "Pace bars" },
     { key: "showResetCredits", labelKey: "setting.showResetCredits", fallback: "Banked reset credits" }
@@ -91,6 +90,9 @@ KeyboardPanel {
     id: control
     required property string cursorRow
     required property string action
+    // A replacement delegate can complete before the old one is destroyed. Prefer the new one.
+    Component.onCompleted: root.cursorButtons = [control, ...root.cursorButtons]
+    Component.onDestruction: root.cursorButtons = root.cursorButtons.filter(button => button !== control)
     hasCursor: root.cursorTarget === control
     onHovered: hovered => { if (hovered) root.pointCursor(control) }
     onClicked: root.pointCursor(control)
@@ -209,27 +211,34 @@ KeyboardPanel {
     return auto.indexOf(id) !== -1 ? "auto" : "on"
   }
 
-  property string cursorRow: "header"
-  property string cursorAction: activeTab
-  readonly property var cursorRows: PanelCursor.rows([headerControls, settingsTab])
-  readonly property Item cursorTarget: PanelCursor.target(cursorRows, cursorRow, cursorAction)
+  property var cursorButtons: []
+  property var cursor: ({ row: "header", action: activeTab, goal: null })
+  readonly property var cursorRows: PanelCursor.layout({
+    activeTab, orderedProviders, enabledProviders, modeChoices, displayOptions,
+    settings: [sessionChoices, numberChoices, countdownChoices, iconChoices].map(group =>
+      ({ row: group.cursorRow, choices: group.choices }))
+  })
+  readonly property Item cursorTarget: buttonFor(PanelCursor.target(cursorRows, cursor.row, cursor.action))
 
-  property var cursorGoal: null
-
-  function centerX(control) {
-    return control.mapToItem(headerControls, control.width / 2, 0).x
+  function buttonFor(item) {
+    return cursorButtons.find(button => button && button.cursorRow === item.row && button.action === item.action) || null
   }
 
-  function pointCursor(control, goal) {
-    cursorGoal = goal || null
-    cursorRow = control.cursorRow
-    cursorAction = control.action
+  function centerX(item) {
+    var button = buttonFor(item)
+    return button ? button.mapToItem(headerControls, button.width / 2, 0).x : NaN
+  }
+
+  function navigate(key) {
+    cursor = PanelCursor.next({ rows: cursorRows, cursor, centerX }, key)
+  }
+
+  function pointCursor(control) {
+    navigate({ row: control.cursorRow, action: control.action })
   }
 
   function resetCursor() {
-    cursorGoal = null
-    cursorRow = "header"
-    cursorAction = activeTab
+    navigate({ row: "header", action: activeTab })
   }
 
   onActiveTabChanged: resetCursor()
@@ -242,12 +251,7 @@ KeyboardPanel {
       target: root
       function onOpenChanged() { if (root.open) root.resetCursor() }
     }
-    onMoveRequested: (dx, dy) => {
-      if (!root.cursorTarget) return
-      var current = root.cursorTarget
-      var goal = dy ? root.cursorGoal || { action: current.action, x: root.centerX(current) } : null
-      root.pointCursor(PanelCursor.move(root.cursorRows, current, dx, dy, goal, root.centerX), goal)
-    }
+    onMoveRequested: (dx, dy) => root.navigate({ dx, dy })
     onActivateRequested: if (root.cursorTarget && root.cursorTarget.enabled) root.cursorTarget.clicked()
     onTabRequested: root.setActiveTab(root.activeTab === "overview" ? "settings" : "overview")
     onCloseRequested: root.close()
@@ -554,13 +558,9 @@ KeyboardPanel {
       delegate: Item {
         id: providerRow
         required property string modelData
-        readonly property int enabledIndex: {
-          var enabled = Array.isArray(root.enabledProviders) ? root.enabledProviders : []
-          return enabled.indexOf(modelData)
-        }
+        readonly property var actions: root.cursorRows.find(line => line[0].row === modelData) || []
         readonly property string mode: root.providerMode(modelData)
         readonly property bool isEnabled: mode !== "off"
-        readonly property int enabledCount: Array.isArray(root.enabledProviders) ? root.enabledProviders.length : 0
 
         width: column.width
         height: 28
@@ -610,30 +610,32 @@ KeyboardPanel {
             cursorRow: providerRow.modelData
             action: "up"
             anchors.verticalCenter: parent.verticalCenter
-            visible: providerRow.isEnabled && providerRow.enabledCount > 1
-            enabled: providerRow.enabledIndex > 0
-            opacity: providerRow.enabledIndex > 0 ? 1.0 : 0.35
+            readonly property var arrow: providerRow.actions.find(item => item.action === action)
+            visible: !!arrow
+            enabled: !!arrow && arrow.enabled
+            opacity: enabled ? 1.0 : 0.35
             text: "\u2191"
             bordered: true
             fontSize: Style.font.caption
             horizontalPadding: Style.space(6)
             verticalPadding: Style.space(2)
-            onClicked: if (providerRow.enabledIndex > 0) root.moveProvider(providerRow.modelData, -1)
+            onClicked: if (enabled) root.moveProvider(providerRow.modelData, -1)
           }
 
           CursorButton {
             cursorRow: providerRow.modelData
             action: "down"
             anchors.verticalCenter: parent.verticalCenter
-            visible: providerRow.isEnabled && providerRow.enabledCount > 1
-            enabled: providerRow.enabledIndex < providerRow.enabledCount - 1
-            opacity: providerRow.enabledIndex < providerRow.enabledCount - 1 ? 1.0 : 0.35
+            readonly property var arrow: providerRow.actions.find(item => item.action === action)
+            visible: !!arrow
+            enabled: !!arrow && arrow.enabled
+            opacity: enabled ? 1.0 : 0.35
             text: "\u2193"
             bordered: true
             fontSize: Style.font.caption
             horizontalPadding: Style.space(6)
             verticalPadding: Style.space(2)
-            onClicked: if (providerRow.enabledIndex < providerRow.enabledCount - 1) root.moveProvider(providerRow.modelData, 1)
+            onClicked: if (enabled) root.moveProvider(providerRow.modelData, 1)
           }
 
           ChoiceButtons {
@@ -691,6 +693,7 @@ KeyboardPanel {
     PanelSeparator {}
 
     ChoiceRow {
+      id: sessionChoices
       cursorRow: "sessionMode"
       label: root.t("setting.sessionMode", "5-hour window")
       choices: [
@@ -703,6 +706,7 @@ KeyboardPanel {
     }
 
     ChoiceRow {
+      id: numberChoices
       cursorRow: "numberMode"
       label: root.t("setting.numberMode", "Percentages")
       current: root.numberMode
@@ -710,6 +714,7 @@ KeyboardPanel {
     }
 
     ChoiceRow {
+      id: countdownChoices
       cursorRow: "countdownMode"
       label: root.t("setting.countdownMode", "Reset countdowns")
       current: root.countdownMode
@@ -719,6 +724,7 @@ KeyboardPanel {
     PanelSeparator {}
 
     ChoiceRow {
+      id: iconChoices
       cursorRow: "iconPosition"
       label: root.t("setting.iconPosition", "Provider logo")
       choices: [
