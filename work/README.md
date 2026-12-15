@@ -31,7 +31,7 @@ Write project-specific notes outside the markers; the script keeps them.
 | 2 | [001-design-inventory](1-ready/001-design-inventory.md) | ready | — | — | The project's existing design is not recorded, so new work can duplicate controls or introduce a second theme. | 0/2 |
 | 3 | [003-run-owner-copy-from-github](1-ready/003-run-owner-copy-from-github.md) | ready | [002-read-omarchy-usage-records](2-active/002-read-omarchy-usage-records.md) | — | The owner should use the plugin exactly as other users will, installed with `omarchy plugin add`, so problems for other users show up on the owner's bar. | 0/3 |
 
-- [Ideas](0-ideas.md): 6, last reviewed 2026-12-15
+- [Ideas](0-ideas.md): 7, last reviewed 2026-12-15
 - [Done](3-done/): 0
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->

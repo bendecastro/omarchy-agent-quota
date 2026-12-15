@@ -16,4 +16,4 @@ The plugin reads those records and never reads credentials or calls provider API
 - Keep calling `~/bin/bc-agent-quota`. Rejected: works only for the owner.
 
 ## Consequences
-The record format (`schemaVersion: 1`) is internal to Omarchy, so the adapter must check the version and fail visibly, and Omarchy updates need a quick check. Grok's banked reset credits are lost (Omarchy reports reset credits for Codex only). Records hold an account email (`accountName`, per-account `email`); the plugin must not display or log it, and tests use made-up records only.
+The record format (`schemaVersion: 1`) is internal to Omarchy, so the adapter must check the version and fail visibly, and Omarchy updates need a quick check. Banked reset credits come only from what Omarchy reports: Codex today; Claude's are in open upstream pull request omacom/omarchy#18567 (same `resetCredits` shape, so the plugin reads them without change once it ships); Grok's are not reported. Records hold an account email (`accountName`, per-account `email`); the plugin must not display or log it, and tests use made-up records only.
