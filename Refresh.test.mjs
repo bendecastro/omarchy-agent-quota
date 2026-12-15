@@ -54,3 +54,42 @@ test('widgets on several monitors share one reservation and one history', () => 
   assert.equal(refresh.claim(shared, records, now + 1000, false).length, 0, 'failed run backoff applies to every monitor')
   assert.equal(refresh.claim(shared, records, now + 600001, false).length, 3)
 })
+
+test('monitors see the same running agents, then the outcome of each record', () => {
+  for (const force of [false, true]) {
+    for (const failed of [false, true]) {
+      const state = { history: {}, running: false }
+      const first = refresh.claim(state, missing, now, force)
+      assert.equal(state.feedback.codex, 'running')
+      assert.equal(refresh.claim(state, { agy: {} }, now, true).length, 0)
+      assert.equal(state.feedback.agy, 'busy')
+      assert.equal(state.feedback.codex, 'running')
+      refresh.release(state, first, missing, failed ? missing : fresh, now)
+      assert.equal(state.feedback.codex, failed ? 'failed' : 'updated')
+    }
+  }
+})
+
+test('only successful floor skips report fresh, including partial batches', () => {
+  for (const failed of [false, true]) {
+    for (const batch of [false, true]) {
+      for (let seconds = 0; seconds <= 180; seconds++) {
+        const state = { history: {}, running: false }
+        const first = refresh.claim(state, missing, now, true)
+        const after = failed ? missing : fresh
+        refresh.release(state, first, missing, after, now)
+        const records = batch ? { ...after, agy: {} } : after
+        const next = refresh.claim(state, records, now + seconds * 1000, true)
+        assert.equal(next.includes('codex'), seconds === 180)
+        assert.equal(state.feedback.codex, seconds === 180 ? 'running' : failed ? 'failed' : 'skipped')
+        if (batch) {
+          assert.equal(state.feedback.agy, 'running')
+          if (seconds < 180) {
+            refresh.release(state, next, records, records, now + seconds * 1000)
+            assert.equal(state.feedback.codex, failed ? 'failed' : 'skipped')
+          }
+        }
+      }
+    }
+  }
+})

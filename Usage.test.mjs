@@ -108,3 +108,15 @@ test('credit colour tracks a fortnight for Codex and thirty days otherwise', () 
     }
   }
 })
+
+test('update age uses whole countdown minutes and rejects unknown or future timestamps', () => {
+  for (const invalid of [undefined, null, 0, -1, 'bad', Infinity, now + 1]) {
+    assert.equal(usage.updateAge(invalid, now), '')
+  }
+  for (let minute = 0; minute <= 2880; minute++) {
+    for (const remainder of [0, 59999]) {
+      const elapsed = minute * 60000 + remainder
+      assert.equal(usage.updateAge(now - elapsed, now), minute ? usage.countdown(elapsed) : 'now')
+    }
+  }
+})

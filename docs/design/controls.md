@@ -46,6 +46,7 @@ The card shows one snapshot with plan, Auto and Stale indicators, windows, reset
 [SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings with selected buttons beside Refresh.
 Overview repeats enabled providers, including hidden Auto providers, with compact window rows rather than embedding HoverCard.
 Both views use `statusSummary` locally when windows are absent and [Pace.js](../../Pace.js) for pace wording.
+Both show a secondary `UpdateLabel` per provider using `limitsFetchedAt` and countdown units, omitted for missing or invalid timestamps (agent choice).
 `Commons.Translations` in BarWidget supplies [English strings](../../i18n/en.json); some hover phrases such as “Resets in” are local literals.
 
 ## Pace gauges
@@ -65,3 +66,10 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 
 - A setting and each of its values has one user-facing name: the English string in `i18n/en.json` that the Settings panel shows. `manifest.json` uses the same `label`, and enum options are `{ value, label }` pairs so Omarchy never shows a stored value such as `full` or `left`. `SettingsLabels.test.mjs` enforces this.
 - Docs and replies name values by that label; a stored value appears only next to it, as in "On (`full`)", where someone needs it for `shell.json` or `omarchy bar set`.
+
+## Refresh feedback (agent choice)
+
+- Keep the header `CursorButton` and use the Agents panel's Nerd Font sync arrows at body size, centred at the height of Settings. Disable it when no providers are enabled.
+- While refreshing, dim only the affected pills to idle opacity. Rotate the arrows once per 900 ms and finish the current turn upright; with reduced motion, dim the arrows instead.
+- Highlight the update line during refresh and for three seconds after a result, using the accent for activity or success and urgent for failure. Tint the header arrows for the result on either tab.
+- A manual request inside the floor shows “Updated just now” for fresh results, never for a failed run. Normal age wording resumes after the highlight.
