@@ -11,7 +11,7 @@ Dependencies: none new
 
 ## Steps
 
-- [ ] Confirm the risk with a node test on `Refresh.js` (owner gone mid-run), fix in `Refresh.js`/`BarWidget.qml`, watched failing first. Done when the test passes; if the risk proves impossible, drop the item with the evidence.
+- [x] Confirm the risk with a node test on `Refresh.js` (owner gone mid-run), fix in `Refresh.js`/`BarWidget.qml`, watched failing first. Done when the test passes; if the risk proves impossible, drop the item with the evidence.
 
 ## Outcome
 
