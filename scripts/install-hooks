@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Install the project's Git hooks (pre-push runs the quick gate).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+git config core.hooksPath scripts/hooks
+echo "Hooks installed: pre-push runs scripts/gate quick"

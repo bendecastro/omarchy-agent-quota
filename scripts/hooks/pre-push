@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Block a push when the quick gate fails. Bypass only on the owner's say-so: git push --no-verify.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+if ! scripts/gate quick >"$log" 2>&1; then
+  tail -20 "$log" >&2
+  echo "pre-push: scripts/gate quick failed; push blocked" >&2
+  exit 1
+fi

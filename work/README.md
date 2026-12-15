@@ -27,6 +27,8 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [015-replace-regex-sliced-tests](1-ready/015-replace-regex-sliced-tests.md) | ready | — | — | two node tests still cut functions out of QML source as text; they broke on correct refactors on 2026-12-15 (a missing `saveQueue` in the sliced context, a ren… | 0/2 |
+| 2 | [016-offscreen-hover-card-look](1-ready/016-offscreen-hover-card-look.md) | ready | — | — | an agent cannot open the hover card on the live bar (a scripted pointer move did not trigger it), so the hover look after item 012 went unverified. | 0/2 |
 
 - [Ideas](0-ideas.md): 4, last reviewed 2026-12-15
 - [Done](3-done/): 14

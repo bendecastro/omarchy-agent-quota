@@ -51,6 +51,11 @@ Owner: the session that integrates changes. `scripts/gate quick` runs the fast s
 (privacy, JSON parsing, every unit test, offscreen Settings keys when available). Run it on the integrated tree and start the full gate only
 when it passes. Why: a minute here saves a full gate run that a fast suite would have failed.
 
+A `pre-push` hook (`scripts/hooks/pre-push`, enable once per clone with `scripts/install-hooks`) runs the quick
+gate and blocks the push when it fails. Read a check's exit code before committing; never pipe it through
+`tail` or chain it with `;` in front of `git commit` or `git push`. Why: on 2026-12-15 both patterns pushed
+or committed a failing tree.
+
 The privacy stage rejects email addresses (except domains ending in `.invalid`), JWTs,
 secret keys and populated token fields. This pattern check does not replace reviewing fixtures.
 
