@@ -6,26 +6,12 @@ import vm from 'node:vm'
 // Run the QML JavaScript without starting Quickshell or polling live providers.
 const source = readFileSync(new URL('../../ProviderItem.qml', import.meta.url), 'utf8')
 function provider() {
-  const root = vm.createContext({ provider: 'codex', shown: true, snapshotChanged() {} })
+  const root = vm.createContext({ provider: 'codex' })
   root.root = root
-  root.Usage = vm.createContext({})
-  vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8'), root.Usage)
   const methods = source.match(/^  function \w+\(.*?\) \{[^]*?^  }/gm)
   vm.runInContext(methods.join('\n'), root)
   return root
 }
-
-test('pill reads limitsFetchedAt independently of updatedAt and clears it on read failures', () => {
-  const item = provider()
-  for (const text of ['', '{', '{"updatedAt":"bad"}']) {
-    item.readUsage('{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}')
-    assert.equal(item.usage.limitsFetchedAt, 1234)
-    assert.equal(item.usage.limitsStale, true)
-    item.readUsage(text)
-    assert.equal(item.usage.limitsFetchedAt, undefined)
-    if (text === '{') assert.equal(item.usage.tooltip, 'Invalid usage record')
-  }
-})
 
 test('forwarded pill presses toggle Overview, switch tabs and refresh without closing', () => {
   const item = provider()

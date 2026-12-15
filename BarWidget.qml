@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import "Settings.js" as Settings
+import "Usage.js" as Usage
+import "Visibility.js" as Visibility
 import "Refresh.js" as Refresh
 import "RefreshState.js" as RefreshState
 import QtQuick.Shapes
@@ -29,9 +31,14 @@ BarWidget {
   property bool hoverWarm: false
   property bool ownsRefresh: false
   property var beforeRefresh: ({})
-  property int visibleProviderCount: 0
+  readonly property int visibleProviderCount: countShown(providerSnapshots)
   property var saveQueue: []
-  property var providerSnapshots: ({})
+  readonly property var providerSnapshots: overviewSnapshots(preferences, reader.snapshots)
+
+  RecordsReader {
+    id: reader
+    usageDir: root.usageDir
+  }
 
   QtObject {
     id: hoverOwner
@@ -57,7 +64,6 @@ BarWidget {
   function syncFromSettings() {
     const writer = RefreshState.widgets[0]
     preferences = writer && writer.saveQueue.length ? writer.preferences : Settings.read(settings)
-    Qt.callLater(recomputeVisibleProviders)
   }
 
   function handleOpenPopup(tab) {
@@ -97,19 +103,24 @@ BarWidget {
     }
   }
 
-  function handleSnapshotChanged(provider, snapshot) {
-    var next = Object.assign({}, providerSnapshots)
-    next[provider] = snapshot
-    providerSnapshots = next
+  function pillSnapshot(provider, settings, records) {
+    const now = Date.now()
+    const usage = records[provider] || Usage.snapshot(provider, null, now)
+    const layout = Visibility.layout(usage, Object.assign({}, settings, {
+      autoMode: settings.autoProviders.includes(provider)
+    }), now)
+    return Object.assign({}, usage, { pillLayout: layout, shownOnBar: layout.shown })
   }
 
-  function recomputeVisibleProviders() {
-    var count = 0
-    for (var i = 0; i < providerRepeater.count; i++) {
-      var item = providerRepeater.itemAt(i)
-      if (item && item.shown) count++
-    }
-    visibleProviderCount = count
+  function overviewSnapshots(settings, records) {
+    const snapshots = {}
+    for (const provider of settings.providers)
+      snapshots[provider] = pillSnapshot(provider, settings, records)
+    return snapshots
+  }
+
+  function countShown(snapshots) {
+    return Object.values(snapshots).filter(snapshot => snapshot.shownOnBar).length
   }
 
   // The first registered bar serializes changes from every monitor. Keep the
@@ -119,7 +130,6 @@ BarWidget {
     if (!result.writes.length) return
     for (const widget of RefreshState.widgets) {
       widget.preferences = result.next
-      Qt.callLater(widget.recomputeVisibleProviders)
     }
     const queue = saveQueue.slice()
     for (const write of result.writes) {
@@ -193,24 +203,20 @@ BarWidget {
       spacing: 6
 
       Repeater {
-        id: providerRepeater
         model: root.preferences.providers
         delegate: ProviderItem {
           required property string modelData
           bar: root.bar
           provider: modelData
-          usageDir: root.usageDir
+          usage: root.providerSnapshots[modelData] || root.pillSnapshot(modelData, root.preferences, reader.snapshots)
           opacity: root.refreshFeedback[agentId] === "running" ? 0.65 : 1
           baseFontSize: root.baseFontSize
           preferences: root.preferences
           onRefreshRequested: root.refreshUsage(true, agentId)
           onOverviewRequested: root.handleOpenPopup("overview")
           onSettingsRequested: root.handleOpenPopup("settings")
-          onShownStateChanged: root.recomputeVisibleProviders()
-          onSnapshotChanged: function(p, s) { root.handleSnapshotChanged(p, s) }
           onHoverChanged: function(p, item, hovered) { root.handleProviderHover(p, item, hovered) }
         }
-        onCountChanged: Qt.callLater(root.recomputeVisibleProviders)
       }
     }
 
@@ -342,18 +348,8 @@ BarWidget {
     }
   }
 
-  function reloadUsage(onlyAgent) {
-    var records = {}
-    for (var i = 0; i < providerRepeater.count; i++) {
-      var item = providerRepeater.itemAt(i)
-      if (item && (!onlyAgent || item.agentId === onlyAgent))
-        records[item.agentId] = item.reloadUsage()
-    }
-    return records
-  }
-
   function refreshUsage(force, onlyAgent) {
-    var records = reloadUsage(onlyAgent)
+    var records = reader.reloadUsage(preferences.providers, onlyAgent)
     var command = Refresh.claim(RefreshState.shared, records, Date.now(), force)
     if (force || command.length) RefreshState.publish()
     if (!command.length) return
@@ -378,7 +374,7 @@ BarWidget {
     onRunningChanged: {
       if (running || !root.ownsRefresh) return
       root.ownsRefresh = false
-      var records = root.reloadUsage("")
+      var records = reader.reloadUsage(root.preferences.providers, "")
       Refresh.release(RefreshState.shared, command, root.beforeRefresh, records, Date.now())
       RefreshState.publish()
     }

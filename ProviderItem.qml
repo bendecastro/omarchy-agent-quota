@@ -2,15 +2,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "Settings.js" as Settings
 import "Usage.js" as Usage
-import "Visibility.js" as Visibility
-import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 
 BarClickTarget {
   id: root
   property string provider: "codex"
-  property string usageDir: ""
   readonly property string agentId: Usage.agentId(provider)
   property real baseFontSize: 11
   property var preferences: Settings.read()
@@ -23,7 +20,7 @@ BarClickTarget {
   readonly property color labelColor: usage.setup || usage.error || usage.stale ? urgentTextColor : normalTextColor
   readonly property string labelFontFamily: root.bar ? root.bar.fontFamily : Style.font.family
 
-  property var usage: Usage.snapshot(provider, null, Date.now())
+  required property var usage
   readonly property bool isHovered: mouseArea.containsMouse
 
   component ProviderIcon: Image {
@@ -104,41 +101,13 @@ BarClickTarget {
     }
   }
 
-  readonly property var pillLayout: Visibility.layout(usage, {
-    autoMode: root.preferences.autoProviders.includes(root.provider),
-    sessionMode: root.preferences.sessionMode,
-    showPace: root.preferences.showPace,
-    numberMode: root.preferences.numberMode,
-    countdownMode: root.preferences.countdownMode
-  }, Date.now())
-  readonly property bool shown: pillLayout.shown
+  readonly property var pillLayout: usage.pillLayout
 
   signal overviewRequested()
   signal settingsRequested()
-  signal shownStateChanged()
-  signal snapshotChanged(string provider, var snapshot)
   signal hoverChanged(string provider, var item, bool hovered)
 
-  onShownChanged: {
-    shownStateChanged()
-    publishSnapshot()
-  }
-
-  function publishSnapshot() {
-    snapshotChanged(provider, Object.assign({}, usage, { shownOnBar: shown }))
-  }
-
-  function readUsage(text) {
-    usage = Usage.snapshotFromText(provider, text, Date.now())
-    publishSnapshot()
-  }
-
-  function reloadUsage() {
-    usageFile.reload()
-    return usage
-  }
-
-  visible: shown
+  visible: usage.shownOnBar
   onVisibleChanged: if (!visible) root.hoverChanged(root.provider, root, false)
   implicitWidth: visible ? (content.implicitWidth + horizontalPadding * 2) : 0
   implicitHeight: root.bar ? root.bar.barSize : Style.bar.sizeHorizontal
@@ -302,17 +271,5 @@ BarClickTarget {
     if (button === Qt.RightButton) root.settingsRequested()
     else if (button === Qt.MiddleButton) root.refreshRequested()
     else if (button === Qt.LeftButton) root.overviewRequested()
-  }
-
-  FileView {
-    id: usageFile
-    path: root.usageDir + root.agentId + ".json"
-    // The shared poll needs the new timestamp before deciding which agents to fetch.
-    blockAllReads: true
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: root.readUsage(text())
-    onLoadFailed: root.readUsage("")
   }
 }
