@@ -38,6 +38,7 @@ stage json 'manifest.json or i18n/en.json is not valid JSON; the parse error is 
   node -e 'for (const f of ["manifest.json", "i18n/en.json"]) JSON.parse(require("fs").readFileSync(f, "utf8"))'
 stage unit 'node:test unit tests failed; failing test names are in the output above' \
   node --test ./*.test.mjs
+stage qml 'SettingsPopup keyboard navigation failed; see the Quickshell output above' scripts/qml-test
 # No slower stages yet (no build, no browser tests); quick and full gate are the same.
 
 if [ ${#failed[@]} -gt 0 ]; then

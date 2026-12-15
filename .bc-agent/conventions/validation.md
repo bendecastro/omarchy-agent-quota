@@ -22,23 +22,31 @@ node --test Privacy.test.mjs       # planted values in a disposable Git reposito
 node scripts/check-privacy.mjs    # tracked working-tree files; reports locations, not values
 node --test ProviderItem.test.mjs   # ProviderItem.qml: auto/visibility, pace, nudges
 node --test SettingsPopup.test.mjs  # SettingsPopup.qml, HoverCard.qml, Pace.js, i18n labels
+scripts/qml-test                  # SettingsPopup keyboard navigation on Omarchy
 ```
 
-Widget tests load QML and JavaScript source text and run its JavaScript in `node:vm`; they never start
+Node widget tests load QML and JavaScript source text and run its JavaScript in `node:vm`; they never start
 Quickshell or poll providers. Never commit real usage records: they contain account data.
 
 On Omarchy run `omarchy plugin validate .` and `omarchy agent look plugin .` to check
 loading and rendering against the usage records. For a read-only preview, shadow
 `omarchy-agent-usage-update` with a temporary no-op on PATH.
 
-Live check for QML changes: the tests do not load QML, so verify by eye in the bar after a full
+The `qml` stage in both gate modes skips with a message unless `qs`, Qt 6 QtTest and
+`/usr/share/omarchy/shell/` are available. `scripts/qml-test` replaces only the layer-shell
+surface of a temporary SettingsPopup copy with an offscreen Qt window. QtTest sends keys
+through Omarchy’s PanelKeyCatcher and checks row order, provider columns and the next row
+after toggling Pace bars. It uses default fixture props, a temporary home and runtime directory,
+and no desktop session. Update `tests/qml/shell.qml` when Settings rows change.
+
+Live check for QML changes: the offscreen test does not cover the layer-shell surface, so verify by eye in the bar after a full
 Omarchy shell restart. A plugin reload has kept stale QML before, and `qmlformat` alone missed
 a runtime error.
 
 ## Quick gate
 
 Owner: the session that integrates changes. `scripts/gate quick` runs the fast stages only
-(privacy, JSON parsing, every unit test). Run it on the integrated tree and start the full gate only
+(privacy, JSON parsing, every unit test, offscreen Settings keys when available). Run it on the integrated tree and start the full gate only
 when it passes. Why: a minute here saves a full gate run that a fast suite would have failed.
 
 The privacy stage rejects email addresses (except domains ending in `.invalid`), JWTs,
