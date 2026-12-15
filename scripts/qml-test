@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shell=/usr/share/omarchy/shell
+if ! qs=$(command -v qs) || [[ ! -d $shell/Ui || ! -d $shell/Commons || ! -d $shell/services || ! -f /usr/lib/qt6/qml/QtTest/qmldir ]]; then
+  echo 'SKIP SettingsPopup keyboard tests: requires Omarchy shell, Quickshell (qs) and Qt 6 QtTest'
+  exit 0
+fi
+cd "$(dirname "$0")/.."
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+mkdir -p "$cache"
+tmp=$(mktemp -d "$cache/quota-qml.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+ln -s "$shell"/{Commons,Ui,services} "$PWD/assets" "$tmp/"
+cp PanelCursor.js Pace.js Usage.js UpdateLabel.qml tests/qml/*.qml "$tmp/"
+sed 's/^KeyboardPanel {/OffscreenPanel {/' SettingsPopup.qml > "$tmp/SettingsPopup.qml"
+grep -q '^OffscreenPanel {' "$tmp/SettingsPopup.qml" || { echo 'Cannot replace KeyboardPanel surface' >&2; exit 1; }
+# Keep shell singletons and the Quickshell instance away from the desktop.
+timeout 6 env -i LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+  "$qs" -p "$tmp/shell.qml" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
+grep -F 'PASS SettingsPopup' "$tmp/log" || { cat "$tmp/log"; exit 1; }
