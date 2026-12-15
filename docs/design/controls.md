@@ -19,7 +19,7 @@ Tab and Shift+Tab switch Overview and Settings; Esc closes.
 Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, remembering the starting action and horizontal centre across rows. Each row selects the same action if present, otherwise the nearest centre, or the clamped column if positions are unavailable.
 Hovering or clicking moves the cursor to that button. Enter or Space invokes the same click action as the pointer.
 [PanelCursor.js](../../PanelCursor.js) builds rows from panel data, not delegate creation order.
-`layout` returns just the header on Overview. Settings adds providers in display order, the display toggles, the fixed choice rows and Edit settings file.
+`layout` returns just the header on Overview. Settings adds providers in display order, the display toggles, the fixed choice rows, Keyboard shortcut when known, and Edit settings file.
 Disabled controls are skipped unless marked `keepWhenDisabled`, as the reorder arrows are.
 `next` tracks the row, action and preferred column. QML looks up the current button by row and action to measure its centre, draw the ring and activate it.
 At either end of the provider list, the cursor stays on the newly disabled arrow. Enter and Space do nothing there.
@@ -65,6 +65,13 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 - Reuse `ChoiceRow` for a label plus `ChoiceButtons`: 5-hour window, percentages, reset countdowns, and provider logo.
 - The provider row dims disabled providers and shows reorder buttons only for enabled providers with peers; unavailable directions are disabled and dimmed.
 - The `optionRow` delegate pairs a non-interactive `ToggleSwitch` with a full-row `CursorButton` for pace bars and banked reset credits.
+
+## Keyboard shortcut
+
+Use one `CursorButton` for the chord (edit) or Set up… (copy and edit), with the same row key for both.
+Read `omarchy-menu-keybindings --records` once per panel open. Hide the row and omit its cursor target when `Shortcut.parse` returns `null`.
+The hover hint reuses the last panel result; it never runs the command itself.
+This is a Hyprland binding, not a stored plugin setting. Open the editor and never write the binding directly.
 
 ## Setting names
 

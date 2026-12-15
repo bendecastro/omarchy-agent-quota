@@ -2,6 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "Settings.js" as Settings
 import Quickshell
+import Quickshell.Io
+import "Shortcut.js" as Shortcut
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -18,6 +20,36 @@ KeyboardPanel {
   property var refreshFeedback: ({})
   property var providerSnapshots: ({})
   property var preferences: Settings.read()
+
+  property string shortcutRecords: ""
+  readonly property var shortcut: Shortcut.parse(shortcutRecords)
+  readonly property string shortcutChord: shortcut ? shortcut.chords.join(" / ") : ""
+  readonly property string shortcutAction: !shortcut ? "" : shortcut.line ? "setup" : "edit"
+
+  Process {
+    running: root.open
+    command: ["omarchy-menu-keybindings", "--records"]
+    onStarted: root.shortcutRecords = ""
+    stdout: StdioCollector { waitForEnd: true }
+    onExited: (code, status) => {
+      root.shortcutRecords = code === 0 && status === 0 ? stdout.text : ""
+    }
+  }
+
+  function editShortcut() {
+    const path = Quickshell.env("HOME") + "/.config/hypr/bindings.lua"
+    if (shortcut.line) {
+      // Pass the line as data. The editor takes focus, so report the result outside the panel.
+      Util.execArgv(["bash", "-c",
+        'if command -v wl-copy >/dev/null && printf %s "$1" | wl-copy; then title=$2; else title=$3; fi; '
+        + 'notify-send "$title" "$1"; exec omarchy-launch-editor "$4"',
+        "shortcut", shortcut.line, t("shortcut.copied", "Copied shortcut — paste into bindings.lua"),
+        t("shortcut.manual", "Copy this line into bindings.lua"), path])
+    } else {
+      Util.execArgv(["omarchy-launch-editor", path])
+    }
+    close()
+  }
 
   signal setActiveTab(string tab)
   signal change(string key, var value)
@@ -142,7 +174,7 @@ KeyboardPanel {
   property var cursorButtons: []
   property var cursor: ({ row: "header", action: activeTab, goal: null })
   readonly property var cursorRows: PanelCursor.layout({
-    activeTab, orderedProviders, enabledProviders, modeChoices, displayOptions,
+    activeTab, shortcutAction, orderedProviders, enabledProviders, modeChoices, displayOptions,
     settings: [sessionChoices, numberChoices, countdownChoices, iconChoices].map(group =>
       ({ row: group.cursorRow, choices: group.choices }))
   })
@@ -590,6 +622,48 @@ KeyboardPanel {
       ]
       current: root.preferences.iconPosition
       onChosen: value => root.change("iconPosition", value)
+    }
+
+    Item {
+      visible: !!root.shortcut
+      width: settingsTab.width
+      height: Math.max(shortcutLabel.implicitHeight, shortcutButton.implicitHeight)
+
+      Text {
+        id: shortcutLabel
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.t("shortcut.label", "Keyboard shortcut")
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+      }
+
+      CursorButton {
+        id: shortcutButton
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        cursorRow: "shortcut"
+        action: root.shortcutAction
+        bordered: true
+        fontSize: Style.font.caption
+        horizontalPadding: Style.space(6)
+        width: Math.min(implicitWidth, parent.width - shortcutLabel.width - Style.space(8))
+        text: root.shortcutChord || root.t("shortcut.setup", "Set up…")
+        tooltipText: root.shortcutChord
+        onClicked: root.editShortcut()
+      }
+
+      Text {
+        visible: root.shortcutAction === "setup"
+        anchors.right: shortcutButton.left
+        anchors.rightMargin: Style.space(6)
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.t("shortcut.unbound", "Not set:")
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
     }
 
     CursorButton {

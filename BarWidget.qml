@@ -272,6 +272,7 @@ BarWidget {
     active: root.bar !== null && (root.hoverOpen || item !== null)
     sourceComponent: Component {
       HoverCard {
+        shortcutChord: popupLoader.item ? popupLoader.item.shortcutChord : ""
         anchorItem: root.hoveredItem || root
         bar: root.bar
         owner: hoverOwner
