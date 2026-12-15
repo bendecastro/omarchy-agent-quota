@@ -12,7 +12,7 @@ Dependencies: none new
 ## Steps
 
 - [x] Add the offscreen hover render (reuse the `scripts/qml-test` sandbox: offscreen platform, Omarchy `Ui`/`Commons` links, made-up data only) with `grabToImage` output. Done when it writes PNGs for each case and fails on a QML load error, watched by breaking an import.
-- [ ] Document it on `docs/design/README.md` Checks. Done when the page names the command and its output folder.
+- [x] Document it on `docs/design/README.md` Checks. Done when the page names the command and its output folder.
 
 ## Outcome
 

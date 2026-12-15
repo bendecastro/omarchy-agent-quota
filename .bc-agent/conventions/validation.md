@@ -41,6 +41,11 @@ through Omarchy’s PanelKeyCatcher and checks row order, provider columns and t
 after toggling Pace bars. It uses default fixture props, a temporary home and runtime directory,
 and no desktop session. Update `tests/qml/shell.qml` when Settings rows change.
 
+Run `scripts/hover-look` for the [hover visual check](../../docs/design/README.md#checks).
+It uses Quickshell and Omarchy shell with made-up snapshots and no desktop session.
+A load failure or missing PNG fails the command. Inspect the printed folder by eye;
+this does not test pointer activation or placement on the live bar.
+
 Live check for QML changes: the offscreen test does not cover the layer-shell surface, so verify by eye in the bar after a full
 Omarchy shell restart. A plugin reload has kept stale QML before, and `qmlformat` alone missed
 a runtime error.
