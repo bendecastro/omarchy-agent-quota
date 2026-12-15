@@ -1,0 +1,53 @@
+# Agent Quota settings
+
+In `~/.config/omarchy/shell.json`, find the entry with `"id": "bc.agent-quota"`
+under `bar.layout`. Put settings alongside `id`. Omarchy reloads the file when
+you save it. If the JSON fails to parse, the shell uses defaults and won't
+save bar changes over the broken file. Fix the JSON and save again.
+See `/usr/share/omarchy/shell/shell.qml` (lines 94–105, 135 and 164–172).
+
+## Settings panel
+
+Use the stored values in parentheses. In JSON, quote enum strings and provider
+IDs, but not booleans. Defaults below come from [manifest.json](../manifest.json).
+
+| Setting (key) | Type | Choices (stored values) | Default |
+| --- | --- | --- | --- |
+| Providers (`providers`) | multiselect (array) | Codex (`codex`), Claude (`claude`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Codex, Claude, Gemini, Muse |
+| Auto-show providers (`autoProviders`) | multiselect (array) | Codex (`codex`), Claude (`claude`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Codex, Claude, Gemini, Muse |
+| Pace bars (`showPace`) | boolean | On (`true`), Off (`false`) | On |
+| Percentages (`numberMode`) | enum (string) | Auto (`auto`), Off (`off`), On (`on`) | Auto |
+| Reset countdowns (`countdownMode`) | enum (string) | Auto (`auto`), Off (`off`), On (`on`) | Auto |
+| Provider logo (`iconPosition`) | enum (string) | Start (`left`), Center (`center`) | Center |
+| 5-hour window (`sessionMode`) | enum (string) | Off (`off`), Bar only (`bar`), On (`full`) | On |
+| Banked reset credits (`showResetCredits`) | boolean | On (`true`), Off (`false`) | On |
+
+Providers sets the bar order. A provider in both lists is **Auto**, one in
+Providers alone is **On**, and one absent from Providers is **Off**.
+
+## Outside the panel
+
+[BarWidget.qml](../BarWidget.qml) also reads two numbers:
+
+- `fontSize`: base font size, default 11, minimum 8.
+- `horizontalMargin`: space on each side, default 7.5. Negative values clamp to 0.
+
+For either key, setting 0 restores the default.
+
+## Command line
+
+`omarchy bar get bc.agent-quota <key>` reads a stored setting, not its default.
+It exits with status 1 if the key is unset. To change one setting, use
+`omarchy bar set bc.agent-quota <key> <value> [--json]`. Omit `--json` for
+strings and include it for arrays, booleans and numbers.
+
+```sh
+omarchy bar get bc.agent-quota sessionMode
+# Set the 5-hour window to Bar only
+omarchy bar set bc.agent-quota sessionMode bar
+# Turn Pace bars Off
+omarchy bar set bc.agent-quota showPace false --json
+# Show Claude before Codex and turn the other providers Off
+omarchy bar set bc.agent-quota providers '["claude","codex"]' --json
+omarchy bar set bc.agent-quota fontSize 12 --json
+```
