@@ -105,7 +105,7 @@ test('only destroying the refresh owner releases the batch and notifies survivin
   state.widgets.push(owner, other, survivor)
   const command = refresh.claim(state.shared, missing, now, false)
   const destroy = root => vm.runInNewContext(handler, {
-    root, Refresh: refresh, RefreshState: state, refreshProcess: { command }, Date: { now: () => now }
+    root, saveQueue: [], Refresh: refresh, RefreshState: state, refreshProcess: { command }, Date: { now: () => now }
   })
   destroy(other)
   assert.equal(state.shared.running, true)
