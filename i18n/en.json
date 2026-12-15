@@ -40,6 +40,8 @@
   "overview.stale": "Stale",
   "overview.auto": "Auto",
   "overview.autoHidden": "Auto · hidden",
+  "credits.available": "⟳%1 available",
+  "credits.expiresIn": " · expires in ",
   "hover.hint": "Click: overview · Right-click: settings",
   "unavailable": "%1 usage unavailable",
   "setup": "Configure %1 usage fetcher",
