@@ -27,8 +27,8 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [004-keyboard-panel](2-active/004-keyboard-panel.md) | active | — | — | Omarchy users drive the desktop from the keyboard, but the panel opens only by mouse and has no keyboard navigation or focus ring. | 5/9 |
-| 2 | [005-settings-file-access](2-active/005-settings-file-access.md) | active | — | — | some users prefer editing settings as text; the widget's settings already live in its entry in `~/.config/omarchy/shell.json`, but nothing says so or opens it. | 3/3 |
+| 1 | [004-keyboard-panel](2-active/004-keyboard-panel.md) | active | — | — | Omarchy users drive the desktop from the keyboard, but the panel opens only by mouse and has no keyboard navigation or focus ring. | 3/4 |
+| 2 | [005-settings-file-access](2-active/005-settings-file-access.md) | active | — | — | some users prefer editing settings as text; the widget's settings already live in its entry in `~/.config/omarchy/shell.json`, but nothing says so or opens it. | 2/3 |
 
 - [Ideas](0-ideas.md): 7, last reviewed 2026-12-15
 - [Done](3-done/): 3
