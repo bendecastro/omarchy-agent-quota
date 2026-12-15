@@ -18,7 +18,10 @@ Opening or switching tabs puts the cursor on the active tab.
 Tab and Shift+Tab switch Overview and Settings; Esc closes.
 Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, remembering the starting action and horizontal centre across rows. Each row selects the same action if present, otherwise the nearest centre, or the clamped column if positions are unavailable.
 Hovering or clicking moves the cursor to that button. Enter or Space invokes the same click action as the pointer.
-[PanelCursor.js](../../PanelCursor.js) visits visible, enabled buttons and visible disabled reorder arrows in layout order; adjacent buttons with the same `cursorRow` form a row.
+[PanelCursor.js](../../PanelCursor.js) builds rows from panel data, not delegate creation order.
+`layout` returns just the header on Overview. Settings adds providers in display order, the display toggles, the fixed choice rows and Edit settings file.
+Disabled controls are skipped unless marked `keepWhenDisabled`, as the reorder arrows are.
+`next` tracks the row, action and preferred column. QML looks up the current button by row and action to measure its centre, draw the ring and activate it.
 At either end of the provider list, the cursor stays on the newly disabled arrow. Enter and Space do nothing there.
 The row and action identify the target across delegate rebuilds; a missing action falls back to the row's first control, a missing row to the header.
 Set `PanelKeyCatcher.blocked` while a future text field has focus.
