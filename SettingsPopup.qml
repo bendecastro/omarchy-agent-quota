@@ -3,9 +3,10 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "PanelCursor.js" as PanelCursor
 import "Pace.js" as Pace
 
-PopupCard {
+KeyboardPanel {
   id: root
 
   property var strings: null
@@ -82,7 +83,15 @@ PopupCard {
     { value: "off", text: root.t("mode.off", "Off") }
   ]
 
+  component CursorButton: Button {
+    id: control
+    required property string cursorRow
+    required property string action
+    hasCursor: root.cursorTarget === control
+  }
+
   component ChoiceButtons: Row {
+    required property string cursorRow
     id: buttons
     property var choices: root.modeChoices
     required property var current
@@ -91,7 +100,9 @@ PopupCard {
 
     Repeater {
       model: buttons.choices
-      delegate: Button {
+      delegate: CursorButton {
+        cursorRow: buttons.cursorRow
+        action: modelData.value
         required property int index
         required property var modelData
         text: modelData.text
@@ -110,6 +121,7 @@ PopupCard {
   component ChoiceRow: Item {
     id: choiceRow
     required property string label
+    property alias cursorRow: controls.cursorRow
     property alias choices: controls.choices
     required property var current
     signal chosen(var value)
@@ -181,6 +193,37 @@ PopupCard {
     return auto.indexOf(id) !== -1 ? "auto" : "on"
   }
 
+  property string cursorRow: "header"
+  property string cursorAction: activeTab
+  readonly property var cursorRows: PanelCursor.rows([headerControls, settingsTab])
+  readonly property Item cursorTarget: PanelCursor.target(cursorRows, cursorRow, cursorAction)
+
+  function resetCursor() {
+    cursorRow = "header"
+    cursorAction = activeTab
+  }
+
+  onActiveTabChanged: resetCursor()
+
+  focusTarget: keys
+
+  PanelKeyCatcher {
+    id: keys
+    Connections {
+      target: root
+      function onOpenChanged() { if (root.open) root.resetCursor() }
+    }
+    onMoveRequested: (dx, dy) => {
+      if (!root.cursorTarget) return
+      var next = PanelCursor.move(root.cursorRows, root.cursorTarget, dx, dy)
+      root.cursorRow = next.cursorRow
+      root.cursorAction = next.action
+    }
+    onActivateRequested: if (root.cursorTarget) root.cursorTarget.clicked()
+    onTabRequested: root.setActiveTab(root.activeTab === "overview" ? "settings" : "overview")
+    onCloseRequested: root.close()
+  }
+
   contentWidth: fittedContentWidth(Style.space(350))
   contentHeight: fittedContentHeight(column.implicitHeight)
 
@@ -211,7 +254,9 @@ PopupCard {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(4)
 
-        Button {
+        CursorButton {
+          cursorRow: "header"
+          action: "overview"
           text: root.t("tab.overview", "Overview")
           bordered: true
           selected: root.activeTab === "overview"
@@ -221,7 +266,9 @@ PopupCard {
           onClicked: root.setActiveTab("overview")
         }
 
-        Button {
+        CursorButton {
+          cursorRow: "header"
+          action: "settings"
           text: root.t("tab.settings", "Settings")
           bordered: true
           selected: root.activeTab === "settings"
@@ -231,7 +278,9 @@ PopupCard {
           onClicked: root.setActiveTab("settings")
         }
 
-        Button {
+        CursorButton {
+          cursorRow: "header"
+          action: "refresh"
           id: refreshButton
           text: "\u21BB"
           bordered: true
@@ -498,7 +547,9 @@ PopupCard {
           anchors.verticalCenter: parent.verticalCenter
           spacing: Style.space(4)
 
-          Button {
+          CursorButton {
+            cursorRow: providerRow.modelData
+            action: "up"
             anchors.verticalCenter: parent.verticalCenter
             visible: providerRow.isEnabled && providerRow.enabledCount > 1
             enabled: providerRow.enabledIndex > 0
@@ -511,7 +562,9 @@ PopupCard {
             onClicked: if (providerRow.enabledIndex > 0) root.moveProvider(providerRow.modelData, -1)
           }
 
-          Button {
+          CursorButton {
+            cursorRow: providerRow.modelData
+            action: "down"
             anchors.verticalCenter: parent.verticalCenter
             visible: providerRow.isEnabled && providerRow.enabledCount > 1
             enabled: providerRow.enabledIndex < providerRow.enabledCount - 1
@@ -525,6 +578,7 @@ PopupCard {
           }
 
           ChoiceButtons {
+            cursorRow: providerRow.modelData
             anchors.verticalCenter: parent.verticalCenter
             current: providerRow.mode
             onChosen: value => root.setProviderMode(providerRow.modelData, value)
@@ -541,8 +595,10 @@ PopupCard {
 
     Repeater {
       model: root.displayOptions
-      delegate: Item {
+      delegate: CursorButton {
         id: optionRow
+        cursorRow: modelData.key
+        action: "toggle"
         required property var modelData
         width: settingsTab.width
         height: 26
@@ -569,17 +625,14 @@ PopupCard {
           checked: optionRow.modelData.value
         }
 
-        MouseArea {
-          anchors.fill: parent
-          cursorShape: Qt.PointingHandCursor
-          onClicked: root.toggleSetting(optionRow.modelData.key, !optionRow.modelData.value)
-        }
+        onClicked: root.toggleSetting(optionRow.modelData.key, !optionRow.modelData.value)
       }
     }
 
     PanelSeparator {}
 
     ChoiceRow {
+      cursorRow: "sessionMode"
       label: root.t("setting.sessionMode", "5-hour window")
       choices: [
         { value: "full", text: root.t("session.full", "On") },
@@ -591,12 +644,14 @@ PopupCard {
     }
 
     ChoiceRow {
+      cursorRow: "numberMode"
       label: root.t("setting.numberMode", "Percentages")
       current: root.numberMode
       onChosen: value => root.setNumberMode(value)
     }
 
     ChoiceRow {
+      cursorRow: "countdownMode"
       label: root.t("setting.countdownMode", "Reset countdowns")
       current: root.countdownMode
       onChosen: value => root.setCountdownMode(value)
@@ -605,6 +660,7 @@ PopupCard {
     PanelSeparator {}
 
     ChoiceRow {
+      cursorRow: "iconPosition"
       label: root.t("setting.iconPosition", "Provider logo")
       choices: [
         { value: "left", text: root.t("iconPosition.left", "Start") },

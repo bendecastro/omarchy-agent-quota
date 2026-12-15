@@ -13,7 +13,8 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `BarWidget.qml` | entry point: reads settings, lays out provider pills, batches limits updates, saves settings via `omarchy-bar set` |
 | `ProviderItem.qml` | one provider pill: watches the Omarchy usage file, auto-show rules |
 | `HoverCard.qml` | hover details card |
-| `SettingsPopup.qml` | click popup: Overview and Settings tabs |
+| `SettingsPopup.qml` | keyboard and pointer panel: Overview and Settings tabs |
+| `PanelCursor.js` | panel control rows, cursor movement and target resolution |
 | `Usage.js` | schema 1 record to display payload, including freshness, window colours and balance steps |
 | `Refresh.js` | batch selection and per-agent retry delays for the shared updater |
 | `RefreshState.js` | `.pragma library` state shared by the widget on every monitor: one update at a time, shared backoff |

@@ -5,15 +5,25 @@
 Use `qs.Ui` controls rather than importing `QtQuick.Controls` in plugin QML.
 The shell implementations live in `/usr/share/omarchy/shell/Ui/` under the component names below.
 
-- `BarWidget` hosts the strip; `PopupCard` hosts both anchored overlays.
+- `BarWidget` hosts the strip; `PopupCard` hosts the hover card and `KeyboardPanel` hosts Overview and Settings with a `PanelKeyCatcher` focus target.
 - `PanelSectionHeader` labels settings groups; `PanelSeparator` divides groups, providers and hover sections.
 - `Button` supplies hover and selected states for actions, tabs and choices; `ToggleSwitch` displays binary state.
-- The plugin does not opt into `Button.focusable` (Tab and keyboard activation), define a keyboard cursor or add explicit accessibility names.
+
+## Keyboard
+
+`PanelKeyCatcher` keeps focus; `CursorButton` uses `Button.hasCursor` independently of the selected value.
+Opening or switching tabs puts the cursor on the active tab.
+Tab and Shift+Tab switch Overview and Settings; Esc closes.
+Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, clamping the column to the last available control.
+Enter or Space invokes the same click action as the pointer.
+[PanelCursor.js](../../PanelCursor.js) visits visible, enabled buttons in layout order; adjacent buttons with the same `cursorRow` form a row.
+The row and action identify the target across delegate rebuilds; a missing action falls back to the row's first control, a missing row to the header.
+Set `PanelKeyCatcher.blocked` while a future text field has focus.
 
 ## Pointer actions
 
 Use `qs.Ui` Button or ToggleSwitch rather than adding a `MouseArea` for another action.
-The three existing hit areas belong to the pill, empty strip and whole toggle row described below.
+The two existing hit areas belong to the pill and the empty strip.
 
 ## Bar and pills
 
@@ -46,7 +56,7 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 - Reuse `ChoiceButtons` in SettingsPopup for a row of mutually exclusive buttons, as in provider On / Auto / Off.
 - Reuse `ChoiceRow` for a label plus `ChoiceButtons`: 5-hour window, percentages, reset countdowns, and provider logo.
 - The provider row dims disabled providers and shows reorder buttons only for enabled providers with peers; unavailable directions are disabled and dimmed.
-- The `optionRow` delegate pairs a non-interactive `ToggleSwitch` with one full-row click target for pace bars and banked reset credits.
+- The `optionRow` delegate pairs a non-interactive `ToggleSwitch` with a full-row `CursorButton` for pace bars and banked reset credits.
 
 ## Setting names
 

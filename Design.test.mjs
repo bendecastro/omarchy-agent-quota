@@ -13,7 +13,7 @@ const rules = [
     name: 'pointer-actions',
     pattern: /\bMouseArea\s*\{/g,
     reuse: 'qs.Ui Button or ToggleSwitch (docs/design/controls.md#pointer-actions)',
-    baseline: { 'BarWidget.qml': 1, 'ProviderItem.qml': 1, 'SettingsPopup.qml': 1 },
+    baseline: { 'BarWidget.qml': 1, 'ProviderItem.qml': 1 },
   },
   {
     name: 'pace-gauges',

@@ -1,0 +1,45 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+
+const cursor = vm.createContext({})
+vm.runInContext(readFileSync(new URL('./PanelCursor.js', import.meta.url), 'utf8'), cursor)
+
+test('navigation wraps within a row and clamps the column on changing rows', () => {
+  for (let width = 1; width <= 5; width++) {
+    for (let next = 1; next <= 5; next++) {
+      const rows = [Array.from({ length: width }, (_, i) => i), Array.from({ length: next }, (_, i) => i + 10)]
+      for (let i = 0; i < width; i++) {
+        assert.equal(cursor.move(rows, i, 1, 0), i === width - 1 ? 0 : i + 1)
+        assert.equal(cursor.move(rows, i, -1, 0), i === 0 ? width - 1 : i - 1)
+        for (const dy of [-1, 1]) assert.equal(cursor.move(rows, i, 0, dy), rows[1][Math.min(i, next - 1)])
+      }
+    }
+  }
+})
+
+test('only visible, enabled controls participate, in layout order without empty rows', () => {
+  for (let mask = 0; mask < 256; mask++) {
+    const buttons = Array.from({ length: 4 }, (_, i) => ({
+      cursorRow: i < 2 ? 'header' : 'provider',
+      visible: !!(mask & (1 << i)), enabled: !!(mask & (16 << i)),
+    }))
+    const rows = cursor.rows([{ children: buttons }])
+    const expected = buttons.filter(b => b.visible && b.enabled)
+    assert.deepEqual(Array.from(rows.flat()), expected)
+    assert.equal(rows.length, new Set(expected.map(b => b.cursorRow)).size)
+  }
+})
+
+test('provider identity survives a reorder; a lost arrow falls back within its row', () => {
+  const on = { cursorRow: 'a', action: 'on' }
+  const down = { cursorRow: 'a', action: 'down' }
+  const other = { cursorRow: 'b', action: 'on' }
+  for (const rows of [[[on, down], [other]], [[other], [on, down]]]) {
+    assert.equal(cursor.target(rows, 'a', 'down'), down)
+    assert.equal(cursor.target(rows, 'a', 'up'), on)
+    assert.equal(cursor.target(rows, 'gone', 'on'), rows[0][0])
+  }
+  assert.equal(cursor.target([], 'a', 'on'), null)
+})
