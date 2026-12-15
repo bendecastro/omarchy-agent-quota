@@ -82,3 +82,29 @@ test('available credits from any provider show, with expiry below fifteen days',
   assert.equal(read({ resetCredits: { available: 0 } }).resetCredits, undefined)
   assert.equal(read({ resetCredits: { ...resetCredits, nextExpiresAt: after(360) } }).resetCredits.expiryText, undefined)
 })
+
+test('Codex model titles never replace account windows or pace', () => {
+  for (const [limit, title] of [[session, 'Session'], [weekly, 'Weekly']]) {
+    const account = { ...limit, title }
+    const model = { ...limit, title: 'Spark ' + title, percent: 1 }
+    const expected = read({ limits: [limit] })
+    for (const limits of [[account, model], [model, account]]) {
+      const data = read({ limits })
+      assert.deepEqual(data.windows, expected.windows)
+      assert.deepEqual(data.sessionPace, expected.sessionPace)
+      assert.deepEqual(data.weeklyPace, expected.weeklyPace)
+      assert.ok(data.extraLines[0].startsWith(model.title + ' — 0% left'))
+    }
+  }
+})
+
+test('credit colour tracks a fortnight for Codex and thirty days otherwise', () => {
+  for (const provider of ['codex', 'claude', 'gemini']) {
+    const lifetime = (provider === 'codex' ? 14 : 30) * 24
+    for (let hours = 1; hours < 360; hours++) {
+      const resetCredits = { available: 1, nextExpiresAt: after(hours) }
+      assert.equal(read({ resetCredits }, provider).resetCredits.expiryColor,
+        usage.remainingColor(Math.round(100 * hours / lifetime)))
+    }
+  }
+})

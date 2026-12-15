@@ -72,7 +72,8 @@ function payload(provider, record, now) {
     const expiry = Date.parse(credits.nextExpiresAt) - now
     if (expiry > 0 && expiry < 15 * day) {
       data.resetCredits.expiryText = expiry >= day ? `${Math.floor(expiry / day)}d` : `${Math.max(1, Math.floor(expiry / hour))}h`
-      data.resetCredits.expiryColor = remainingColor(Math.round(100 * expiry / (14 * day)))
+      const lifetime = (provider === 'codex' ? 14 : 30) * day
+      data.resetCredits.expiryColor = remainingColor(Math.round(100 * expiry / lifetime))
     }
   }
 
@@ -92,8 +93,11 @@ function payload(provider, record, now) {
   data.stale = record.limitsStale === true || !Number.isFinite(record.limitsFetchedAt) || age < 0 || age > hour
   for (const limit of limits) {
     if (!limit || !Number.isFinite(limit.percent) || limit.percent < 0 || limit.percent > 1) continue
-    const name = displayText(limit.label)
-    const duration = windowDuration(name)
+    const labelText = displayText(limit.label)
+    const title = displayText(limit.title)
+    const scoped = limit.title && !/^(Session|Weekly|Monthly)$/i.test(title) && !windowDuration(title)
+    const name = scoped ? title : labelText
+    const duration = scoped ? 0 : windowDuration(labelText)
     const left = Math.round(100 - limit.percent * 100)
     const reset = Date.parse(limit.resetsAt)
     const remaining = reset - now
