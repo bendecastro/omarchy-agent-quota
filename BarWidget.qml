@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import "Refresh.js" as Refresh
+import "RefreshState.js" as RefreshState
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
@@ -34,7 +35,7 @@ BarWidget {
   property var hoveredItem: null
   property bool hoverOpen: false
   property bool hoverWarm: false
-  property var refreshHistory: ({})
+  property bool ownsRefresh: false
   property var beforeRefresh: ({})
   property int visibleProviderCount: 0
   property var saveQueue: []
@@ -494,9 +495,10 @@ BarWidget {
 
   function refreshUsage(force, onlyAgent) {
     var records = reloadUsage(onlyAgent)
-    var command = Refresh.command(records, refreshHistory, Date.now(), force, refreshProcess.running)
+    var command = Refresh.claim(RefreshState.shared, records, Date.now(), force)
     if (!command.length) return
     beforeRefresh = records
+    ownsRefresh = true
     refreshProcess.command = command
     refreshProcess.running = true
   }
@@ -510,10 +512,13 @@ BarWidget {
 
   Process {
     id: refreshProcess
-    // Atomic replacements can leave a file watch on the old inode.
-    onExited: {
+    // Release on any stop, including a failed start, so no monitor stays locked out.
+    // Atomic replacements can leave a file watch on the old inode, so re-read.
+    onRunningChanged: {
+      if (running || !root.ownsRefresh) return
+      root.ownsRefresh = false
       var records = root.reloadUsage("")
-      root.refreshHistory = Refresh.finished(root.refreshHistory, command.slice(2), root.beforeRefresh, records, Date.now())
+      Refresh.release(RefreshState.shared, command, root.beforeRefresh, records, Date.now())
     }
   }
 

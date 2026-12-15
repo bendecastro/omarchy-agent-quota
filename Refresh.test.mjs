@@ -41,3 +41,16 @@ test('stale or unchanged results double the delay up to 900s; forcing still wait
     assert.ok(refresh.command(fresh, history, now + 180000, true, false).includes('codex'))
   }
 })
+
+test('widgets on several monitors share one reservation and one history', () => {
+  const shared = { history: {}, running: false }
+  const records = { codex: {} }
+  const first = refresh.claim(shared, records, now, false)
+  assert.equal(first.join(' '), 'omarchy-agent-usage-update --limits-only codex')
+  assert.equal(refresh.claim(shared, records, now, true).length, 0, 'second monitor must not start a run while one is in flight')
+  refresh.release(shared, first, records, records, now)
+  assert.equal(shared.running, false)
+  assert.equal(refresh.claim(shared, records, now + 1000, true).length, 0, 'second monitor must respect the 180s floor')
+  assert.equal(refresh.claim(shared, records, now + 1000, false).length, 0, 'failed run backoff applies to every monitor')
+  assert.equal(refresh.claim(shared, records, now + 600001, false).length, 3)
+})

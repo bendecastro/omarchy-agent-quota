@@ -25,3 +25,16 @@ function finished(history, agents, before, after, now) {
   }
   return next
 }
+
+// Every bar widget instance (one per monitor) passes the same state object, so
+// at most one update runs per shell and the history and backoff are shared.
+function claim(state, records, now, force) {
+  const next = command(records, state.history, now, force, state.running)
+  if (next.length) state.running = true
+  return next
+}
+
+function release(state, started, before, after, now) {
+  state.history = finished(state.history, started.slice(2), before, after, now)
+  state.running = false
+}

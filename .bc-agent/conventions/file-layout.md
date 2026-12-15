@@ -16,6 +16,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `SettingsPopup.qml` | click popup: Overview and Settings tabs |
 | `Usage.js` | schema 1 record to display payload, including freshness, window colours and balance steps |
 | `Refresh.js` | batch selection and per-agent retry delays for the shared updater |
+| `RefreshState.js` | `.pragma library` state shared by the widget on every monitor: one update at a time, shared backoff |
 | `Pace.js` | pace label helper shared by QML and tests |
 | `i18n/en.json` | English strings |
 | `assets/*.svg` | provider logos |
