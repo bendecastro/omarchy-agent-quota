@@ -1,0 +1,19 @@
+# Reach the settings file
+
+Why: some users prefer editing settings as text; the widget's settings already live in its entry in `~/.config/omarchy/shell.json`, but nothing says so or opens it.
+Done when: the README lists every setting key with its values, and a Settings-panel action opens `shell.json` in the user's Omarchy editor.
+Stage: next
+Blocked by: nothing
+Kind: feature
+Source: owner request 2026-12-15 (owner chose one settings file, not a plugin-specific one)
+Planned: parent session 2026-12-15 (recon: ~/.local/state/bc-swarm/2026-12-15-agent-quota-keyboard/recon.task-2.md)
+Dependencies: none new
+
+## Steps
+
+- [ ] Add a README "Settings" reference: every key in `manifest.json` with type, allowed values and default; that they live in the widget's entry in `~/.config/omarchy/shell.json`; that hand edits reload live (`shell.qml` watches the file) and that a file that fails to parse makes the shell fall back to defaults; and the `omarchy bar get|set bc.agent-quota <key> <value> [--json]` commands. Add a gate check that fails when a `manifest.json` setting key is missing from the README. Done when the check passes and catches a removed line.
+- [ ] Add an "Edit settings file" action to Settings that runs `Util.execArgv(["omarchy-launch-editor", <home>/.config/omarchy/shell.json])` (no `--inline`; no line jump, the helper does not support one) and closes the panel. Reuse an existing control per `docs/design/controls.md`; add the English string to `i18n/en.json`. Done when clicking it opens the file in the configured editor, checked live, and the action is keyboard-reachable once item 004 lands.
+
+## Outcome
+
+_To be filled when finished or dropped._
