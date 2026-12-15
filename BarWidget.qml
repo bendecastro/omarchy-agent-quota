@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "Settings.js" as Settings
 import "Refresh.js" as Refresh
 import "RefreshState.js" as RefreshState
 import QtQuick.Shapes
@@ -13,20 +14,11 @@ BarWidget {
   id: root
   moduleName: "bc.agent-quota"
 
-  readonly property var supportedProviders: ["codex", "claude", "gemini", "grok", "muse"]
-  readonly property var defaultProviders: ["codex", "claude", "gemini", "muse"]
   readonly property real horizontalMargin: Math.max(0, Number(root.setting("horizontalMargin", 7.5)) || 7.5)
   readonly property real baseFontSize: Math.max(8, Number(root.setting("fontSize", 11)) || 11)
   readonly property string usageDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/agents/usage/"
 
-  property var localProviders: ["codex", "claude", "gemini", "muse"]
-  property var localAutoProviders: []
-  property bool localShowPace: true
-  property string localNumberMode: "auto"
-  property string localCountdownMode: "auto"
-  property string localIconPosition: "center"
-  property string localSessionMode: "full"
-  property bool localShowResetCredits: true
+  property var preferences: Settings.read()
 
   property bool popupOpen: false
   readonly property bool opened: popupOpen
@@ -54,7 +46,7 @@ BarWidget {
   }
 
   function open() {
-    if (!opened) handleOpenPopup(localProviders.length ? "overview" : "settings")
+    if (!opened) handleOpenPopup(preferences.providers.length ? "overview" : "settings")
   }
 
   function close() {
@@ -62,85 +54,9 @@ BarWidget {
     closeHoverCard()
   }
 
-  function normalizeProviders(raw) {
-    if (!raw || typeof raw.length !== "number" || typeof raw === "string") return defaultProviders.slice()
-    var out = []
-    for (var i = 0; i < raw.length; i++) {
-      var id = String(raw[i] || "").toLowerCase()
-      if (supportedProviders.indexOf(id) !== -1 && out.indexOf(id) === -1) out.push(id)
-    }
-    return out
-  }
-
-  function normalizeAutoProviders(raw, enabledList) {
-    if (!raw || typeof raw.length !== "number" || typeof raw === "string") return []
-    var out = []
-    for (var i = 0; i < raw.length; i++) {
-      var id = String(raw[i] || "").toLowerCase()
-      if (enabledList.indexOf(id) !== -1 && supportedProviders.indexOf(id) !== -1 && out.indexOf(id) === -1) {
-        out.push(id)
-      }
-    }
-    return out
-  }
-
-  function arraysEqual(a, b) {
-    if (!a || !b || a.length !== b.length) return false
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] !== b[i]) return false
-    }
-    return true
-  }
-
-  function readBoolSetting(key, fallback) {
-    var val = root.setting(key, fallback)
-    return typeof val === "boolean" ? val : fallback
-  }
-
-  function resolveNumberMode() {
-    var mode = String(root.setting("numberMode", "") || "").toLowerCase()
-    if (mode === "auto" || mode === "off" || mode === "on") return mode
-    return "auto"
-  }
-
-  function resolveCountdownMode() {
-    var mode = String(root.setting("countdownMode", "") || "").toLowerCase()
-    if (mode === "auto" || mode === "off" || mode === "on") return mode
-    var legacy = root.setting("showCountdowns", undefined)
-    if (legacy === false) return "off"
-    return "auto"
-  }
-
-  function resolveIconPosition() {
-    var pos = String(root.setting("iconPosition", "") || "").toLowerCase()
-    if (pos === "left" || pos === "center") return pos
-    return "center"
-  }
-
-  function resolveSessionMode() {
-    var mode = String(root.setting("sessionMode", "") || "").toLowerCase()
-    if (mode === "off" || mode === "bar" || mode === "full") return mode
-    var legacy = root.setting("showSession", undefined)
-    if (legacy === false) return "off"
-    return "full"
-  }
-
   function syncFromSettings() {
-    if (saveQueue.length > 0 || saveProcess.running) return
-    var configured = root.settings ? root.settings.providers : undefined
-    localProviders = configured === undefined || configured === null
-      ? defaultProviders.slice()
-      : normalizeProviders(configured)
-    var configuredAuto = root.settings ? root.settings.autoProviders : undefined
-    localAutoProviders = configuredAuto === undefined || configuredAuto === null
-      ? localProviders.slice()
-      : normalizeAutoProviders(configuredAuto, localProviders)
-    localShowPace = readBoolSetting("showPace", true)
-    localNumberMode = resolveNumberMode()
-    localCountdownMode = resolveCountdownMode()
-    localIconPosition = resolveIconPosition()
-    localSessionMode = resolveSessionMode()
-    localShowResetCredits = readBoolSetting("showResetCredits", true)
+    const writer = RefreshState.widgets[0]
+    preferences = writer && writer.saveQueue.length ? writer.preferences : Settings.read(settings)
     Qt.callLater(recomputeVisibleProviders)
   }
 
@@ -187,31 +103,6 @@ BarWidget {
     providerSnapshots = next
   }
 
-  function handleSetNumberMode(mode) {
-    if (mode !== "auto" && mode !== "off" && mode !== "on") return
-    localNumberMode = mode
-    enqueueSave("numberMode", mode)
-  }
-
-  function handleSetCountdownMode(mode) {
-    if (mode !== "auto" && mode !== "off" && mode !== "on") return
-    localCountdownMode = mode
-    enqueueSave("countdownMode", mode)
-  }
-
-  function handleSetIconPosition(pos) {
-    if (pos !== "left" && pos !== "center") return
-    localIconPosition = pos
-    enqueueSave("iconPosition", pos)
-  }
-
-  function handleSetSessionMode(mode) {
-    if (mode !== "off" && mode !== "bar" && mode !== "full") return
-    localSessionMode = mode
-    enqueueSave("sessionMode", mode)
-    Qt.callLater(recomputeVisibleProviders)
-  }
-
   function recomputeVisibleProviders() {
     var count = 0
     for (var i = 0; i < providerRepeater.count; i++) {
@@ -221,75 +112,30 @@ BarWidget {
     visibleProviderCount = count
   }
 
-  function enqueueSave(key, value) {
-    var next = saveQueue.slice()
-    var replaced = false
-    for (var i = 0; i < next.length; i++) {
-      if (next[i].key === key) {
-        next[i] = { key: key, value: value }
-        replaced = true
-        break
-      }
+  // The first registered bar serializes changes from every monitor. Keep the
+  // in-flight write at the head so a surviving bar can resume on unplug.
+  function changeSetting(key, value) {
+    const result = Settings.apply(preferences, { key, value })
+    if (!result.writes.length) return
+    for (const widget of RefreshState.widgets) {
+      widget.preferences = result.next
+      Qt.callLater(widget.recomputeVisibleProviders)
     }
-    if (!replaced) next.push({ key: key, value: value })
-    saveQueue = next
+    const queue = saveQueue.slice()
+    for (const write of result.writes) {
+      const index = queue.findIndex((item, i) => i > 0 && item.key === write.key)
+      if (index < 0) queue.push(write)
+      else queue[index] = write
+    }
+    saveQueue = queue
     flushSaveQueue()
   }
 
   function flushSaveQueue() {
-    if (saveProcess.running || saveQueue.length === 0) return
-    var next = saveQueue.slice()
-    var item = next.shift()
-    saveQueue = next
+    if (saveProcess.running || !saveQueue.length) return
+    const item = saveQueue[0]
     saveProcess.command = ["omarchy-bar", "set", "bc.agent-quota", item.key, JSON.stringify(item.value), "--json"]
     saveProcess.running = true
-  }
-
-  function handleSetProviderMode(id, mode) {
-    if (mode !== "on" && mode !== "auto" && mode !== "off") return
-    var nextProviders = localProviders.slice()
-    var nextAuto = localAutoProviders.slice()
-    var provIdx = nextProviders.indexOf(id)
-    var autoIdx = nextAuto.indexOf(id)
-
-    if (mode === "on") {
-      if (provIdx === -1) nextProviders.push(id)
-      if (autoIdx !== -1) nextAuto.splice(autoIdx, 1)
-    } else if (mode === "auto") {
-      if (provIdx === -1) nextProviders.push(id)
-      if (autoIdx === -1) nextAuto.push(id)
-    } else {
-      if (provIdx !== -1) nextProviders.splice(provIdx, 1)
-      if (autoIdx !== -1) nextAuto.splice(autoIdx, 1)
-    }
-
-    var providersChanged = !arraysEqual(localProviders, nextProviders)
-    var autoChanged = !arraysEqual(localAutoProviders, nextAuto)
-    localProviders = nextProviders
-    localAutoProviders = nextAuto
-    if (providersChanged) enqueueSave("providers", nextProviders)
-    if (autoChanged) enqueueSave("autoProviders", nextAuto)
-    Qt.callLater(recomputeVisibleProviders)
-  }
-
-  function handleMoveProvider(id, delta) {
-    var idx = localProviders.indexOf(id)
-    if (idx === -1) return
-    var target = idx + delta
-    if (target < 0 || target >= localProviders.length) return
-    var next = localProviders.slice()
-    var tmp = next[idx]
-    next[idx] = next[target]
-    next[target] = tmp
-    localProviders = next
-    enqueueSave("providers", next)
-  }
-
-  function handleToggleSetting(key, value) {
-    if (key === "showPace") localShowPace = value
-    else if (key === "showResetCredits") localShowResetCredits = value
-    enqueueSave(key, value)
-    Qt.callLater(recomputeVisibleProviders)
   }
 
   property var refreshFeedback: ({})
@@ -315,6 +161,11 @@ BarWidget {
   }
   Component.onDestruction: {
     RefreshState.widgets = RefreshState.widgets.filter(widget => widget !== root)
+    if (saveQueue.length && RefreshState.widgets.length) {
+      const writer = RefreshState.widgets[0]
+      writer.saveQueue = saveQueue
+      writer.flushSaveQueue()
+    }
     if (root.ownsRefresh) {
       // Destroying the Process skips its stop handler. Treat the interrupted batch as failed.
       root.ownsRefresh = false
@@ -343,7 +194,7 @@ BarWidget {
 
       Repeater {
         id: providerRepeater
-        model: root.localProviders
+        model: root.preferences.providers
         delegate: ProviderItem {
           required property string modelData
           bar: root.bar
@@ -351,13 +202,7 @@ BarWidget {
           usageDir: root.usageDir
           opacity: root.refreshFeedback[agentId] === "running" ? 0.65 : 1
           baseFontSize: root.baseFontSize
-          showPace: root.localShowPace
-          numberMode: root.localNumberMode
-          countdownMode: root.localCountdownMode
-          iconPosition: root.localIconPosition
-          sessionMode: root.localSessionMode
-          showResetCredits: root.localShowResetCredits
-          autoMode: root.localAutoProviders.indexOf(modelData) !== -1
+          preferences: root.preferences
           onRefreshRequested: root.refreshUsage(true, agentId)
           onOverviewRequested: root.handleOpenPopup("overview")
           onSettingsRequested: root.handleOpenPopup("settings")
@@ -376,7 +221,7 @@ BarWidget {
       function triggerPress(button) {
         if (root.bar) root.bar.hideTooltip(fallbackBox)
         if (button === Qt.RightButton) root.handleOpenPopup("settings")
-        else if (button === Qt.LeftButton) root.handleOpenPopup(root.localProviders.length > 0 ? "overview" : "settings")
+        else if (button === Qt.LeftButton) root.handleOpenPopup(root.preferences.providers.length > 0 ? "overview" : "settings")
       }
 
       visible: root.visibleProviderCount === 0
@@ -412,7 +257,7 @@ BarWidget {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onEntered: if (root.bar) {
-          root.bar.showTooltip(fallbackBox, root.localProviders.length > 0
+          root.bar.showTooltip(fallbackBox, root.preferences.providers.length > 0
             ? translations.t("hint.allAutoHidden", "All agent quotas hidden by Auto (click for overview)")
             : translations.t("hint.allHidden", "All agent quotas hidden (click for settings)"))
         }
@@ -435,7 +280,7 @@ BarWidget {
         refreshFeedback: root.refreshFeedback
         provider: root.hoveredProvider
         snapshot: root.providerSnapshots[root.hoveredProvider] || null
-        isAuto: root.localAutoProviders.indexOf(root.hoveredProvider) !== -1
+        isAuto: root.preferences.autoProviders.indexOf(root.hoveredProvider) !== -1
         onContainsMouseChanged: {
           if (containsMouse) hoverHideTimer.stop()
           else if (root.hoverOpen && !(root.hoveredItem && root.hoveredItem.isHovered)) hoverHideTimer.restart()
@@ -489,23 +334,9 @@ BarWidget {
         refreshFeedback: root.refreshFeedback
         activeTab: root.popupTab
         providerSnapshots: root.providerSnapshots
-        allProviders: root.supportedProviders
-        enabledProviders: root.localProviders
-        autoProviders: root.localAutoProviders
-        showPace: root.localShowPace
-        numberMode: root.localNumberMode
-        countdownMode: root.localCountdownMode
-        iconPosition: root.localIconPosition
-        sessionMode: root.localSessionMode
-        showResetCredits: root.localShowResetCredits
+        preferences: root.preferences
         onSetActiveTab: function(tab) { root.popupTab = tab }
-        onSetProviderMode: function(id, mode) { root.handleSetProviderMode(id, mode) }
-        onMoveProvider: function(id, delta) { root.handleMoveProvider(id, delta) }
-        onToggleSetting: function(key, value) { root.handleToggleSetting(key, value) }
-        onSetNumberMode: function(mode) { root.handleSetNumberMode(mode) }
-        onSetCountdownMode: function(mode) { root.handleSetCountdownMode(mode) }
-        onSetIconPosition: function(pos) { root.handleSetIconPosition(pos) }
-        onSetSessionMode: function(mode) { root.handleSetSessionMode(mode) }
+        onChange: (key, value) => RefreshState.widgets[0].changeSetting(key, value)
         onRefreshAll: root.refreshUsage(true, "")
       }
     }
@@ -557,8 +388,9 @@ BarWidget {
     id: saveProcess
     onRunningChanged: {
       if (!running) {
-        root.flushSaveQueue()
-        if (root.saveQueue.length === 0) root.syncFromSettings()
+        root.saveQueue = root.saveQueue.slice(1)
+        if (root.saveQueue.length) root.flushSaveQueue()
+        else for (const widget of RefreshState.widgets) widget.syncFromSettings()
       }
     }
   }

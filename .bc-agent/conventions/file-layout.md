@@ -16,6 +16,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `ProviderHeader.qml` | provider identity and status for the hover card and Overview |
 | `PaceGauge.qml` | five-segment pace indicator for pills and cards |
 | `SettingsPopup.qml` | keyboard and pointer panel: Overview and Settings tabs |
+| `Settings.js` | panel defaults, validation and changes to stored settings |
 | `PanelCursor.js` | panel control rows, cursor movement and target resolution |
 | `Shortcut.js` | panel shortcut discovery and free binding suggestion from Omarchy keybinding records |
 | `Usage.js` | schema 1 record to display payload, including freshness, window colours and balance steps |
