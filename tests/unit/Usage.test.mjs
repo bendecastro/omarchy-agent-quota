@@ -46,8 +46,8 @@ test('every whole percent left at half time maps to its balance step, colour and
   for (let used = 0; used <= 100; used++) {
     const data = read({ limits: [{ ...weekly, percent: used / 100 }] })
     const left = 100 - used
-    // Half the week gone: out for a third of the time left at 40% left or less, 5% early at 47% or less.
-    const step = left <= 40 ? -2 : left <= 47 ? -1 : left < 57 ? 0 : left < 70 ? 1 : 2
+    // Half the week gone: smoothed share crosses 33% at 62% used and 15% at 56%.
+    const step = left <= 38 ? -2 : left <= 44 ? -1 : left < 57 ? 0 : left < 70 ? 1 : 2
     assert.equal(data.windows[0].left, left)
     assert.equal(data.windows[0].color, left >= 20 ? '' : left >= 10 ? 'warning' : 'urgent')
     assert.equal(data.status, left <= 10 ? 'critical' : left <= 25 ? 'warning' : 'normal')
@@ -70,37 +70,54 @@ test('the last minutes of a window still warn when the quota will not last', () 
   // 1% left with 10 minutes to go: out for about 7 of those minutes at the average rate.
   const fiveHour = read({ limits: [{ ...session, percent: .99, resetsAt: after(1 / 6) }] })
   assert.equal(fiveHour.sessionPace.balanceStep, -2)
-  // 10% left with a day to go: out for 8 of the last 24 hours.
+  // 10% left with a day to go: smoothed share about 29%.
   const week = read({ limits: [{ ...weekly, percent: .9, resetsAt: after(24) }] })
-  assert.equal(week.weeklyPace.balanceStep, -2)
+  assert.equal(week.weeklyPace.balanceStep, -1)
+  assert.equal(usage.pace(.91, 24 * hour, 168 * hour).balanceStep, -2)
 })
 
-test('after a tenth of the window, deficits follow the projected run-out and never lag the point rule', () => {
-  // Invariant over every whole percent used and every whole percent of a 5-hour window elapsed:
-  // at the average rate so far the quota runs out at elapsed * 100 / used percent of the window.
-  // The deficit step is the more alarming of two measures of that run-out: how early it comes in
-  // percent of the window (20+ Tokenmaxxing, 5+ Vibecoding) and how much of the time left would
-  // pass with no quota (33+ Tokenmaxxing, 10+ Vibecoding). Surpluses and the first tenth keep points.
-  const pointStep = d => d <= -20 ? -2 : d <= -7 ? -1 : d >= 20 ? 2 : d >= 7 ? 1 : 0
-  for (let elapsed = 0; elapsed < 100; elapsed++) {
-    for (let used = 0; used <= 100; used++) {
-      const left = 100 - used
-      const data = read({ limits: [{ ...session, percent: used / 100, resetsAt: after(5 * (100 - elapsed) / 100) }] })
-      const step = data.sessionPace.balanceStep
-      const delta = left - (100 - elapsed)
-      const points = pointStep(delta)
-      const early = used ? 100 - elapsed * 100 / used : 0
-      const without = used ? 100 * early / (100 - elapsed) : 0
-      const expected = left === 0 ? -2 : elapsed < 10 || delta >= 0 ? points
-        : early >= 20 - 1e-9 || without >= 33 - 1e-9 ? -2 : early >= 5 - 1e-9 || without >= 10 - 1e-9 ? -1 : 0
-      assert.equal(step, expected, `elapsed ${elapsed}%, used ${used}%`)
-      assert.ok(step <= points || left === 0, `less alarming than points at elapsed ${elapsed}%, used ${used}%`)
-      // Relax guarantee: past the first tenth, On pace or better means the average rate lasts
-      // until at least 90% of the time left has passed.
-      if (elapsed >= 10 && step >= 0 && used) assert.ok(without < 10 + 1e-9, `calm but out early at elapsed ${elapsed}%, used ${used}%`)
-    }
-  }
+test('whole percent rounding and smoothing avoid false alarms near reset and at a tenth', () => {
+  assert.equal(usage.pace(.99, 270000, 5 * hour).balanceStep, 0)
+  for (const elapsed of [.099, .10]) assert.equal(usage.pace(.13, (1 - elapsed) * 5 * hour, 5 * hour).balanceStep, 0)
 })
+
+for (const duration of [5 * hour, 168 * hour]) {
+  const step = (used, elapsed) => usage.pace(used / 100, duration * (1 - elapsed / 100), duration).balanceStep
+  test(`pace at ${duration / hour}h never improves with use or lags points; even use stays calm`, () => {
+    for (let elapsed = 0; elapsed <= 100; elapsed++) {
+      let previous = 2
+      for (let used = 0; used <= 100; used++) {
+        const actual = step(used, elapsed)
+        const d = elapsed - used
+        const points = d <= -20 ? -2 : d <= -7 ? -1 : d >= 20 ? 2 : d >= 7 ? 1 : 0
+        const where = `elapsed ${elapsed}%, used ${used}%`
+        assert.ok(actual <= previous, `improved: ${where}`)
+        assert.ok(actual <= points, `behind points: ${where}`)
+        if (used < 100 && Math.abs(d) <= .5) assert.ok(actual >= 0, `false alarm: ${where}`)
+        // Integer half-points: compare projected consumption with the available balance
+        // without dividing by the remaining time or repeating the floating-point calculation.
+        const adjusted = Math.max(0, 2 * used - 1)
+        const supply = (200 - adjusted) * (elapsed + 25)
+        const demand = (adjusted + 50) * (100 - elapsed)
+        const mild = duration === 5 * hour ? 90 : 85
+        const projected = used === 100 || 100 * supply <= 67 * demand ? -2
+          : 100 * supply <= mild * demand ? -1 : points
+        assert.equal(actual, Math.min(points, projected), where)
+        previous = actual
+      }
+    }
+  })
+  test(`pace at ${duration / hour}h crosses at most one step per tenth of a point elapsed`, () => {
+    for (let used = 0; used <= 100; used++) {
+      let previous = step(used, 0)
+      for (let i = 1; i <= 1000; i++) {
+        const actual = step(used, i / 10)
+        assert.ok(Math.abs(actual - previous) <= 1, `used ${used}, elapsed ${i / 10}`)
+        previous = actual
+      }
+    }
+  })
+}
 
 test('failed, old, unknown age and expired readings retain balances but never pace', () => {
   for (const fields of [{ limitsStale: true }, { limitsFetchedAt: now - hour - 1 }, { limitsFetchedAt: null }, { limits: [{ ...weekly, resetsAt: after(-1) }] }]) {
@@ -206,4 +223,57 @@ test('window kinds and numeric resets drive only eligible last-hour nudges', () 
     assert.equal(short.nudge, nudge)
     assert.equal(data.sessionPace?.color === '#cba6f7', nudge)
   }
+})
+
+function series(limit, history = {}) {
+  return (minute, percent, resetsAt = limit.resetsAt) => {
+    const fetched = now + minute * 60000
+    return usage.snapshot('codex', { ...record, limitsFetchedAt: fetched, limits: [{ ...limit, percent, resetsAt }] }, fetched, history)
+  }
+}
+
+test('a session sprint after idle warns until two fresh unchanged samples', () => {
+  const sample = series({ ...session, resetsAt: after(2.5) })
+  for (let i = 0; i < 6; i++) sample(i * 5, .2 + i / 30)
+  assert.ok(sample(30, .4).sessionPace.balanceStep < 0)
+  sample(30, .4)
+  sample(35, .4)
+  assert.equal(sample(40, .4).sessionPace.balanceStep, 2)
+})
+
+test('weekly sprint needs ten minutes, clears on reset or restart', () => {
+  const sample = series(weekly)
+  sample(0, .30)
+  assert.equal(sample(9, .44).weeklyPace.balanceStep, 0)
+  assert.equal(sample(10, .45).weeklyPace.balanceStep, -2)
+  sample(10, .45)
+  assert.equal(sample(15, .45).weeklyPace.balanceStep, -2)
+  assert.equal(sample(20, .45).weeklyPace.balanceStep, 0)
+  assert.equal(sample(25, .6, after(70)).weeklyPace.balanceStep, 0)
+  assert.equal(series(weekly)(10, .45).weeklyPace.balanceStep, 0)
+})
+
+test('hysteresis uses the previous alarm and the fetch time, not the current countdown', () => {
+  const sample = series(weekly)
+  sample(0, .65)
+  assert.equal(sample(1, .61).weeklyPace.balanceStep, -2)
+  assert.equal(sample(2, .54).weeklyPace.balanceStep, -1)
+  assert.equal(sample(3, .53).weeklyPace.balanceStep, 0)
+  const limits = [{ ...session, percent: .99, resetsAt: after(.05) }]
+  assert.equal(read({ limits, limitsFetchedAt: now - 17 * 60000 }).sessionPace.balanceStep, -2)
+})
+
+test('stale begins at thirty minutes with any short window, an hour otherwise', () => {
+  for (const [limits, age] of [[[weekly], hour], [[weekly, session], hour / 2]]) {
+    assert.equal(read({ limits, limitsFetchedAt: now - age }).stale, true)
+    assert.equal(read({ limits, limitsFetchedAt: now - age + 1 }).stale, false)
+  }
+})
+
+test('a countdown nudge does not recolour cached pace when weekly headroom disappears', () => {
+  const history = {}
+  const poll = limits => usage.snapshot('codex', { ...record, limits }, now, history)
+  const nearlyReset = { ...session, resetsAt: after(.5) }
+  assert.equal(poll([nearlyReset, weekly]).sessionPace.color, '#cba6f7')
+  assert.equal(poll([nearlyReset]).sessionPace.color, '#a6e3a1')
 })

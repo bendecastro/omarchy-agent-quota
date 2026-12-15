@@ -8,6 +8,7 @@ Instantiator {
   id: root
   required property string usageDir
   property var snapshots: ({})
+  property var paceHistory: ({})
 
   model: Settings.supportedProviders
   delegate: FileView {
@@ -24,7 +25,7 @@ Instantiator {
 
   function readUsage(provider, text) {
     const next = Object.assign({}, snapshots)
-    next[provider] = Usage.snapshotFromText(provider, text, Date.now())
+    next[provider] = Usage.snapshotFromText(provider, text, Date.now(), paceHistory)
     snapshots = next
   }
 

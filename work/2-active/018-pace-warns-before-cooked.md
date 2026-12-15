@@ -19,7 +19,7 @@ Held by: pi 01a279c4 since 2026-12-15 13:05 +00:00
   Gate: pass scripts/gate quick at 423b12f 2026-12-15
   Gate: pass bc-offload -- scripts/gate at 423b12f 2026-12-15
 - [x] Pace-math council (run folder ~/.local/state/bc-swarm/2026-12-15-pace-math-council/): memo at owner-notes/pace-warnings/current/council-memo.md; owner answers 2026-12-15: weekly mild 15/10 with 5-hour 10/5, weekly last-24-hours reveal kept always, no run-out clock time, never name another provider
-- [ ] Build the council design: smoothed run-out share with on/off levels, recent rate from in-memory history, pace at fetch time, Auto reveals Vibecoding compactly and stale/failed as logo + "?", a plain why line in hover and Overview, promise under Auto in Settings, ADR 0001/0002/0003, glossary, PRD and README updated
+- [x] Build the council design: smoothed run-out share with on/off levels, recent rate from in-memory history, pace at fetch time, Auto reveals Vibecoding compactly and stale/failed as logo + "?", a plain why line in hover and Overview, promise under Auto in Settings, ADR 0001/0002/0003, glossary, PRD and README updated
 - [ ] Independent review of the build
 
 ## Outcome

@@ -31,6 +31,9 @@ BarWidget {
   property bool hoverOpen: false
   property bool hoverWarm: false
   property bool ownsRefresh: false
+  property double lastTick: Date.now()
+  property double graceUntil: 0
+  property var refreshHistory: RefreshState.shared.history
   property var beforeRefresh: ({})
   readonly property int visibleProviderCount: countShown(providerSnapshots)
   property var saveQueue: []
@@ -38,6 +41,7 @@ BarWidget {
 
   RecordsReader {
     id: reader
+    paceHistory: RefreshState.paceHistory
     usageDir: root.usageDir
   }
 
@@ -100,10 +104,13 @@ BarWidget {
 
   function pillSnapshot(provider, settings, records) {
     const now = Date.now()
-    const usage = records[provider] || Usage.snapshot(provider, null, now)
+    const reading = records[provider] || Usage.snapshot(provider, null, now)
+    const last = refreshHistory[Usage.agentId(provider)]
+    const failed = last?.failed && last.fetchedAt === reading.limitsFetchedAt && !reading.stale && !reading.setup && !reading.idle
+    const usage = failed ? Object.assign({}, reading, { error: true, sessionPace: null, weeklyPace: null }) : reading
     const layout = Visibility.layout(usage, Object.assign({}, settings, {
       autoMode: settings.autoProviders.includes(provider)
-    }), now)
+    }), now, graceUntil)
     return Object.assign({}, usage, { pillLayout: layout, shownOnBar: layout.shown })
   }
 
@@ -147,6 +154,8 @@ BarWidget {
   property bool refreshing: false
 
   function showRefresh(feedback, running) {
+    refreshHistory = RefreshState.shared.history
+    if (!running && graceUntil) graceUntil = Refresh.wakeUntil(lastTick, Date.now(), graceUntil, RefreshState.shared.completed)
     refreshFeedback = feedback
     refreshing = running
     if (running) feedbackTimer.stop()
@@ -359,7 +368,12 @@ BarWidget {
     interval: 30000
     running: true
     repeat: true
-    onTriggered: root.refreshUsage(false, "")
+    onTriggered: {
+      const now = Date.now()
+      root.graceUntil = Refresh.wakeUntil(root.lastTick, now, root.graceUntil, RefreshState.shared.completed)
+      root.lastTick = now
+      root.refreshUsage(false, "")
+    }
   }
 
   Process {

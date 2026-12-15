@@ -7,7 +7,7 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 ## Shell roles
 
 - Bar text: [ProviderItem.qml](../../ProviderItem.qml) uses `bar.foreground` and `bar.urgent`, falling back to `Commons.Color.foreground` and `.urgent`.
-- Status: `labelColor` selects urgent for non-idle setup, stale, error or missing windows; a window's own colour takes precedence for its value.
+- Status: Auto uses `Commons.Color.warning` for the stale or failed question mark. Otherwise `labelColor` selects urgent for non-idle setup, stale, error or missing windows; a window's own colour takes precedence for its value.
 - Popup text: `Commons.Color.popups.text` for labels, reduced opacity for secondary details, `Commons.Color.urgent` for Stale.
 - Popup frame and action states: leave background, border, hover and selection to `Ui/PopupCard.qml` and `Ui/Button.qml`.
 - Bar type: `bar.fontFamily` or `Style.font.family`; [BarWidget.qml](../../BarWidget.qml) sets `baseFontSize` from `fontSize` (default 11, minimum 8), with one extra pixel for percentages.

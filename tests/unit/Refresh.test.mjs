@@ -132,3 +132,12 @@ test('only a pending save with a surviving monitor needs a new writer', () => {
     }
   }
 })
+
+test('wake grace starts only after a gap over two minutes and ends on completion or after three minutes', () => {
+  assert.equal(refresh.wakeUntil(now - 120000, now, 0), 0)
+  const until = refresh.wakeUntil(now - 120001, now, 0)
+  assert.equal(until, now + 180000)
+  assert.equal(refresh.wakeUntil(now, now + 30000, until), until)
+  assert.equal(refresh.wakeUntil(now + 150000, now + 180000, until), 0)
+  assert.equal(refresh.wakeUntil(now, now + 30000, until, now + 1), 0)
+})

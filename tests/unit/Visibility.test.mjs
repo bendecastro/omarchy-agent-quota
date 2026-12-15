@@ -26,7 +26,7 @@ test('Auto details follow deficit and reset rules; weekly surplus independently 
       assert.equal(win.showNumber, details)
       assert.equal(win.showCountdown, !!resetsInMs && details)
     }
-    assert.equal(result.autoNeeded, sessionDetails || weekDetails || week === 2)
+    assert.equal(result.autoNeeded, sessionDetails || weekDetails || week === 2 || session === -1 || week === -1)
     assert.equal(result.shown, result.autoNeeded)
   }
 })
@@ -65,7 +65,7 @@ const deficit = { ...nudged, windows: [{ ...short, nudge: false }, weekly], sess
 test('a disabled session deficit cannot reveal an Auto provider or hide weekly alerts', () => {
   for (const showPace of [true, false]) for (const week of steps) {
     const result = Visibility.layout({ ...deficit, weeklyPace: pace(week) }, { ...settings, sessionMode: 'off', showPace }, now)
-    assert.equal(result.shown, week === -2 || week === 2)
+    assert.equal(result.shown, week === -2 || week === -1 || week === 2)
     assert.equal(result.sessions.length, 0)
   }
 })
@@ -94,7 +94,7 @@ test('only actionable session surplus turns mauve; missing or exhausted weekly q
     assert.equal(snapshot.sessionPace.color, nudge ? '#cba6f7' : '#a6e3a1')
     assert.equal(result.sessions[0].showNumber, nudge)
     assert.equal(result.sessions[0].showCountdown, nudge)
-    // Half the week gone with 40% left or less: out for a third of the time left, a severe deficit.
+    // Half the week gone with 40% left or less: at least a mild deficit.
     assert.equal(result.autoNeeded, nudge || percent >= .6)
   }
 })
@@ -109,10 +109,56 @@ test('purple alone does not reveal a provider below significant weekly surplus',
   }
 })
 
-test('unknown usage and unrelated windows do not inherit a warning', () => {
+test('unknown age without usable windows shows a question, not a balance', () => {
   const snapshot = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits: [
     { label: 'Daily', percent: .9 }, { label: 'Weekly', percent: null },
   ] }, now)
   assert.equal(snapshot.windows.length, 0)
-  assert.equal(Visibility.layout(snapshot, settings, now).autoNeeded, false)
+  assert.equal(Visibility.layout(snapshot, settings, now).question, true)
+})
+
+test('Auto replaces stale and failed details with a question mark except during stale wake grace', () => {
+  for (const state of [{ stale: true }, { error: true }]) {
+    const result = Visibility.layout({ ...deficit, ...state }, settings, now)
+    assert.equal(result.question, true)
+    assert.equal(result.shown, true)
+    assert.equal(result.sessions.length + result.weekly.length, 0)
+    assert.equal(result.showWeeklyPace || result.showSessionPace, false)
+    assert.equal(Visibility.layout({ ...deficit, ...state }, settings, now, now + 1).shown, !!state.error)
+  }
+})
+
+test('hidden Auto readings are fresh with quota and no deficit', () => {
+  for (const [label, hours] of [['5-hour', 5], ['Weekly', 168]]) {
+    for (let elapsed = 0; elapsed <= 100; elapsed++) for (let used = 0; used <= 100; used++) {
+      const resetsAt = new Date(now + (100 - elapsed) * hours * 36000).toISOString()
+      const snapshot = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limitsFetchedAt: now,
+        limits: [{ label, percent: used / 100, resetsAt }] }, now)
+      if (!Visibility.layout(snapshot, settings, now).shown) {
+        assert.ok(!snapshot.stale && used < 100 && (snapshot.sessionPace || snapshot.weeklyPace).balanceStep >= 0,
+          `${label}, used ${used}, elapsed ${elapsed}`)
+      }
+    }
+  }
+})
+
+test('one monitored window explains the reveal, preferring exhaustion and deficits', () => {
+  for (const [session, week, left, expected] of [[-1, 2, 20, 'mild'], [-1, -2, 20, 'severe'],
+    [-2, 2, 0, 'cooked'], [0, 2, 20, 'hoarding'], [0, 0, 20, 'lastDay']]) {
+    const windows = [{ ...short, nudge: false, left }, { ...weekly, resetsInMs: week === 0 ? 1000 : weekly.resetsInMs }]
+    const result = Visibility.layout({ windows, sessionPace: pace(session), weeklyPace: pace(week) }, settings, now)
+    assert.equal(result.reason, expected)
+    assert.equal(result.driver, windows[expected === 'mild' || expected === 'cooked' ? 0 : 1])
+  }
+  assert.equal(Visibility.layout(nudged, settings, now).reason, 'nudge')
+})
+
+test('a lone mild reveal shows only its gauge beside the logo', () => {
+  for (const isWeek of [true, false]) {
+    const result = Visibility.layout({ ...deficit, sessionPace: pace(isWeek ? 0 : -1), weeklyPace: pace(isWeek ? -1 : 0) }, settings, now)
+    assert.equal(result.shown, true)
+    assert.equal(result.showSessionPace, !isWeek)
+    assert.equal(result.showWeeklyPace, isWeek)
+    assert.ok([...result.sessions, ...result.weekly].every(w => !w.showNumber && !w.showCountdown))
+  }
 })

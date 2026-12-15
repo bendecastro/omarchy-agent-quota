@@ -13,7 +13,7 @@ test('watch all records but reload only enabled agents for refresh, including Ge
   const Usage = load('Usage.js')
   const providers = [...load('Settings.js').supportedProviders]
   const reader = load('RecordsReader.qml', {
-    Usage, Settings: { supportedProviders: providers }, snapshots: {}, model: providers,
+    Usage, paceHistory: {}, Settings: { supportedProviders: providers }, snapshots: {}, model: providers,
     objectAt(i) {
       const provider = providers[i]
       let pending
@@ -52,7 +52,7 @@ test('watch all records but reload only enabled agents for refresh, including Ge
 test('every mode combination keeps Off out of Overview and hidden Auto out of the bar count', () => {
   const Settings = load('Settings.js')
   const Usage = load('Usage.js')
-  const widget = load('BarWidget.qml', { Settings, Usage, Visibility: load('Visibility.js') })
+  const widget = load('BarWidget.qml', { Settings, Usage, graceUntil: 0, refreshHistory: {}, Visibility: load('Visibility.js') })
   const ids = Settings.supportedProviders
   for (let mask = 0; mask < 3 ** ids.length; mask++) {
     const mode = id => Math.floor(mask / 3 ** ids.indexOf(id)) % 3
@@ -63,5 +63,20 @@ test('every mode combination keeps Off out of Overview and hidden Auto out of th
     assert.deepEqual(Object.keys(snapshots), [...providers])
     assert.equal(widget.countShown(snapshots), ids.filter(id => mode(id) === 2).length)
     for (const id of providers) assert.equal(snapshots[id].shownOnBar, mode(id) === 2)
+  }
+})
+
+test('an unchanged failed refresh keeps Auto visible until a newer reading arrives', () => {
+  const Usage = load('Usage.js')
+  const now = Date.now()
+  const refreshHistory = { codex: { failed: true, fetchedAt: now - 1000 } }
+  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js') })
+  const settings = load('Settings.js').read({ providers: ['codex'], autoProviders: ['codex'] })
+  for (const limitsFetchedAt of [now - 1000, now]) {
+    const limits = [{ label: 'Weekly', percent: .5, resetsAt: new Date(now + 84 * 3600000).toISOString() }]
+    const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt }, now)
+    const snap = widget.pillSnapshot('codex', settings, { codex })
+    assert.equal(snap.pillLayout.question, limitsFetchedAt !== now)
+    assert.equal(snap.shownOnBar, limitsFetchedAt !== now)
   }
 })

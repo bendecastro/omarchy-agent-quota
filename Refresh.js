@@ -1,5 +1,10 @@
 const maxAge = 300000
 
+function wakeUntil(lastTick, now, until, completed = 0) {
+  if (now - lastTick > 120000) until = now + 180000
+  return now >= until || completed >= until - 180000 ? 0 : until
+}
+
 function overdue(record, now) {
   const fetched = record.limitsFetchedAt
   return !Number.isFinite(fetched) || fetched <= 0 || fetched > now || now - fetched > maxAge
@@ -21,7 +26,7 @@ function finished(history, agents, before, after, now) {
     const record = after[id] || {}
     const failed = overdue(record, now) || record.limitsStale || record.limitsFetchedAt === before[id].limitsFetchedAt
     const delay = history[id] ? history[id].delay : maxAge
-    next[id] = { at: now, failed: !!failed, delay: failed ? Math.min(900000, delay * 2) : maxAge }
+    next[id] = { at: now, failed: !!failed, fetchedAt: record.limitsFetchedAt, delay: failed ? Math.min(900000, delay * 2) : maxAge }
   }
   return next
 }
@@ -54,6 +59,7 @@ function release(state, started, before, after, now) {
   for (const id of started.slice(2)) {
     state.feedback[id] = state.history[id].failed ? 'failed' : 'updated'
   }
+  state.completed = now
   state.running = false
 }
 

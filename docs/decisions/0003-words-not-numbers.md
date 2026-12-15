@@ -11,6 +11,8 @@ The bar showed a signed pace number (-20%, -9%) and the hover showed hourly rate
 ## Decision
 Each balance step has a word, chosen by the owner to be funny but readable: Tokenmaxxing (-2), Vibecoding (-1), On pace (0), Slacking (+1), Hoarding (+2), and Cooked for exhausted quota. The hover card and Overview show these labels with the quota left and the reset time; no signed delta and no hourly rates.
 
+Under the driving window, a plain line explains the reason and what to do. Name the window first, never another provider. Use the existing reset time for Cooked. The owner declined projected run-out clock times on 2026-12-15: the projection is a warning, not an appointment.
+
 ## Alternatives considered
 - Keep exact percentages on hover. Rejected by the owner: exact pace figures do not mean much to a person.
 - Other word sets: Guzzling / Gulping / Sipping / Tapped out; Running hot / Room to run; AI-pilled / Touching grass.

@@ -9,21 +9,21 @@ function remainingColor(percent) {
   return percent < 10 ? 'urgent' : percent < 20 ? 'warning' : ''
 }
 
-// Points alone cannot warn near a reset: quota left minus time left never drops below minus
-// the time left. After a tenth of the window, a deficit comes from when the quota runs out at
-// the average rate so far: how early, in percent of the window (100 * deficit points / used),
-// or how much of the time left would pass without quota, whichever is more alarming (ADR 0001).
-function pace(used, remaining, duration) {
-  const left = 100 - used * 100
-  const timeLeft = Math.min(100, remaining / duration * 100)
-  const delta = Number((left - timeLeft).toFixed(10))
-  let step = delta <= -20 ? -2 : delta <= -7 ? -1 : delta >= 20 ? 2 : delta >= 7 ? 1 : 0
-  if (left <= 0) step = -2
-  else if (delta < 0 && timeLeft <= 90) {
-    const early = Number((-100 * delta / (100 - left)).toFixed(10))
-    const without = Number((100 * early / timeLeft).toFixed(10))
-    step = early >= 20 || without >= 33 ? -2 : early >= 5 || without >= 10 ? -1 : 0
-  }
+// Judge the reading at fetch time, not as the countdown ticks (ADR 0001).
+function pace(used, remaining, duration, recent = 0, previous = 0) {
+  const t = Math.max(0, Math.min(1, remaining / duration))
+  const whole = Math.abs(used * 100 - Math.round(used * 100)) <= 1e-9
+  const adjusted = whole ? Math.max(0, used - .005) : used
+  const average = (adjusted + .25) / (1 - t + .25)
+  const short = duration < day
+  const rate = short ? Math.max(average, recent) : average
+  const share = t > 0 ? Math.max(0, 1 - (1 - adjusted) / rate / t) : 0
+  const imminent = !short && recent > 0 && (1 - adjusted) / recent * duration < Math.min(remaining, 2 * hour)
+  const delta = Number(((1 - used - t) * 100).toFixed(10))
+  const mild = short ? (previous < 0 ? .05 : .10) : (previous < 0 ? .10 : .15)
+  let step = delta >= 20 ? 2 : delta >= 7 ? 1 : 0
+  if (Math.round((1 - used) * 100) === 0 || imminent || delta <= -20 || share >= (previous === -2 ? .28 : .33)) step = -2
+  else if (delta <= -7 || share >= mild) step = -1
   return {
     balanceStep: step,
     color: step === -2 ? 'urgent' : step === -1 ? 'warning'
@@ -64,7 +64,22 @@ function displayText(value) {
   return typeof value === 'string' && !/[@<>\r\n]/.test(value) ? value.trim().slice(0, 48) : ''
 }
 
-function readRecord(provider, record, now) {
+function readingPace(history, key, reset, duration, fetchedAt, used) {
+  let series = history[key]
+  if (!series || series.reset !== reset) series = history[key] = { reset, entries: [] }
+  const entries = series.entries
+  if (entries.length && fetchedAt <= entries[entries.length - 1].fetchedAt) return series.pace
+  entries.push({ fetchedAt, used })
+  while (fetchedAt - entries[0].fetchedAt > hour / 2) entries.shift()
+  const dt = fetchedAt - entries[0].fetchedAt
+  const du = used - entries[0].used
+  const flat = entries.length >= 3 && entries.slice(-3).every(entry => entry.used === used)
+  const recent = !flat && dt >= hour / 6 && du >= .03 - 1e-12 ? (du - .01) / (dt / duration) : 0
+  series.pace = pace(used, reset - fetchedAt, duration, recent, series.pace?.balanceStep)
+  return series.pace
+}
+
+function readRecord(provider, record, now, history) {
   const data = { provider, windows: [], extraLines: [], sessionPace: null, weeklyPace: null,
     resetCredits: null, plan: '', stale: false, status: 'setup', tooltip: 'Set up ' + provider + ' in Omarchy' }
   if (!record) return data
@@ -99,7 +114,7 @@ function readRecord(provider, record, now) {
   }
 
   const age = now - record.limitsFetchedAt
-  data.stale = record.limitsStale === true || !Number.isFinite(record.limitsFetchedAt) || age < 0 || age > hour
+  data.stale = record.limitsStale === true || !Number.isFinite(record.limitsFetchedAt) || age < 0 || age >= hour
   for (const limit of limits) {
     if (!limit || !Number.isFinite(limit.percent) || limit.percent < 0 || limit.percent > 1) continue
     const labelText = displayText(limit.label)
@@ -107,13 +122,14 @@ function readRecord(provider, record, now) {
     const scoped = limit.title && !/^(Session|Weekly|Monthly)$/i.test(title) && !windowDuration(title)
     const name = scoped ? title : labelText
     const duration = scoped ? 0 : windowDuration(labelText)
-    const left = Math.round(100 - limit.percent * 100)
+    const left = Math.round((1 - limit.percent) * 100)
     const reset = Date.parse(limit.resetsAt)
     const remaining = reset - now
     if (!duration) {
       if (name) data.extraLines.push(`${name} — ${left}% left` + (remaining > 0 ? `, resets in ${countdown(remaining)}` : ''))
       continue
     }
+    if (duration < day && age >= hour / 2) data.stale = true
     const weekly = duration === 7 * day
     const label = weekly ? 'Weekly' : duration % hour ? `${duration / 60000}-min` : `${duration / hour}-hour`
     const win = {
@@ -124,7 +140,8 @@ function readRecord(provider, record, now) {
     if (remaining > 0) {
       win.resetText = countdown(remaining)
       win.resetAtText = resetAt(new Date(reset), remaining)
-      data[weekly ? 'weeklyPace' : 'sessionPace'] = pace(limit.percent, remaining, duration)
+      if (!data.stale) data[weekly ? 'weeklyPace' : 'sessionPace'] = readingPace(
+        history, provider + ':' + win.kind, reset, duration, record.limitsFetchedAt, limit.percent)
     }
     if (weekly) data.windows.push(win)
     else data.windows.unshift(win)
@@ -147,8 +164,8 @@ function readRecord(provider, record, now) {
  * - sessionPace, weeklyPace: null or {balanceStep: -2..2, color}; extraLines: string[].
  * - resetCredits: null or {count, expiryText, expiryColor}; empty strings without near expiry.
  */
-function snapshot(provider, record, now) {
-  const data = readRecord(provider, record, now)
+function snapshot(provider, record, now, history = {}) {
+  const data = readRecord(provider, record, now, history)
   data.limitsFetchedAt = record && Number.isFinite(record.limitsFetchedAt) ? record.limitsFetchedAt : undefined
   data.limitsStale = !!record && record.limitsStale === true
   data.windows = data.windows.slice(0, 6)
@@ -159,7 +176,7 @@ function snapshot(provider, record, now) {
   data.error = data.status === 'error' || (!data.setup && !data.idle && !data.stale && !data.windows.length)
   for (const win of data.windows) {
     win.nudge = sessionNudge(win, data)
-    if (win.nudge) data.sessionPace.color = '#cba6f7'
+    if (win.nudge) data.sessionPace = Object.assign({}, data.sessionPace, { color: '#cba6f7' })
   }
   return data
 }
@@ -171,7 +188,7 @@ function sessionNudge(win, data) {
     && data.windows.some(w => w.kind === 'weekly' && w.left > 0)
 }
 
-function snapshotFromText(provider, text, now) {
+function snapshotFromText(provider, text, now, history) {
   let record = null
   try {
     if (text) record = JSON.parse(text)
@@ -180,5 +197,5 @@ function snapshotFromText(provider, text, now) {
     data.tooltip = 'Invalid usage record'
     return data
   }
-  return snapshot(provider, record, now)
+  return snapshot(provider, record, now, history)
 }

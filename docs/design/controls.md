@@ -48,6 +48,7 @@ Right-click on the fallback always opens Settings.
 The card shows one snapshot with plan, Auto and Stale indicators, windows, reset details, banked reset credits, extra lines and a click hint as applicable.
 [SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings with selected buttons beside Refresh.
 Overview repeats enabled providers, including hidden Auto providers, with compact window rows rather than embedding HoverCard.
+Both views explain the reveal under the driving window in wrapped caption text. Settings places the Auto promise below the provider choices.
 Both views use [ProviderHeader.qml](../../ProviderHeader.qml) for the logo, provider name, Auto and Stale indicators, with the plan on hover and reset credits in Overview.
 [Card.js](../../Card.js) supplies the status when windows are absent, logo size, window pace and shared reset credit wording; [Pace.js](../../Pace.js) supplies pace labels.
 Use “⟳2 available · expires in 3d4h” on both cards, omitting the expiry when absent (agent choice).

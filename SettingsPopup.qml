@@ -324,7 +324,7 @@ KeyboardPanel {
           required property int index
           required property string modelData
           readonly property var snap: root.snapshotFor(modelData)
-          readonly property var cardWindows: snap && Array.isArray(snap.windows) ? snap.windows : []
+          readonly property var cardWindows: snap && !snap.stale && !snap.error && Array.isArray(snap.windows) ? snap.windows : []
           width: overviewTab.width
           spacing: Style.space(4)
 
@@ -351,12 +351,25 @@ KeyboardPanel {
               required property var modelData
               readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData.kind)
               width: overviewCard.width
-              height: 18
+              height: 18 + explanation.implicitHeight
+
+              Text {
+                id: explanation
+                y: 18
+                width: winRow.width
+                leftPadding: 23
+                textFormat: Text.PlainText
+                text: Card.why(overviewCard.snap, winRow.modelData, "", root.t)
+                wrapMode: Text.WordWrap
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+              }
 
               Text {
                 anchors.left: parent.left
                 anchors.leftMargin: 23
-                anchors.verticalCenter: parent.verticalCenter
+                y: (18 - height) / 2
                 textFormat: Text.PlainText
                 text: winRow.modelData.label
                 color: Commons.Color.popups.text
@@ -367,7 +380,7 @@ KeyboardPanel {
 
               Row {
                 anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                y: (18 - height) / 2
                 spacing: Style.space(6)
 
                 Text {
@@ -421,7 +434,7 @@ KeyboardPanel {
             text: Card.statusSummary(overviewCard.snap, root.t)
             color: Commons.Color.popups.text
             opacity: 0.68
-            elide: Text.ElideRight
+            wrapMode: Text.WordWrap
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
           }
@@ -536,6 +549,17 @@ KeyboardPanel {
           }
         }
       }
+    }
+
+    Text {
+      width: settingsTab.width
+      textFormat: Text.PlainText
+      text: root.t("setting.autoPromise", "Hidden on Auto means the latest reading is fresh and, at the pace you have been working, your quota lasts to the reset. A sudden burst can outrun it until the next check.")
+      wrapMode: Text.WordWrap
+      color: Commons.Color.popups.text
+      opacity: 0.78
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
     }
 
     PanelSeparator {}

@@ -179,11 +179,11 @@ BarClickTarget {
     }
 
     Text {
-      visible: root.usage.windows.length === 0
+      visible: root.pillLayout.question || root.usage.windows.length === 0
       y: (content.height - height) / 2
       textFormat: Text.PlainText
       text: root.usage.idle ? "—" : "?"
-      color: root.usage.idle ? root.normalTextColor : root.labelColor
+      color: root.pillLayout.question ? Commons.Color.warning : root.usage.idle ? root.normalTextColor : root.labelColor
       opacity: root.usage.idle ? 0.65 : 1.0
       font.family: root.labelFontFamily
       font.pixelSize: root.baseFontSize
@@ -208,7 +208,7 @@ BarClickTarget {
     }
 
     Row {
-      visible: root.preferences.showResetCredits && root.usage.resetCredits !== null
+      visible: !root.pillLayout.question && !root.pillLayout.compact && root.preferences.showResetCredits && root.usage.resetCredits !== null
       y: (content.height - height) / 2
       spacing: 0
 

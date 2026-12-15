@@ -16,6 +16,12 @@ omarchy bar move bc.agent-quota --section right --index 0
 
 Right-click the widget to open Settings. See the [settings reference](docs/settings.md) for keys, values and defaults.
 
+## Auto
+
+Hidden on Auto means the latest reading is fresh and, at the pace you have been working, your quota lasts to the reset. A sudden burst can outrun it until the next check.
+
+Vibecoding brings back the logo and gauge. A **?** means the reading is stale or failed. Hover for the reason or middle-click to refresh. [Auto rules](docs/decisions/0002-auto-visibility.md) cover setup, disabled windows and the short grace period after wake.
+
 ## Keyboard
 
 Open **Settings → Keyboard shortcut** to see which keys toggle the panel. Select the chord to edit `~/.config/hypr/bindings.lua`. After you open the panel, the hover hint also shows the chord.

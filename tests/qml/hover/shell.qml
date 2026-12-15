@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "Usage.js" as Usage
+import "Visibility.js" as Visibility
 import "Labels.js" as Labels
 
 FloatingWindow {
@@ -16,7 +17,7 @@ FloatingWindow {
   function sample(name) {
     const now = Date.now()
     const after = minutes => new Date(now + minutes * 60000).toISOString()
-    return Usage.snapshot("codex", {
+    const snap = Usage.snapshot("codex", {
       schemaVersion: 1, ready: true, tierLabel: "Plus",
       limitsFetchedAt: now - (name === "stale" ? 90 : 3) * 60000,
       resetCredits: name === "credits" ? {available: 2, nextExpiresAt: after(720)} : null,
@@ -25,6 +26,8 @@ FloatingWindow {
         {label: "Weekly", percent: 0.35, resetsAt: after(4 * 1440)}
       ]
     }, now)
+    snap.pillLayout = Visibility.layout(snap, { autoMode: true, sessionMode: "full", showPace: true, numberMode: "auto", countdownMode: "auto" }, now)
+    return snap
   }
 
   HoverCard {

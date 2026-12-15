@@ -18,8 +18,8 @@ PopupCard {
 
   triggerMode: "hover"
 
-  readonly property var cardWindows: snapshot && Array.isArray(snapshot.windows) ? snapshot.windows : []
-  readonly property var cardExtraLines: snapshot && Array.isArray(snapshot.extraLines) ? snapshot.extraLines : []
+  readonly property var cardWindows: snapshot && !snapshot.error && Array.isArray(snapshot.windows) ? snapshot.windows : []
+  readonly property var cardExtraLines: snapshot && !snapshot.error && Array.isArray(snapshot.extraLines) ? snapshot.extraLines : []
 
   function t(key, fallback) {
     return strings ? strings.t(key) : fallback
@@ -53,6 +53,7 @@ PopupCard {
     }
 
     UpdateLabel {
+      id: updated
       strings: root.strings
       snapshot: root.snapshot
       feedback: root.refreshFeedback
@@ -119,6 +120,17 @@ PopupCard {
               font.pixelSize: Style.font.caption
             }
           }
+        }
+
+        Text {
+          visible: text !== ""
+          width: winCard.width
+          textFormat: Text.PlainText
+          text: Card.why(root.snapshot, winCard.modelData, updated.age, root.t)
+          wrapMode: Text.WordWrap
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
         }
 
         Row {

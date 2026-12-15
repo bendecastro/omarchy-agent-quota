@@ -29,13 +29,15 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
   and [ADR 0003](decisions/0003-words-not-numbers.md).
 - Shows reset countdowns and banked reset credits.
 - Auto mode: a provider, its percentages or its countdowns appear only when they matter
-  (exhausted quota, severe pace deficit, weekly surplus of 20+ points, weekly reset within
+  (exhausted quota, pace deficit, stale or failed reading, weekly surplus of 20+ points, weekly reset within
   24 hours, an idle active subscription except Muse, or a 5-hour surplus in the last hour
   while the week is on pace). Rules in [ADR 0002](decisions/0002-auto-visibility.md).
+  A mild deficit alone shows a compact gauge. Stale and failed readings show a warning-colour
+  question mark instead of balances. Hover and Overview explain the reason for the reveal.
 - Hover card with details; click opens an Overview, right-click opens Settings.
 - Shows a setup indicator (On mode) for a provider with no cached data yet, and marks stale or
   unavailable data instead of showing old numbers as current. A failed refresh keeps the last
-  good reading, flagged stale; another source's balance is never substituted.
+  good reading for reference on hover; another source's balance is never substituted.
 
 ## Settings
 
@@ -52,7 +54,8 @@ providers, auto-show providers, pace bars, percentages, reset countdowns, logo p
   `limitsFetchedAt` into one Omarchy update at a time. Double retry delays up to 900 seconds
   for stale or unchanged results. Manual refresh respects a 180-second minimum per agent.
   Omarchy owns authentication and collection. Independently, treat failed,
-  expired or over-an-hour-old readings (`limitsFetchedAt`) as stale and suppress pace.
+  expired or old readings as unreliable and suppress pace. Age limits are 30 minutes with any
+  sub-day window and one hour otherwise, measured from `limitsFetchedAt`.
 - Show only reported windows and credits. Model-specific limits are extra lines, not
   weekly pace inputs. Unsupported record versions show an error.
 - English only for now (`i18n/en.json`).
