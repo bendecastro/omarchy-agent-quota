@@ -11,7 +11,7 @@ Dependencies: none new
 
 ## Steps
 
-- [ ] `Settings.js` with node tests: defaults match manifest, enum validation, On/Auto/Off provider changes as writes, legacy keys per the owner's answer. Watched failing first.
+- [ ] `Settings.js` with node tests: defaults match manifest, enum validation, On/Auto/Off provider changes as writes, legacy keys `showCountdowns`/`showSession` dropped (owner 2026-12-15: drop; owner's shell.json checked free of them). Watched failing first.
 - [ ] BarWidget and SettingsPopup use it; ProviderItem defaults come from it. Done when gate and `scripts/qml-test` pass and live toggles save to `shell.json` as before.
 - [ ] Update `docs/settings.md` if legacy keys change. Done when `SettingsReference.test.mjs` passes.
 

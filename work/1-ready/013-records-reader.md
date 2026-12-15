@@ -12,7 +12,7 @@ Dependencies: none new
 ## Steps
 
 - [ ] Non-visual reader (one FileView per supported provider) in BarWidget feeding snapshots; refresh reads `limitsFetchedAt` from it. Done when gate passes and live refresh still works.
-- [ ] Overview behaviour for Off providers per the owner's answer; visible count as a binding. Done when checked live.
+- [ ] Off providers stay out of the Overview (owner 2026-12-15); visible count as a binding. Done when checked live.
 
 ## Outcome
 
