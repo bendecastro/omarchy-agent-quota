@@ -40,3 +40,32 @@ function target(rows, row, action) {
   var line = rows.find(items => items[0].cursorRow === row) || rows[0]
   return line.find(item => item.action === action) || line[0]
 }
+
+function control(row, action, enabled = true, keepWhenDisabled = false) {
+  return { row, action, enabled, keepWhenDisabled }
+}
+
+function layout(state) {
+  function choices(row, options) {
+    return options.map(option => control(row, option.value))
+  }
+  function navigable(items) {
+    return items.filter(item => item.enabled || item.keepWhenDisabled)
+  }
+  var enabled = state.enabledProviders
+  var result = [navigable([
+    control('header', 'overview'), control('header', 'settings'), control('header', 'refresh', enabled.length > 0)
+  ])]
+  if (state.activeTab !== "settings") return result
+  for (var id of state.orderedProviders) {
+    var index = enabled.indexOf(id)
+    var arrows = index >= 0 && enabled.length > 1 ? [
+      control(id, 'up', index > 0, true), control(id, 'down', index < enabled.length - 1, true)
+    ] : []
+    result.push(navigable(arrows.concat(choices(id, state.modeChoices))))
+  }
+  for (var option of state.displayOptions) result.push([control(option.key, 'toggle')])
+  for (var setting of state.settings) result.push(choices(setting.row, setting.choices))
+  result.push([control('editSettingsFile', 'edit')])
+  return result
+}

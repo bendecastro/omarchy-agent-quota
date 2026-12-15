@@ -140,3 +140,39 @@ test('toggling Pace bars keeps the Banked reset credits delegate next in the sam
     assert.equal(cursor.move(rows, pace, 0, 1).cursorRow, 'showResetCredits')
   }
 })
+
+const panel = {
+  activeTab: 'settings', orderedProviders: ['b', 'a', 'c'], enabledProviders: ['b', 'a'],
+  modeChoices: ['on', 'auto', 'off'].map(value => ({ value })),
+  displayOptions: [{ key: 'showPace' }, { key: 'showResetCredits' }],
+  settings: [{ row: 'sessionMode', choices: [{ value: 'full' }, { value: 'bar' }] }],
+}
+
+test('layout follows nested provider and setting choices and current display options', () => {
+  for (const displayOptions of [panel.displayOptions, panel.displayOptions.slice(1), []]) {
+    const rows = cursor.layout({ ...panel, displayOptions })
+    assert.deepEqual(Array.from(rows, line => line[0].row), [
+      'header', 'b', 'a', 'c', ...displayOptions.map(option => option.key), 'sessionMode', 'editSettingsFile',
+    ])
+    assert.equal(rows[3].map(item => item.action).join(), 'on,auto,off')
+    assert.equal(rows.at(-2).map(item => item.action).join(), 'full,bar')
+  }
+})
+
+test('only reorder arrows remain navigable when disabled, at either limit', () => {
+  for (let count = 0; count <= panel.orderedProviders.length; count++) {
+    const enabledProviders = panel.orderedProviders.slice(0, count)
+    const [header, ...rows] = cursor.layout({ ...panel, enabledProviders })
+    assert.equal(header.some(item => item.action === 'refresh'), count > 0)
+    panel.orderedProviders.forEach((id, i) => {
+      const arrows = rows[i].slice(0, -3)
+      assert.deepEqual(Array.from(arrows, a => [a.action, a.enabled, a.keepWhenDisabled]),
+        count > 1 && i < count ? [['up', i > 0, true], ['down', i < count - 1, true]] : [])
+    })
+  }
+})
+
+test('Overview has only header controls', () => {
+  const rows = cursor.layout({ ...panel, activeTab: 'overview' })
+  assert.deepEqual(Array.from(rows.flat(), item => item.action), ['overview', 'settings', 'refresh'])
+})
