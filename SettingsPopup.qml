@@ -89,6 +89,16 @@ KeyboardPanel {
     required property string cursorRow
     required property string action
     hasCursor: root.cursorTarget === control
+
+    Rectangle {
+      visible: control.hasCursor
+      anchors.fill: parent
+      anchors.margins: -border.width
+      radius: control.radius + border.width
+      color: "transparent"
+      border.width: Math.max(Style.focusBorderWidth, Style.space(2))
+      border.color: Style.focusStateColor(control.foreground, control.accent)
+    }
   }
 
   component ChoiceButtons: Row {

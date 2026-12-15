@@ -12,6 +12,8 @@ The shell implementations live in `/usr/share/omarchy/shell/Ui/` under the compo
 ## Keyboard
 
 `PanelKeyCatcher` keeps focus; `CursorButton` uses `Button.hasCursor` independently of the selected value.
+Keep the keyboard target distinct from hover and selection with `CursorButton`’s outer ring.
+Use `Style.focusStateColor` at full strength because the shell’s focus border alpha defaults to the same faint value as hover.
 Opening or switching tabs puts the cursor on the active tab.
 Tab and Shift+Tab switch Overview and Settings; Esc closes.
 Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, clamping the column to the last available control.
