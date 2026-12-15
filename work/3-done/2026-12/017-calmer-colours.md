@@ -17,4 +17,8 @@ Dependencies: none new
 
 ## Outcome
 
-_To be filled when finished or dropped._
+Percentages, credit expiry and pace deficits use theme warning/urgent only when low; reset times plain; on-pace green and ahead purple kept. Parent viewed hover renders.
+
+Review: parent read of worker report, diff and renders
+Gate: scripts/gate exit 0 on 01169a1
+Rounds: 0 blocking reviews, 0 replans
