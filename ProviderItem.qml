@@ -104,6 +104,7 @@ BarClickTarget {
   }
 
   readonly property var pillLayout: usage.pillLayout
+  readonly property var sessionDetails: pillLayout.sessions.filter(win => win.showNumber || win.showCountdown)
 
   signal overviewRequested()
   signal settingsRequested()
@@ -138,7 +139,7 @@ BarClickTarget {
     }
 
     Repeater {
-      model: root.pillLayout.sessions
+      model: root.sessionDetails
       delegate: WindowLabel {
         required property int index
         y: (content.height - height) / 2
@@ -155,7 +156,7 @@ BarClickTarget {
     }
 
     Repeater {
-      model: root.pillLayout.sessions
+      model: root.sessionDetails
       delegate: WindowLabel {
         required property int index
         y: (content.height - height) / 2

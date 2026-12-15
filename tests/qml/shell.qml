@@ -26,6 +26,36 @@ SettingsPopup {
     paceHistory: panel.history
   }
 
+  readonly property ProviderItem pill: ProviderItem {
+    parent: panel.focusTarget
+    usage: ({ setup: false, error: false, stale: false, idle: false, shownOnBar: true,
+      windows: [{}], resetCredits: null, sessionPace: null, weeklyPace: null,
+      pillLayout: { sessions: [], weekly: [], showSessionPace: false, showWeeklyPace: false,
+        question: false, compact: false, hasLeftSection: true, hasRightSection: false } })
+  }
+
+  function testSessionSeparators() {
+    function visibleText(item) {
+      if (!item.visible) return []
+      if (typeof item.text === "string") return [item.text]
+      return [].concat(...Array.from(item.children, visibleText))
+    }
+    const hidden = { window: { left: 70, resetText: "" }, showNumber: false, showCountdown: false }
+    const number = { window: { left: 10, resetText: "" }, showNumber: true, showCountdown: false }
+    const countdown = { window: { resetText: "15m" }, showNumber: false, showCountdown: true }
+    for (const iconPosition of ["left", "center"]) {
+      pill.preferences = Settings.read({ iconPosition })
+      for (const [sessions, expected] of [
+          [[hidden, number], "10%"],
+          [[hidden, number, hidden, countdown], "10%/(15m)"],
+          [[hidden, countdown], "(15m)"]]) {
+        pill.usage = Object.assign({}, pill.usage, { pillLayout: Object.assign({}, pill.usage.pillLayout, { sessions }) })
+        const actual = visibleText(pill).join("")
+        if (actual !== expected) throw new Error(iconPosition + ": expected " + expected + ", got " + actual)
+      }
+    }
+  }
+
   function testSharedHistory() {
     const now = Date.now()
     const limits = [{ label: "Weekly", percent: .5, resetsAt: new Date(now + 3600000).toISOString() }]
@@ -147,6 +177,7 @@ SettingsPopup {
     try {
       if (failedUpdate.text !== "Updated 3m ago") throw new Error("missing age: " + failedUpdate.text)
       testSharedHistory()
+      testSessionSeparators()
       focusTarget.forceActiveFocus()
       testRowsMatchDrawnControls()
       testShortcut()

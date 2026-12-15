@@ -116,6 +116,7 @@ function readRecord(provider, record, now, history, monitorSession) {
   const age = now - record.limitsFetchedAt
   data.stale = record.limitsStale === true || !Number.isFinite(record.limitsFetchedAt) || age < 0 || age >= hour
   const indices = { weekly: 0, session: 0 }
+  const durationCounts = {}
   for (const limit of limits) {
     if (!limit || !Number.isFinite(limit.percent) || limit.percent < 0 || limit.percent > 1) continue
     const labelText = displayText(limit.label)
@@ -132,6 +133,9 @@ function readRecord(provider, record, now, history, monitorSession) {
     }
     if (monitorSession && duration < day && age >= hour / 2) data.stale = true
     const weekly = duration === 7 * day
+    const occurrence = durationCounts[duration] ?? 0
+    durationCounts[duration] = occurrence + 1
+    if (!weekly && !monitorSession && remaining <= 0) continue
     const label = weekly ? 'Weekly' : duration % hour ? `${duration / 60000}-min` : `${duration / hour}-hour`
     const kind = weekly ? 'weekly' : 'session'
     const win = {
@@ -143,7 +147,7 @@ function readRecord(provider, record, now, history, monitorSession) {
       win.resetText = countdown(remaining)
       win.resetAtText = resetAt(new Date(reset), remaining)
       if (!data.stale) {
-        win.pace = readingPace(history, `${provider}:${kind}:${win.index}`, reset, duration, record.limitsFetchedAt, limit.percent)
+        win.pace = readingPace(history, `${provider}:${kind}:${duration}:${occurrence}`, reset, duration, record.limitsFetchedAt, limit.percent)
         const gauge = weekly ? 'weeklyPace' : 'sessionPace'
         if (!data[gauge] || win.pace.balanceStep < data[gauge].balanceStep) data[gauge] = win.pace
       }

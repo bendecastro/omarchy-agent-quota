@@ -102,7 +102,7 @@ test('failed refresh keeps the hover windows on Auto and leaves On gauges unchan
   assert.equal(on.weeklyPace, codex.weeklyPace)
 })
 
-test('only monitored sessions shorten freshness or make the provider stale on expiry', () => {
+test('only monitored sessions affect freshness, and expired unmonitored sessions are not displayed', () => {
   const Usage = load('Usage.js')
   const Visibility = load('Visibility.js')
   const now = Date.now()
@@ -113,14 +113,17 @@ test('only monitored sessions shorten freshness or make the provider stale on ex
     const monitored = sessionMode === 'full' || (sessionMode === 'bar' && showPace)
     const reader = load('RecordsReader.qml', { Usage, snapshots: {}, paceHistory: {}, Date: { now: () => now },
       monitorSession: Visibility.monitorsSession(settings) })
-    for (const expired of [true, false]) for (const limitsStale of [true, false]) for (let age = 0; age <= 60; age++) {
-      const session = { label: '5h window', percent: .5, resetsAt: new Date(now + (expired ? 0 : 150) * minute).toISOString() }
+    for (const untilReset of [150, 0, -1]) for (const limitsStale of [true, false]) for (let age = 0; age <= 60; age++) {
+      const expired = untilReset <= 0
+      const session = { label: '5h window', percent: 1, resetsAt: new Date(now + untilReset * minute).toISOString() }
       reader.readUsage('codex', JSON.stringify({ schemaVersion: 1, ready: true, limits: [session, week],
         limitsFetchedAt: now - age * minute, limitsStale }))
       const snap = reader.snapshots.codex
       const expected = limitsStale || age >= 60 || (monitored && (expired || age >= 30))
       assert.equal(snap.stale, expected, JSON.stringify({ settings, expired, limitsStale, age }))
       assert.equal(Visibility.layout(snap, settings, now).question, expected)
+      assert.deepEqual(Array.from(snap.windows, win => win.kind),
+        expired && !monitored ? ['weekly'] : ['session', 'weekly'], JSON.stringify({ settings, untilReset }))
     }
   }
 })
@@ -154,6 +157,26 @@ test('Codex primary and secondary sub-day windows keep independent histories and
     assert.equal(lines.filter(Boolean).length, 1)
   }
   assert.deepEqual(Object.values(history).map(series => series.entries.length), [2, 2])
+})
+
+test('a session keeps its burst history when a different-duration sibling moves or disappears', async t => {
+  const Usage = load('Usage.js')
+  const hour = 3600000
+  const now = Date.UTC(2026, 11, 15, 12)
+  const [short, long] = [2, 5].map(hours => ({ label: `${hours}h window`, percent: .2,
+    resetsAt: new Date(now + hours * hour / 2).toISOString() }))
+  const rising = { ...long, percent: .4 }
+  for (const [name, limits] of [['removal', [rising]], ['reordering', [rising, short]]]) {
+    await t.test(name, () => {
+      const history = {}
+      const read = (limits, at) => Usage.snapshot('codex', {
+        schemaVersion: 1, ready: true, limits, limitsFetchedAt: at,
+      }, at, history)
+      read([short, long], now)
+      const snap = read(limits, now + hour / 2)
+      assert.equal(snap.windows.find(win => win.durationMs === 5 * hour).pace.balanceStep, -1)
+    })
+  }
 })
 
 test('either Codex window can drive the gauge without changing the other row', () => {
