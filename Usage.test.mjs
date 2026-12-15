@@ -11,7 +11,7 @@ const after = hours => new Date(now + hours * hour).toISOString()
 const weekly = { label: 'Weekly (7-day)', percent: .3484, resetsAt: after(84) }
 const session = { label: 'Session (5-hour)', percent: .1, resetsAt: after(1.05) }
 const record = { schemaVersion: 1, ready: true, tierLabel: 'Pro', limitsFetchedAt: now, limits: [weekly] }
-const read = (fields, provider = 'codex') => usage.payload(provider, { ...record, ...fields }, now)
+const read = (fields, provider = 'codex') => usage.snapshot(provider, { ...record, ...fields }, now)
 
 test('active limits only, ordered shortest first with model limits separate and no account data', () => {
   const email = 'tester@example.invalid'
@@ -62,7 +62,7 @@ test('failed, old, unknown age and expired readings retain balances but never pa
 })
 
 test('idle, setup, paused and unsupported schema are distinct', () => {
-  assert.equal(usage.payload('muse', null, now).status, 'setup')
+  assert.equal(usage.snapshot('muse', null, now).status, 'setup')
   assert.equal(read({ limits: [] }, 'muse').status, 'idle')
   assert.equal(read({ ready: false }).status, 'setup')
   assert.equal(read({ limits: [], authHelpText: 'Login' }).status, 'setup')
@@ -79,8 +79,8 @@ test('available credits from any provider show, with expiry below fifteen days',
   assert.equal(credits.expiryText, '5d')
   assert.equal(credits.expiryColor, '#74c7ec')
   assert.equal(read({ resetCredits }, 'claude').resetCredits.count, 2)
-  assert.equal(read({ resetCredits: { available: 0 } }).resetCredits, undefined)
-  assert.equal(read({ resetCredits: { ...resetCredits, nextExpiresAt: after(360) } }).resetCredits.expiryText, undefined)
+  assert.equal(read({ resetCredits: { available: 0 } }).resetCredits, null)
+  assert.equal(read({ resetCredits: { ...resetCredits, nextExpiresAt: after(360) } }).resetCredits.expiryText, "")
 })
 
 test('Codex model titles never replace account windows or pace', () => {
@@ -118,5 +118,41 @@ test('update age uses whole countdown minutes and rejects unknown or future time
       const elapsed = minute * 60000 + remainder
       assert.equal(usage.updateAge(now - elapsed, now), minute ? usage.countdown(elapsed) : 'now')
     }
+  }
+})
+
+test('snapshot distinguishes absent quota from zero and supplies status flags', () => {
+  for (const [fields, flag] of [[{ ready: false }, 'setup'], [{ limits: [] }, 'idle'],
+    [{ schemaVersion: 3 }, 'error'], [{ limitsStale: true }, 'stale']]) {
+    const data = read(fields)
+    for (const key of ['setup', 'idle', 'error', 'stale']) assert.equal(data[key], key === flag)
+  }
+  for (const percent of [null, undefined, '', -1, 1.01, NaN]) {
+    const data = read({ limits: [{ ...weekly, percent }] })
+    assert.equal(data.windows.length, 0)
+    assert.equal(data.error, true)
+  }
+  const zero = read({ limits: [{ ...weekly, percent: 1, resetsAt: null }] })
+  assert.equal(zero.error, false)
+  assert.equal(zero.windows[0].left, 0)
+  assert.equal(zero.windows[0].resetsInMs, 0)
+  assert.equal(zero.windows[0].resetText, '')
+})
+
+test('window kinds and numeric resets drive only eligible last-hour nudges', () => {
+  for (const minutes of [0, 1, 59, 60, 61]) for (const label of ['5-hour', '30m window'])
+  for (const used of [0, .5, .6, 1, null]) for (const limitsStale of [true, false]) {
+    const limits = [{ ...session, label, resetsAt: after(minutes / 60) }, { ...weekly, percent: used }]
+    const data = read({ limits, limitsStale })
+    const [short, week] = data.windows
+    assert.equal(short.kind, 'session')
+    assert.equal(short.resetsInMs, minutes * 60000)
+    if (used !== null) {
+      assert.equal(week.kind, 'weekly')
+      assert.equal(week.resetsInMs, 84 * hour)
+    }
+    const nudge = !limitsStale && minutes > 0 && minutes < 60 && label === '5-hour' && used !== null && used <= .5
+    assert.equal(short.nudge, nudge)
+    assert.equal(data.sessionPace?.color === '#cba6f7', nudge)
   }
 })

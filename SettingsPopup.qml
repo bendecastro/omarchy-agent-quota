@@ -186,16 +186,10 @@ KeyboardPanel {
     return t("overview.empty", "No quota data yet")
   }
 
-  function paceForWindow(snap, label) {
+  function paceForWindow(snap, kind) {
     if (!snap) return null
-    if (String(label || "").toLowerCase().indexOf("week") !== -1) return snap.weeklyPace || null
+    if (kind === "weekly") return snap.weeklyPace || null
     return snap.sessionPace || null
-  }
-
-  function paceLabel(left, pace, isWeekly) {
-    const label = Pace.label(left, pace, root.t)
-    if (label || !pace) return label
-    return pace.affordablePerHour != null ? pace.affordablePerHour.toFixed(isWeekly ? 2 : 1) + "%/h" : ""
   }
 
   readonly property TextMetrics paceLabelMetrics: TextMetrics {
@@ -460,8 +454,7 @@ KeyboardPanel {
             delegate: Item {
               id: winRow
               required property var modelData
-              readonly property bool isWeekly: String(modelData.label || "").toLowerCase().indexOf("week") !== -1
-              readonly property var winPace: root.paceForWindow(overviewCard.snap, modelData.label)
+              readonly property var winPace: root.paceForWindow(overviewCard.snap, modelData.kind)
               width: overviewCard.width
               height: 18
 
@@ -514,7 +507,7 @@ KeyboardPanel {
                   width: Math.ceil(root.paceLabelMetrics.advanceWidth)
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
-                  text: root.paceLabel(winRow.modelData.left, winRow.winPace, winRow.isWeekly)
+                  text: Pace.label(winRow.modelData.left, winRow.winPace, root.t)
                   color: winRow.winPace ? winRow.winPace.color : (winRow.modelData.color || Commons.Color.popups.text)
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption

@@ -49,9 +49,9 @@ PopupCard {
     return strings ? strings.t(key) : fallback
   }
 
-  function paceForWindow(snap, label) {
+  function paceForWindow(snap, kind) {
     if (!snap) return null
-    if (String(label || "").toLowerCase().indexOf("week") !== -1) return snap.weeklyPace || null
+    if (kind === "weekly") return snap.weeklyPace || null
     return snap.sessionPace || null
   }
 
@@ -173,7 +173,7 @@ PopupCard {
         id: winCard
         required property int index
         required property var modelData
-        readonly property var winPace: root.paceForWindow(root.snapshot, modelData.label)
+        readonly property var winPace: root.paceForWindow(root.snapshot, modelData.kind)
         width: column.width
         spacing: 2
 

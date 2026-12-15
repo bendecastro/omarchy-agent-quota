@@ -18,30 +18,16 @@ BarClickTarget {
   property string sessionMode: "full"
   property bool showResetCredits: true
   property bool autoMode: false
-  property var strings: null
   signal refreshRequested()
 
   readonly property int horizontalPadding: 6
   readonly property int iconSize: provider === "gemini" ? 16 : (provider === "muse" ? 14 : (provider === "claude" ? 13 : 12))
   readonly property color normalTextColor: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property color urgentTextColor: root.bar ? root.bar.urgent : Commons.Color.urgent
-  readonly property color labelColor: statusActive ? urgentTextColor : normalTextColor
+  readonly property color labelColor: usage.setup || usage.error || usage.stale ? urgentTextColor : normalTextColor
   readonly property string labelFontFamily: root.bar ? root.bar.fontFamily : Style.font.family
 
-  property var windowsData: []
-  property var resetCreditsData: null
-  property var sessionPaceData: null
-  property var weeklyPaceData: null
-  property string planText: ""
-  property var extraLinesData: []
-  property bool statusActive: false
-  property bool isSetupStatus: false
-  property bool isIdleStatus: false
-  property bool isStaleStatus: false
-  property string tooltipText: ""
-  property string lastStatus: ""
-  property var limitsFetchedAt
-  property bool limitsStale: false
+  property var usage: Usage.snapshot(provider, null, Date.now())
   readonly property bool isHovered: mouseArea.containsMouse
 
   component PaceGauge: Column {
@@ -148,33 +134,21 @@ BarClickTarget {
     }
   }
 
-  function isShortSessionWindow(w) {
-    var label = String((w && w.label) || "").toLowerCase()
-    return label.indexOf("hour") !== -1 || label.indexOf("min") !== -1
-  }
-
   function needsAttention(win) {
     if (win.left === 0) return true
-    var weekly = win.label === "Weekly"
-    if (weekly && /^([1-5]?[0-9]m|([1-9]|1[0-9]|2[0-3])h[0-5][0-9])$/.test(win.resetText)) return true
-    var pace = weekly ? root.weeklyPaceData : (root.isShortSessionWindow(win) ? root.sessionPaceData : null)
-    return pace !== null && pace.hasBalanceStep && pace.balanceStep === -2
-  }
-
-  function sessionNudge(win, session, weekly, windows) {
-    return win.label === "5-hour" && win.left > 0 && /^[1-5]?[0-9]m$/.test(win.resetText)
-      && session !== null && session.hasBalanceStep && session.balanceStep > 0
-      && weekly !== null && weekly.hasBalanceStep && weekly.balanceStep >= 0
-      && windows.some(w => w.label === "Weekly" && w.left > 0)
+    const weekly = win.kind === "weekly"
+    if (weekly && win.resetsInMs > 0 && win.resetsInMs < 86400000) return true
+    const pace = weekly ? usage.weeklyPace : usage.sessionPace
+    return pace !== null && pace.balanceStep === -2
   }
 
   function isUrgentWindow(win) {
-    return root.needsAttention(win) || root.sessionNudge(win, root.sessionPaceData, root.weeklyPaceData, root.windowsData)
+    return root.needsAttention(win) || win.nudge === true
   }
 
   function shouldShowNumber(win) {
     if (!win) return false
-    if (root.sessionMode !== "full" && root.isShortSessionWindow(win)) return false
+    if (root.sessionMode !== "full" && win.kind === "session") return false
     if (root.numberMode === "on") return true
     if (root.numberMode === "off") return false
     return root.isUrgentWindow(win)
@@ -182,41 +156,18 @@ BarClickTarget {
 
   function shouldShowCountdown(win) {
     if (!win || !win.resetText) return false
-    if (root.sessionMode !== "full" && root.isShortSessionWindow(win)) return false
+    if (root.sessionMode !== "full" && win.kind === "session") return false
     if (root.countdownMode === "on") return true
     if (root.countdownMode === "off") return false
     return root.isUrgentWindow(win)
   }
 
-  readonly property var displayWindows: {
-    if (sessionMode !== "off" || windowsData.length <= 1) return windowsData
-    var weeklyOnly = []
-    for (var i = 0; i < windowsData.length; i++) {
-      var label = String(windowsData[i].label || "").toLowerCase()
-      if (label.indexOf("week") !== -1) weeklyOnly.push(windowsData[i])
-    }
-    return weeklyOnly.length > 0 ? weeklyOnly : windowsData
-  }
-
-  readonly property var leftWindows: {
-    var out = []
-    for (var i = 0; i < displayWindows.length; i++) {
-      if (isShortSessionWindow(displayWindows[i])) out.push(displayWindows[i])
-    }
-    return out
-  }
-
-  readonly property var rightWindows: {
-    var out = []
-    for (var i = 0; i < displayWindows.length; i++) {
-      if (!isShortSessionWindow(displayWindows[i])) out.push(displayWindows[i])
-    }
-    return out
-  }
+  readonly property var leftWindows: usage.windows.filter(w => w.kind === "session")
+  readonly property var rightWindows: usage.windows.filter(w => w.kind === "weekly")
 
   readonly property bool hasLeftSection: {
     if (leftWindows.length === 0) return false
-    if (showPace && sessionMode !== "off" && sessionPaceData !== null) return true
+    if (showPace && sessionMode !== "off" && usage.sessionPace !== null) return true
     for (var i = 0; i < leftWindows.length; i++) {
       if (shouldShowNumber(leftWindows[i]) || shouldShowCountdown(leftWindows[i])) return true
     }
@@ -225,7 +176,7 @@ BarClickTarget {
 
   readonly property bool hasRightSection: {
     if (rightWindows.length === 0) return false
-    if (showPace && weeklyPaceData !== null) return true
+    if (showPace && usage.weeklyPace !== null) return true
     for (var i = 0; i < rightWindows.length; i++) {
       if (shouldShowNumber(rightWindows[i]) || shouldShowCountdown(rightWindows[i])) return true
     }
@@ -233,14 +184,14 @@ BarClickTarget {
   }
 
   readonly property bool autoNeeded: {
-    if (isIdleStatus) {
-      return provider !== "muse" && tooltipText.indexOf("No active subscription") === -1
+    if (usage.idle) {
+      return provider !== "muse"
     }
-    if (weeklyPaceData !== null && weeklyPaceData.hasBalanceStep && weeklyPaceData.balanceStep === 2) {
+    if (usage.weeklyPace !== null && usage.weeklyPace.balanceStep === 2) {
       return true
     }
-    for (var i = 0; i < windowsData.length; i++) {
-      var w = windowsData[i]
+    for (var i = 0; i < usage.windows.length; i++) {
+      var w = usage.windows[i]
       if (needsAttention(w)) return true
       if (isUrgentWindow(w) && (shouldShowNumber(w) || shouldShowCountdown(w))) return true
     }
@@ -248,7 +199,7 @@ BarClickTarget {
   }
 
   readonly property bool shown: {
-    return !autoMode || (!isSetupStatus && autoNeeded)
+    return !autoMode || (!usage.setup && autoNeeded)
   }
 
   signal overviewRequested()
@@ -259,186 +210,21 @@ BarClickTarget {
 
   onShownChanged: {
     shownStateChanged()
-    if (lastStatus !== "") emitSnapshot(lastStatus)
+    publishSnapshot()
   }
 
-  function t(key, fallback) {
-    return strings ? strings.t(key) : fallback
-  }
-
-  function validColor(value, fallback) {
-    var text = String(value || "")
-    return /^#[0-9a-f]{6}$/i.test(text) ? text : fallback
-  }
-
-  function safeTooltip(text) {
-    return String(text || "").replace(/[<>]/g, "").slice(0, 1200)
-  }
-
-  function parsePace(pace) {
-    if (!pace || typeof pace !== "object") return null
-    var color = String(pace.color || "")
-    if (!/^#[0-9a-f]{6}$/i.test(color)) return null
-    var step = pace.balanceStep
-    if (!Number.isInteger(step) || step < -2 || step > 2) {
-      if (!Number.isInteger(pace.segments) || pace.segments < 0 || pace.segments > 6) return null
-      var lower = color.toLowerCase()
-      step = lower === "#cba6f7" ? 2 : (pace.segments === 6 ? 0 : (pace.segments >= 4 ? -1 : -2))
-    }
-    var delta = Number(pace.deltaPercent)
-    var affordable = Number(pace.affordablePerHour)
-    var fairShare = Number(pace.fairSharePerHour)
-    return {
-      segments: Number.isInteger(pace.segments) ? pace.segments : 0,
-      balanceStep: step,
-      // Legacy segment estimates can draw a gauge but are not measured balance steps.
-      hasBalanceStep: step === pace.balanceStep,
-      deltaPercent: Number.isFinite(delta) ? delta : null,
-      color: color,
-      affordablePerHour: Number.isFinite(affordable) ? affordable : null,
-      fairSharePerHour: Number.isFinite(fairShare) ? fairShare : null,
-    }
-  }
-
-  function emitSnapshot(statusText) {
-    lastStatus = statusText
-    snapshotChanged(root.provider, {
-      provider: root.provider,
-      limitsFetchedAt: root.limitsFetchedAt,
-      status: statusText,
-      stale: root.isStaleStatus,
-      idle: root.isIdleStatus,
-      setup: root.isSetupStatus,
-      error: root.statusActive && !root.isSetupStatus && !root.isStaleStatus,
-      shownOnBar: root.shown,
-      plan: root.planText,
-      extraLines: root.extraLinesData,
-      windows: root.windowsData,
-      sessionPace: root.sessionPaceData,
-      weeklyPace: root.weeklyPaceData,
-      resetCredits: root.resetCreditsData,
-      tooltip: root.tooltipText,
-    })
-  }
-
-  function resetUnavailable(msg) {
-    windowsData = []
-    resetCreditsData = null
-    sessionPaceData = null
-    weeklyPaceData = null
-    planText = ""
-    extraLinesData = []
-    statusActive = true
-    isSetupStatus = false
-    isIdleStatus = false
-    isStaleStatus = false
-    tooltipText = safeTooltip(msg)
-    emitSnapshot("error")
-  }
-
-  function parsePayload(raw) {
-    var trimmed = String(raw || "").trim()
-    if (!trimmed) {
-      resetUnavailable(t("unavailable", "%1 usage unavailable").arg(provider))
-      return
-    }
-
-    var data = null
-    try {
-      data = JSON.parse(trimmed)
-    } catch (error) {
-      resetUnavailable(t("unavailable", "%1 usage unavailable").arg(provider))
-      return
-    }
-
-    if (!data || typeof data !== "object" || Array.isArray(data)) {
-      resetUnavailable(t("unavailable", "%1 usage unavailable").arg(provider))
-      return
-    }
-
-    if (data.provider && data.provider !== root.provider) return
-
-    var rawWindows = Array.isArray(data.windows) ? data.windows.slice(0, 6) : []
-    var nextWindows = []
-    for (var i = 0; i < rawWindows.length; i++) {
-      var w = rawWindows[i]
-      if (!w || typeof w !== "object") continue
-      if (w.left == null || String(w.left).trim() === "") continue
-      var left = Number(w.left)
-      if (!Number.isFinite(left)) continue
-      nextWindows.push({
-        label: typeof w.label === "string" ? w.label.slice(0, 24) : "",
-        left: Math.max(0, Math.min(100, Math.round(left))),
-        color: validColor(w.color, ""),
-        resetText: typeof w.resetText === "string" ? w.resetText.slice(0, 24) : "",
-        resetColor: validColor(w.resetColor, ""),
-        resetAtText: typeof w.resetAtText === "string" ? w.resetAtText.slice(0, 32) : "",
-      })
-    }
-
-    var nextCredits = null
-    if (data.resetCredits && typeof data.resetCredits === "object") {
-      var count = Number(data.resetCredits.count)
-      if (Number.isInteger(count) && count > 0) {
-        nextCredits = {
-          count: count,
-          expiryText: typeof data.resetCredits.expiryText === "string" ? data.resetCredits.expiryText.slice(0, 16) : "",
-          expiryColor: validColor(data.resetCredits.expiryColor, ""),
-        }
-      }
-    }
-
-    var nextSessionPace = parsePace(data.sessionPace)
-    var nextPace = parsePace(data.weeklyPace)
-    if (nextWindows.some(w => sessionNudge(w, nextSessionPace, nextPace, nextWindows))) {
-      nextSessionPace.color = "#cba6f7"
-    }
-    var nextPlan = typeof data.plan === "string" ? data.plan.trim().slice(0, 48) : ""
-    var rawExtra = Array.isArray(data.extraLines) ? data.extraLines.slice(0, 6) : []
-    var nextExtra = []
-    for (var j = 0; j < rawExtra.length; j++) {
-      if (typeof rawExtra[j] === "string" && rawExtra[j].trim() !== "") {
-        nextExtra.push(rawExtra[j].trim().slice(0, 120))
-      }
-    }
-
-    var klass = String(data.status || "")
-    windowsData = nextWindows
-    resetCreditsData = nextCredits
-    sessionPaceData = nextSessionPace
-    weeklyPaceData = nextPace
-    planText = nextPlan
-    extraLinesData = nextExtra
-    isIdleStatus = klass === "idle"
-    isSetupStatus = klass === "setup"
-    isStaleStatus = klass === "stale" || data.stale === true
-    statusActive = !isIdleStatus && (klass === "setup" || klass === "stale" || klass === "error" || nextWindows.length === 0)
-    tooltipText = safeTooltip(data.tooltip || (isSetupStatus
-      ? t("setup", "Configure %1 usage fetcher").arg(provider)
-      : t("unavailable", "%1 usage unavailable").arg(provider)))
-    emitSnapshot(klass)
+  function publishSnapshot() {
+    snapshotChanged(provider, Object.assign({}, usage, { shownOnBar: shown }))
   }
 
   function readUsage(text) {
-    limitsFetchedAt = undefined
-    limitsStale = false
-    var record = null
-    try {
-      if (text) record = JSON.parse(text)
-    } catch (error) {
-      resetUnavailable("Invalid usage record")
-      return
-    }
-    if (record) {
-      limitsFetchedAt = record.limitsFetchedAt
-      limitsStale = record.limitsStale === true
-    }
-    parsePayload(JSON.stringify(Usage.payload(provider, record, Date.now())))
+    usage = Usage.snapshotFromText(provider, text, Date.now())
+    publishSnapshot()
   }
 
   function reloadUsage() {
     usageFile.reload()
-    return { limitsFetchedAt: limitsFetchedAt, limitsStale: limitsStale }
+    return usage
   }
 
   visible: shown
@@ -483,8 +269,8 @@ BarClickTarget {
 
     PaceGauge {
       y: Math.round((content.height - height) / 2)
-      visible: root.showPace && root.sessionMode !== "off" && root.sessionPaceData !== null && root.leftWindows.length > 0
-      pace: root.sessionPaceData
+      visible: root.showPace && root.sessionMode !== "off" && root.usage.sessionPace !== null && root.leftWindows.length > 0
+      pace: root.usage.sessionPace
       fallbackColor: root.labelColor
     }
 
@@ -515,12 +301,12 @@ BarClickTarget {
     }
 
     Text {
-      visible: root.displayWindows.length === 0
+      visible: root.usage.windows.length === 0
       y: (content.height - height) / 2
       textFormat: Text.PlainText
-      text: root.isIdleStatus ? "—" : "?"
-      color: root.isIdleStatus ? root.normalTextColor : root.labelColor
-      opacity: root.isIdleStatus ? 0.65 : 1.0
+      text: root.usage.idle ? "—" : "?"
+      color: root.usage.idle ? root.normalTextColor : root.labelColor
+      opacity: root.usage.idle ? 0.65 : 1.0
       font.family: root.labelFontFamily
       font.pixelSize: root.baseFontSize
       renderType: Text.NativeRendering
@@ -528,8 +314,8 @@ BarClickTarget {
 
     PaceGauge {
       y: Math.round((content.height - height) / 2)
-      visible: root.showPace && root.weeklyPaceData !== null && root.rightWindows.length > 0
-      pace: root.weeklyPaceData
+      visible: root.showPace && root.usage.weeklyPace !== null && root.rightWindows.length > 0
+      pace: root.usage.weeklyPace
       fallbackColor: root.labelColor
     }
 
@@ -546,13 +332,13 @@ BarClickTarget {
     }
 
     Row {
-      visible: root.showResetCredits && root.resetCreditsData !== null
+      visible: root.showResetCredits && root.usage.resetCredits !== null
       y: (content.height - height) / 2
       spacing: 0
 
       Text {
         textFormat: Text.PlainText
-        text: root.resetCreditsData ? (" \u27F3" + root.resetCreditsData.count) : ""
+        text: root.usage.resetCredits ? (" \u27F3" + root.usage.resetCredits.count) : ""
         color: root.labelColor
         font.family: root.labelFontFamily
         font.pixelSize: root.baseFontSize
@@ -560,7 +346,7 @@ BarClickTarget {
       }
 
       Row {
-        visible: root.resetCreditsData !== null && root.resetCreditsData.expiryText !== ""
+        visible: root.usage.resetCredits !== null && root.usage.resetCredits.expiryText !== ""
         spacing: 0
 
         Text {
@@ -574,9 +360,9 @@ BarClickTarget {
 
         Text {
           textFormat: Text.PlainText
-          text: root.resetCreditsData ? root.resetCreditsData.expiryText : ""
-          color: root.resetCreditsData && root.resetCreditsData.expiryColor !== ""
-            ? root.resetCreditsData.expiryColor
+          text: root.usage.resetCredits ? root.usage.resetCredits.expiryText : ""
+          color: root.usage.resetCredits && root.usage.resetCredits.expiryColor !== ""
+            ? root.usage.resetCredits.expiryColor
             : root.labelColor
           font.family: root.labelFontFamily
           font.pixelSize: root.baseFontSize
