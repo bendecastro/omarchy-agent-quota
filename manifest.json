@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "id": "agent-quota",
+  "name": "Agent Quota",
+  "version": "2.8.0",
+  "author": "Agent Quota contributors",
+  "description": "AI subscription quota, reset countdowns, and weekly pace",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Agent Quota",
+    "description": "AI subscription quota, reset countdowns, and weekly pace",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "left",
+    "defaults": {
+      "providers": [
+        "codex",
+        "claude",
+        "gemini",
+        "muse"
+      ],
+      "autoProviders": [],
+      "showPace": true,
+      "numberMode": "on",
+      "countdownMode": "auto",
+      "iconPosition": "left",
+      "sessionMode": "full",
+      "showResetCredits": true,
+      "interval": 30
+    },
+    "schema": [
+      {
+        "key": "providers",
+        "type": "multiselect",
+        "label": "Providers",
+        "description": "Subscriptions to display and their order. On shows a setup indicator for unconfigured providers. Auto hides them. Off removes the provider from the bar.",
+        "defaultValue": [
+          "codex",
+          "claude",
+          "gemini",
+          "muse"
+        ],
+        "options": [
+          {
+            "value": "codex",
+            "label": "Codex"
+          },
+          {
+            "value": "claude",
+            "label": "Claude"
+          },
+          {
+            "value": "gemini",
+            "label": "Gemini"
+          },
+          {
+            "value": "grok",
+            "label": "Grok"
+          },
+          {
+            "value": "muse",
+            "label": "Muse"
+          }
+        ]
+      },
+      {
+        "key": "autoProviders",
+        "type": "multiselect",
+        "label": "Auto-show providers",
+        "description": "Show for exhausted quota, a major pace deficit, weekly surplus of at least 20 percentage points, weekly reset in < 24h, or an idle active subscription (except Muse). With 5-hour details enabled, also show a purple surplus in the last hour if weekly quota is available and on pace or better.",
+        "defaultValue": [],
+        "options": [
+          {
+            "value": "codex",
+            "label": "Codex"
+          },
+          {
+            "value": "claude",
+            "label": "Claude"
+          },
+          {
+            "value": "gemini",
+            "label": "Gemini"
+          },
+          {
+            "value": "grok",
+            "label": "Grok"
+          },
+          {
+            "value": "muse",
+            "label": "Muse"
+          }
+        ]
+      },
+      {
+        "key": "showPace",
+        "type": "boolean",
+        "label": "Pace bars",
+        "description": "Show 5-hour and weekly pace bars",
+        "defaultValue": true
+      },
+      {
+        "key": "numberMode",
+        "type": "enum",
+        "label": "Percentages",
+        "description": "When to show inline percentages on the bar (Auto: exhausted, far behind pace, weekly reset in < 24h, or 5-hour surplus in the last hour with weekly quota available and on pace or better)",
+        "defaultValue": "on",
+        "options": [
+          "auto",
+          "off",
+          "on"
+        ]
+      },
+      {
+        "key": "countdownMode",
+        "type": "enum",
+        "label": "Reset countdowns",
+        "description": "When to show inline reset countdowns on the bar (Auto: exhausted, far behind pace, weekly reset in < 24h, or 5-hour surplus in the last hour with weekly quota available and on pace or better)",
+        "defaultValue": "auto",
+        "options": [
+          "auto",
+          "off",
+          "on"
+        ]
+      },
+      {
+        "key": "iconPosition",
+        "type": "enum",
+        "label": "Provider logo",
+        "description": "Place provider icon at the start of each pill or centered between 5-hour and weekly",
+        "defaultValue": "left",
+        "options": [
+          "left",
+          "center"
+        ]
+      },
+      {
+        "key": "sessionMode",
+        "type": "enum",
+        "label": "5-hour window",
+        "description": "On uses Percentages and Reset countdowns for this window. Bar only shows pace. Off hides the window.",
+        "defaultValue": "full",
+        "options": [
+          "off",
+          "bar",
+          "full"
+        ]
+      },
+      {
+        "key": "showResetCredits",
+        "type": "boolean",
+        "label": "Banked reset credits",
+        "defaultValue": true
+      },
+      {
+        "key": "interval",
+        "type": "integer",
+        "label": "Poll interval (seconds)",
+        "min": 15,
+        "max": 3600,
+        "step": 15,
+        "defaultValue": 30
+      }
+    ]
+  }
+}
