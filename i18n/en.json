@@ -1,6 +1,9 @@
 {
   "title": "BC Agent Quota",
   "refreshAll": "Refresh",
+  "refresh.running": "Refreshing…",
+  "refresh.busy": "Another refresh is running",
+  "refresh.failed": "Refresh failed",
   "refresh.justNow": "Updated just now",
   "refresh.age": "Updated %1 ago",
   "editSettingsFile": "Edit settings file",

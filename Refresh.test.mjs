@@ -82,7 +82,13 @@ test('only successful floor skips report fresh, including partial batches', () =
         const next = refresh.claim(state, records, now + seconds * 1000, true)
         assert.equal(next.includes('codex'), seconds === 180)
         assert.equal(state.feedback.codex, seconds === 180 ? 'running' : failed ? 'failed' : 'skipped')
-        if (batch) assert.equal(state.feedback.agy, 'running')
+        if (batch) {
+          assert.equal(state.feedback.agy, 'running')
+          if (seconds < 180) {
+            refresh.release(state, next, records, records, now + seconds * 1000)
+            assert.equal(state.feedback.codex, failed ? 'failed' : 'skipped')
+          }
+        }
       }
     }
   }

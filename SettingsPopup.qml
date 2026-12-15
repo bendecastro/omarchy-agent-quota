@@ -12,6 +12,8 @@ KeyboardPanel {
 
   property var strings: null
   property string activeTab: "overview"
+  property bool refreshing: false
+  property var refreshFeedback: ({})
   property var providerSnapshots: ({})
   property var allProviders: ["codex", "claude", "gemini", "grok", "muse"]
   property var enabledProviders: ["codex", "claude", "gemini"]
@@ -294,6 +296,7 @@ KeyboardPanel {
 
         CursorButton {
           cursorRow: "header"
+          id: settingsButton
           action: "settings"
           text: root.t("tab.settings", "Settings")
           bordered: true
@@ -308,7 +311,29 @@ KeyboardPanel {
           cursorRow: "header"
           action: "refresh"
           id: refreshButton
-          text: "\u21BB"
+          enabled: root.enabledProviders.length > 0
+          opacity: enabled ? 1 : 0.35
+          readonly property var results: Object.values(root.refreshFeedback)
+          width: height + Style.space(4)
+          height: settingsButton.height
+          tooltipText: root.t("refreshAll", "Refresh")
+          Text {
+            anchors.centerIn: parent
+            text: ""
+            color: root.refreshing || !refreshButton.results.length ? refreshButton.foreground
+              : refreshButton.results.includes("failed") ? Commons.Color.urgent : refreshButton.accent
+            font.family: refreshButton.fontFamily
+            font.pixelSize: Style.font.body
+            opacity: root.refreshing && Style.reduceMotion ? 0.65 : 1
+            RotationAnimator on rotation {
+              from: 0
+              to: 360
+              duration: Style.duration(900)
+              running: root.refreshing && !Style.reduceMotion
+              loops: Animation.Infinite
+              alwaysRunToEnd: true
+            }
+          }
           bordered: true
           fontSize: Style.font.caption
           horizontalPadding: Style.space(7)
@@ -421,6 +446,8 @@ KeyboardPanel {
           UpdateLabel {
             strings: root.strings
             snapshot: overviewCard.snap
+            feedback: root.refreshFeedback
+            provider: overviewCard.modelData
           }
 
           Repeater {

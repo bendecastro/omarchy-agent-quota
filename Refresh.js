@@ -47,7 +47,10 @@ function claim(state, records, now, force) {
 
 function release(state, started, before, after, now) {
   state.history = finished(state.history, started.slice(2), before, after, now)
-  state.feedback = {}
+  state.feedback = Object.assign({}, state.feedback)
+  for (const id of Object.keys(state.feedback)) {
+    if (state.feedback[id] === 'busy') delete state.feedback[id]
+  }
   for (const id of started.slice(2)) {
     state.feedback[id] = state.history[id].failed ? 'failed' : 'updated'
   }

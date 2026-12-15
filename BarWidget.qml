@@ -292,7 +292,28 @@ BarWidget {
     Qt.callLater(recomputeVisibleProviders)
   }
 
-  Component.onCompleted: syncFromSettings()
+  property var refreshFeedback: ({})
+  property bool refreshing: false
+
+  function showRefresh(feedback, running) {
+    refreshFeedback = feedback
+    refreshing = running
+    if (running) feedbackTimer.stop()
+    else feedbackTimer.restart()
+  }
+
+  Timer {
+    id: feedbackTimer
+    interval: 3000
+    onTriggered: root.refreshFeedback = ({})
+  }
+
+  Component.onCompleted: {
+    syncFromSettings()
+    RefreshState.widgets.push(root)
+    if (RefreshState.shared.running) showRefresh(RefreshState.shared.feedback, true)
+  }
+  Component.onDestruction: RefreshState.widgets = RefreshState.widgets.filter(widget => widget !== root)
   onSettingsChanged: syncFromSettings()
 
   implicitWidth: Math.max(12, container.implicitWidth + root.horizontalMargin * 2)
@@ -320,6 +341,7 @@ BarWidget {
           bar: root.bar
           provider: modelData
           usageDir: root.usageDir
+          opacity: root.refreshFeedback[agentId] === "running" ? 0.65 : 1
           baseFontSize: root.baseFontSize
           showPace: root.localShowPace
           numberMode: root.localNumberMode
@@ -403,6 +425,7 @@ BarWidget {
         owner: hoverOwner
         open: root.hoverOpen && !root.popupOpen && root.hoveredItem !== null
         strings: translations
+        refreshFeedback: root.refreshFeedback
         provider: root.hoveredProvider
         snapshot: root.providerSnapshots[root.hoveredProvider] || null
         isAuto: root.localAutoProviders.indexOf(root.hoveredProvider) !== -1
@@ -455,6 +478,8 @@ BarWidget {
         owner: root
         open: root.popupOpen
         strings: translations
+        refreshing: root.refreshing
+        refreshFeedback: root.refreshFeedback
         activeTab: root.popupTab
         providerSnapshots: root.providerSnapshots
         allProviders: root.supportedProviders
@@ -492,6 +517,7 @@ BarWidget {
   function refreshUsage(force, onlyAgent) {
     var records = reloadUsage(onlyAgent)
     var command = Refresh.claim(RefreshState.shared, records, Date.now(), force)
+    if (force || command.length) RefreshState.publish()
     if (!command.length) return
     beforeRefresh = records
     ownsRefresh = true
@@ -516,6 +542,7 @@ BarWidget {
       root.ownsRefresh = false
       var records = root.reloadUsage("")
       Refresh.release(RefreshState.shared, command, root.beforeRefresh, records, Date.now())
+      RefreshState.publish()
     }
   }
 

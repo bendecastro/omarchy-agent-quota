@@ -10,6 +10,7 @@ PopupCard {
 
   property var strings: null
   property string provider: ""
+  property var refreshFeedback: ({})
   property var snapshot: null
   property bool isAuto: false
 
@@ -160,6 +161,8 @@ PopupCard {
     UpdateLabel {
       strings: root.strings
       snapshot: root.snapshot
+      feedback: root.refreshFeedback
+      provider: root.provider
     }
 
     PanelSeparator {}
