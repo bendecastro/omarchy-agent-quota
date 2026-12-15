@@ -26,13 +26,15 @@ KeyboardPanel {
   readonly property string shortcutChord: shortcut ? shortcut.chords.join(" / ") : ""
   readonly property string shortcutAction: !shortcut ? "" : shortcut.line ? "setup" : "edit"
 
-  Process {
+  // KeyboardPanel's default property takes visual items only, so hold the Process in a property.
+  readonly property Process shortcutProcess: Process {
+    id: shortcutProcess
     running: root.open
     command: ["omarchy-menu-keybindings", "--records"]
     onStarted: root.shortcutRecords = ""
-    stdout: StdioCollector { waitForEnd: true }
+    stdout: StdioCollector { id: shortcutOutput; waitForEnd: true }
     onExited: (code, status) => {
-      root.shortcutRecords = code === 0 && status === 0 ? stdout.text : ""
+      root.shortcutRecords = code === 0 && status === 0 ? shortcutOutput.text : ""
     }
   }
 

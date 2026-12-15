@@ -8,7 +8,7 @@ SettingsPopup {
   activeTab: "settings"
   preferences: Settings.read({ providers: ["codex", "claude", "gemini"] })
   onChange: (key, value) => preferences = Settings.apply(preferences, { key, value }).next
-  TestEvent { id: events }
+  readonly property TestEvent events: TestEvent {}
 
   function expect(row, action) {
     const target = cursorTarget
