@@ -75,9 +75,10 @@ KeyboardPanel {
     return list
   }
 
+  // Rebuilding this Repeater on toggle can move its last cursor row past the other settings.
   readonly property var displayOptions: [
-    { key: "showPace", labelKey: "setting.showPace", fallback: "Pace bars", value: root.showPace },
-    { key: "showResetCredits", labelKey: "setting.showResetCredits", fallback: "Banked reset credits", value: root.showResetCredits }
+    { key: "showPace", labelKey: "setting.showPace", fallback: "Pace bars" },
+    { key: "showResetCredits", labelKey: "setting.showResetCredits", fallback: "Banked reset credits" }
   ]
 
   readonly property var modeChoices: [
@@ -680,10 +681,10 @@ KeyboardPanel {
           anchors.verticalCenter: parent.verticalCenter
           trackHeight: 18
           interactive: false
-          checked: optionRow.modelData.value
+          checked: root[optionRow.modelData.key]
         }
 
-        onClicked: root.toggleSetting(optionRow.modelData.key, !optionRow.modelData.value)
+        onClicked: root.toggleSetting(optionRow.modelData.key, !optionSwitch.checked)
       }
     }
 

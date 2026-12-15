@@ -122,3 +122,21 @@ test('crossing a toggle keeps the original action and centre for later rows', ()
   move(0, 1)
   assert.equal(root.cursorTarget, session[2])
 })
+
+test('toggling Pace bars keeps the Banked reset credits delegate next in the same model', () => {
+  const popup = readFileSync(new URL('./SettingsPopup.qml', import.meta.url), 'utf8')
+  const model = popup.match(/readonly property var displayOptions: (\[[^]*?\n  \])/)[1]
+  for (const showPace of [true, false]) for (const showResetCredits of [true, false]) {
+    const root = { showPace, showResetCredits }
+    const context = vm.createContext({ root })
+    const options = () => vm.runInContext(model, context)
+    const before = options()
+    root.showPace = !showPace
+    const after = options()
+    assert.deepEqual(after, before,
+      'changing a switch must not rebuild the Repeater model')
+    const rows = after.map(({ key }) => [{ cursorRow: key, action: 'toggle' }])
+    const pace = cursor.target(rows, 'showPace', 'toggle')
+    assert.equal(cursor.move(rows, pace, 0, 1).cursorRow, 'showResetCredits')
+  }
+})
