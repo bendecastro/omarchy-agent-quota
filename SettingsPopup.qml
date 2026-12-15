@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -668,6 +669,18 @@ KeyboardPanel {
       ]
       current: root.iconPosition
       onChosen: value => root.setIconPosition(value)
+    }
+
+    CursorButton {
+      cursorRow: "editSettingsFile"
+      action: "edit"
+      width: settingsTab.width
+      bordered: true
+      text: root.t("editSettingsFile", "Edit settings file")
+      onClicked: {
+        Util.execArgv(["omarchy-launch-editor", Quickshell.env("HOME") + "/.config/omarchy/shell.json"])
+        root.close()
+      }
     }
     }
   }

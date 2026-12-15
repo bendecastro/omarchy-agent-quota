@@ -43,3 +43,13 @@ test('provider identity survives a reorder; a lost arrow falls back within its r
   }
   assert.equal(cursor.target([], 'a', 'on'), null)
 })
+
+test('moving up from the Settings tab wraps to Edit settings file', () => {
+  const popup = readFileSync(new URL('./SettingsPopup.qml', import.meta.url), 'utf8')
+  const settings = popup.split('id: settingsTab')[1]
+  const controls = Array.from(settings.matchAll(/cursorRow: "([^"]+)"/g), ([, cursorRow]) =>
+    ({ cursorRow, visible: true, enabled: true }))
+  const tab = { cursorRow: 'header', visible: true, enabled: true }
+  const rows = cursor.rows([tab, { children: controls }])
+  assert.equal(cursor.move(rows, tab, 0, -1).cursorRow, 'editSettingsFile')
+})

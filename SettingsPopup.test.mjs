@@ -43,3 +43,18 @@ test('Overview and hover labels follow measured balance steps unless quota is ex
     assert.equal(popup.paceLabel(50, { ...legacy, affordablePerHour: null }, false), '')
   }
 })
+
+test('Settings ends with a cursor button that opens shell.json and closes the panel', () => {
+  const settings = source.split('id: settingsTab')[1]
+  const button = settings.match(/CursorButton \{\s+cursorRow: "editSettingsFile"[^]*?onClicked: \{([^]*?)\}/)
+  assert.ok(button, 'missing Edit settings file cursor row')
+  assert.ok(button.index > settings.indexOf('cursorRow: "iconPosition"'))
+  assert.equal(english[button[0].match(/text: root.t\("([^"]+)"/)[1]], 'Edit settings file')
+  const calls = []
+  vm.runInNewContext(button[1], {
+    Quickshell: { env: key => ({ HOME: '/home/example user' })[key] },
+    Util: { execArgv: args => calls.push([...args]) },
+    root: { close: () => calls.push('close') },
+  })
+  assert.deepEqual(calls, [['omarchy-launch-editor', '/home/example user/.config/omarchy/shell.json'], 'close'])
+})

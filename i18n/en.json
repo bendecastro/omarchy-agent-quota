@@ -1,6 +1,7 @@
 {
   "title": "BC Agent Quota",
   "refreshAll": "Refresh",
+  "editSettingsFile": "Edit settings file",
   "section.providers": "Providers",
   "section.display": "Display",
   "provider.codex": "Codex",
