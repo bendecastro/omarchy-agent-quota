@@ -26,7 +26,8 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
   in a configurable order, with 5-hour and weekly quota left.
 - Shows pace: quota left against time left, warning before quota runs out ahead of the reset, as a five-bar gauge and a label (Tokenmaxxing,
   Vibecoding, On pace, Slacking, Hoarding; Cooked when empty). See [ADR 0001](decisions/0001-pace-as-balance.md)
-  and [ADR 0003](decisions/0003-words-not-numbers.md).
+  and [ADR 0003](decisions/0003-words-not-numbers.md). When several windows share a gauge,
+  it shows the lowest balance step. Hover and Overview show each window’s own pace.
 - Shows reset countdowns and banked reset credits.
 - Auto mode: a provider, its percentages or its countdowns appear only when they matter
   (exhausted quota, pace deficit, stale or failed reading, weekly surplus of 20+ points, weekly reset within
@@ -53,9 +54,10 @@ providers, auto-show providers, pace bars, percentages, reset countdowns, logo p
 - Read on file change and every poll. Batch agents with unknown or over-300-second-old
   `limitsFetchedAt` into one Omarchy update at a time. Double retry delays up to 900 seconds
   for stale or unchanged results. Manual refresh respects a 180-second minimum per agent.
-  Omarchy owns authentication and collection. Independently, treat failed,
-  expired or old readings as unreliable and suppress pace. Age limits are 30 minutes with any
-  sub-day window and one hour otherwise, measured from `limitsFetchedAt`.
+  Omarchy owns authentication and collection. Suppress stale pace in all modes. Measure age
+  from `limitsFetchedAt` using the monitored windows in [ADR 0002](decisions/0002-auto-visibility.md).
+  If a refresh fails but the last reading is still fresh, Auto hides its gauges and shows the
+  last values and their age on hover. On keeps its gauges.
 - Show only reported windows and credits. Model-specific limits are extra lines, not
   weekly pace inputs. Unsupported record versions show an error.
 - English only for now (`i18n/en.json`).

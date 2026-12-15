@@ -1,24 +1,27 @@
 const priority = ['', 'hoarding', 'lastDay', 'nudge', 'mild', 'severe', 'cooked']
 
+function monitorsSession(settings) {
+  return settings.sessionMode !== 'off' && (settings.sessionMode !== 'bar' || settings.showPace)
+}
+
 // Usage has already computed resetsInMs and nudges at now.
 function layout(snapshot, settings, now, graceUntil = 0) {
-  const question = !!(settings.autoMode && (snapshot.stale || snapshot.error))
+  const question = !!(settings.autoMode && (snapshot.stale || snapshot.failed || snapshot.error))
   if (question) {
-    const shown = !!snapshot.error || now >= graceUntil
-    return { question, shown, reason: snapshot.error ? 'failed' : 'stale', driver: snapshot.windows[0],
+    const shown = !!(snapshot.failed || snapshot.error) || now >= graceUntil
+    return { question, shown, reason: snapshot.error ? 'error' : snapshot.failed ? 'failed' : 'stale', driver: snapshot.windows[0],
       autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
       showWeeklyPace: false, hasLeftSection: false, hasRightSection: false }
   }
   const sessions = []
   const weekly = []
-  const barOnlyWithoutPace = settings.sessionMode === 'bar' && !settings.showPace
   let reason = ''
   let driver = null
   let compact = settings.autoMode
   for (const win of snapshot.windows) {
     const isWeek = win.kind === 'weekly'
-    if (!isWeek && (settings.sessionMode === 'off' || barOnlyWithoutPace)) continue
-    const pace = isWeek ? snapshot.weeklyPace : snapshot.sessionPace
+    if (!isWeek && !monitorsSession(settings)) continue
+    const pace = win.pace === undefined ? (isWeek ? snapshot.weeklyPace : snapshot.sessionPace) : win.pace
     const lastDay = isWeek && win.resetsInMs > 0 && win.resetsInMs < 86400000
     const attention = win.left === 0 || pace?.balanceStep === -2 || lastDay
     const urgent = attention || win.nudge === true

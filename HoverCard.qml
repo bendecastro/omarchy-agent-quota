@@ -18,8 +18,8 @@ PopupCard {
 
   triggerMode: "hover"
 
-  readonly property var cardWindows: snapshot && !snapshot.error && Array.isArray(snapshot.windows) ? snapshot.windows : []
-  readonly property var cardExtraLines: snapshot && !snapshot.error && Array.isArray(snapshot.extraLines) ? snapshot.extraLines : []
+  readonly property var cardWindows: snapshot && Array.isArray(snapshot.windows) ? snapshot.windows : []
+  readonly property var cardExtraLines: snapshot && Array.isArray(snapshot.extraLines) ? snapshot.extraLines : []
 
   function t(key, fallback) {
     return strings ? strings.t(key) : fallback
@@ -68,7 +68,7 @@ PopupCard {
         id: winCard
         required property int index
         required property var modelData
-        readonly property var winPace: Card.paceForWindow(root.snapshot, modelData.kind)
+        readonly property var winPace: Card.paceForWindow(root.snapshot, modelData)
         width: column.width
         spacing: 2
 

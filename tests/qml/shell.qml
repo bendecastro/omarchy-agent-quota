@@ -10,6 +10,30 @@ SettingsPopup {
   onChange: (key, value) => preferences = Settings.apply(preferences, { key, value }).next
   readonly property TestEvent events: TestEvent {}
 
+  readonly property UpdateLabel failedUpdate: UpdateLabel {
+    parent: panel.focusTarget
+    visible: false
+    strings: QtObject { function t(key) { return key === "refresh.age" ? "Updated %1 ago" : key } }
+    provider: "codex"
+    feedback: ({ codex: "failed" })
+    snapshot: ({ failed: true, limitsFetchedAt: Date.now() - 180000 })
+  }
+
+  readonly property var history: ({})
+  readonly property RecordsReader reader: RecordsReader {
+    usageDir: ""
+    model: 0
+    paceHistory: panel.history
+  }
+
+  function testSharedHistory() {
+    const now = Date.now()
+    const limits = [{ label: "Weekly", percent: .5, resetsAt: new Date(now + 3600000).toISOString() }]
+    for (const limitsFetchedAt of [now - 60000, now])
+      reader.readUsage("codex", JSON.stringify({ schemaVersion: 1, ready: true, limits, limitsFetchedAt }))
+    if (Object.values(history)[0]?.entries.length !== 2) throw new Error("lost shared pace history")
+  }
+
   function expect(row, action) {
     const target = cursorTarget
     if (!target || target.cursorRow !== row || (action && target.action !== action))
@@ -121,6 +145,8 @@ SettingsPopup {
 
   onActiveChanged: if (active) Qt.callLater(() => {
     try {
+      if (failedUpdate.text !== "Updated 3m ago") throw new Error("missing age: " + failedUpdate.text)
+      testSharedHistory()
       focusTarget.forceActiveFocus()
       testRowsMatchDrawnControls()
       testShortcut()

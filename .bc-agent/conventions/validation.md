@@ -22,10 +22,10 @@ node --test tests/unit/Privacy.test.mjs       # planted values in a disposable G
 node scripts/check-privacy.mjs    # tracked working-tree files; reports locations, not values
 node --test tests/unit/Visibility.test.mjs     # Auto reveal reasons, freshness, details and nudges
 node --test tests/unit/Card.test.mjs           # shared why lines and reset-credit text
-node --test tests/unit/RecordsReader.test.mjs # record reloads and bar snapshots
+node --test tests/unit/RecordsReader.test.mjs # record reloads, shared history, freshness and bar snapshots
 node --test tests/unit/ProviderItem.test.mjs   # ProviderItem.qml: record reading and clicks
 node --test tests/unit/SettingsPopup.test.mjs  # SettingsPopup.qml, HoverCard.qml, Pace.js, i18n labels
-scripts/qml-test                  # SettingsPopup keyboard navigation on Omarchy
+scripts/qml-test                  # SettingsPopup keyboard navigation, failed reading age and shared history on Omarchy
 ```
 
 Node widget tests load QML and JavaScript source text and run its JavaScript in `node:vm`; they never start

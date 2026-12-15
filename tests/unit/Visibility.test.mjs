@@ -118,13 +118,13 @@ test('unknown age without usable windows shows a question, not a balance', () =>
 })
 
 test('Auto replaces stale and failed details with a question mark except during stale wake grace', () => {
-  for (const state of [{ stale: true }, { error: true }]) {
+  for (const state of [{ stale: true }, { failed: true }, { error: true }]) {
     const result = Visibility.layout({ ...deficit, ...state }, settings, now)
     assert.equal(result.question, true)
     assert.equal(result.shown, true)
     assert.equal(result.sessions.length + result.weekly.length, 0)
     assert.equal(result.showWeeklyPace || result.showSessionPace, false)
-    assert.equal(Visibility.layout({ ...deficit, ...state }, settings, now, now + 1).shown, !!state.error)
+    assert.equal(Visibility.layout({ ...deficit, ...state }, settings, now, now + 1).shown, !state.stale)
   }
 })
 

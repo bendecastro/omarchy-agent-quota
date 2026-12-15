@@ -42,6 +42,7 @@ BarWidget {
   RecordsReader {
     id: reader
     paceHistory: RefreshState.paceHistory
+    monitorSession: Visibility.monitorsSession(root.preferences)
     usageDir: root.usageDir
   }
 
@@ -106,11 +107,11 @@ BarWidget {
     const now = Date.now()
     const reading = records[provider] || Usage.snapshot(provider, null, now)
     const last = refreshHistory[Usage.agentId(provider)]
-    const failed = last?.failed && last.fetchedAt === reading.limitsFetchedAt && !reading.stale && !reading.setup && !reading.idle
-    const usage = failed ? Object.assign({}, reading, { error: true, sessionPace: null, weeklyPace: null }) : reading
-    const layout = Visibility.layout(usage, Object.assign({}, settings, {
-      autoMode: settings.autoProviders.includes(provider)
-    }), now, graceUntil)
+    const autoMode = settings.autoProviders.includes(provider)
+    const failed = autoMode && last?.failed && last.fetchedAt === reading.limitsFetchedAt
+      && !reading.error && !reading.stale && !reading.setup && !reading.idle
+    const usage = failed ? Object.assign({}, reading, { failed: true, sessionPace: null, weeklyPace: null }) : reading
+    const layout = Visibility.layout(usage, Object.assign({}, settings, { autoMode }), now, graceUntil)
     return Object.assign({}, usage, { pillLayout: layout, shownOnBar: layout.shown })
   }
 

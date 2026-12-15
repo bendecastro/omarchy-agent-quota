@@ -324,7 +324,7 @@ KeyboardPanel {
           required property int index
           required property string modelData
           readonly property var snap: root.snapshotFor(modelData)
-          readonly property var cardWindows: snap && !snap.stale && !snap.error && Array.isArray(snap.windows) ? snap.windows : []
+          readonly property var cardWindows: snap && !snap.stale && !snap.failed && !snap.error && Array.isArray(snap.windows) ? snap.windows : []
           width: overviewTab.width
           spacing: Style.space(4)
 
@@ -349,7 +349,7 @@ KeyboardPanel {
             delegate: Item {
               id: winRow
               required property var modelData
-              readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData.kind)
+              readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData)
               width: overviewCard.width
               height: 18 + explanation.implicitHeight
 

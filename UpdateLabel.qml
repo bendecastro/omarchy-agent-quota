@@ -20,7 +20,7 @@ Text {
     if (!strings) return ""
     if (status === "running") return strings.t("refresh.running")
     if (status === "busy") return strings.t("refresh.busy")
-    if (status === "failed") return strings.t("refresh.failed")
+    if (status === "failed" && !snapshot?.failed) return strings.t("refresh.failed")
     if (status === "skipped" || age === "now") return strings.t("refresh.justNow")
     return age ? strings.t("refresh.age").arg(age) : ""
   }

@@ -9,10 +9,13 @@ Instantiator {
   required property string usageDir
   property var snapshots: ({})
   property var paceHistory: ({})
+  property bool monitorSession: true
 
   model: Settings.supportedProviders
   delegate: FileView {
     required property string modelData
+    readonly property bool monitored: root.monitorSession
+    onMonitoredChanged: if (loaded) root.readUsage(modelData, text())
     path: root.usageDir + Usage.agentId(modelData) + ".json"
     // The shared poll needs the new timestamp before deciding which agents to fetch.
     blockAllReads: true
@@ -25,7 +28,7 @@ Instantiator {
 
   function readUsage(provider, text) {
     const next = Object.assign({}, snapshots)
-    next[provider] = Usage.snapshotFromText(provider, text, Date.now(), paceHistory)
+    next[provider] = Usage.snapshotFromText(provider, text, Date.now(), paceHistory, monitorSession)
     snapshots = next
   }
 

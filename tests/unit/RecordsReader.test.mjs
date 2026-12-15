@@ -13,7 +13,7 @@ test('watch all records but reload only enabled agents for refresh, including Ge
   const Usage = load('Usage.js')
   const providers = [...load('Settings.js').supportedProviders]
   const reader = load('RecordsReader.qml', {
-    Usage, paceHistory: {}, Settings: { supportedProviders: providers }, snapshots: {}, model: providers,
+    Usage, monitorSession: true, paceHistory: {}, Settings: { supportedProviders: providers }, snapshots: {}, model: providers,
     objectAt(i) {
       const provider = providers[i]
       let pending
@@ -78,5 +78,101 @@ test('an unchanged failed refresh keeps Auto visible until a newer reading arriv
     const snap = widget.pillSnapshot('codex', settings, { codex })
     assert.equal(snap.pillLayout.question, limitsFetchedAt !== now)
     assert.equal(snap.shownOnBar, limitsFetchedAt !== now)
+  }
+})
+
+test('failed refresh keeps the hover windows on Auto and leaves On gauges unchanged', () => {
+  const Usage = load('Usage.js')
+  const now = Date.now()
+  const refreshHistory = { codex: { failed: true, fetchedAt: now } }
+  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js') })
+  const limits = ['5h window', 'Weekly'].map(label => ({ label, percent: .5, resetsAt: new Date(now + 3600000).toISOString() }))
+  const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt: now }, now)
+  const settings = load('Settings.js').read({ providers: ['codex'] })
+  const snapshot = widget.pillSnapshot('codex', settings, { codex })
+  const hover = readFileSync(new URL('../../HoverCard.qml', import.meta.url), 'utf8')
+  const windows = vm.runInNewContext(hover.match(/property var cardWindows: (.*)/)[1], { snapshot })
+  assert.equal(windows.length, 2)
+  assert.equal(snapshot.failed, true)
+  assert.equal(snapshot.error, false)
+  assert.equal(snapshot.limitsFetchedAt, now)
+  const on = widget.pillSnapshot('codex', { ...settings, autoProviders: [] }, { codex })
+  assert.ok(!on.failed && !on.error && on.pillLayout.showSessionPace && on.pillLayout.showWeeklyPace)
+  assert.equal(on.sessionPace, codex.sessionPace)
+  assert.equal(on.weeklyPace, codex.weeklyPace)
+})
+
+test('only monitored sessions shorten freshness or make the provider stale on expiry', () => {
+  const Usage = load('Usage.js')
+  const Visibility = load('Visibility.js')
+  const now = Date.now()
+  const minute = 60000
+  const week = { label: 'Weekly', percent: .5, resetsAt: new Date(now + 5040 * minute).toISOString() }
+  for (const sessionMode of ['off', 'bar', 'full']) for (const showPace of [true, false]) {
+    const settings = { sessionMode, showPace, autoMode: true }
+    const monitored = sessionMode === 'full' || (sessionMode === 'bar' && showPace)
+    const reader = load('RecordsReader.qml', { Usage, snapshots: {}, paceHistory: {}, Date: { now: () => now },
+      monitorSession: Visibility.monitorsSession(settings) })
+    for (const expired of [true, false]) for (const limitsStale of [true, false]) for (let age = 0; age <= 60; age++) {
+      const session = { label: '5h window', percent: .5, resetsAt: new Date(now + (expired ? 0 : 150) * minute).toISOString() }
+      reader.readUsage('codex', JSON.stringify({ schemaVersion: 1, ready: true, limits: [session, week],
+        limitsFetchedAt: now - age * minute, limitsStale }))
+      const snap = reader.snapshots.codex
+      const expected = limitsStale || age >= 60 || (monitored && (expired || age >= 30))
+      assert.equal(snap.stale, expected, JSON.stringify({ settings, expired, limitsStale, age }))
+      assert.equal(Visibility.layout(snap, settings, now).question, expected)
+    }
+  }
+})
+
+test('successive reads append to the injected pace history', () => {
+  const now = Date.now()
+  const paceHistory = {}
+  const reader = load('RecordsReader.qml', { Usage: load('Usage.js'), snapshots: {}, paceHistory, monitorSession: true })
+  const limits = [{ label: 'Weekly', percent: .5, resetsAt: new Date(now + 3600000).toISOString() }]
+  for (const [index, limitsFetchedAt] of [now - 60000, now].entries()) {
+    reader.readUsage('codex', JSON.stringify({ schemaVersion: 1, ready: true, limits, limitsFetchedAt }))
+    const [series] = Object.values(paceHistory)
+    assert.equal(series?.entries.length, index + 1)
+    assert.equal(series.entries[index].fetchedAt, limitsFetchedAt)
+  }
+})
+
+test('Codex primary and secondary sub-day windows keep independent histories and one why line', () => {
+  const Usage = load('Usage.js')
+  const Card = load('Card.js')
+  const Visibility = load('Visibility.js')
+  const now = Date.now()
+  const history = {}
+  const limits = [2, 5].map(hours => ({ label: `${hours}h window`, percent: .5,
+    resetsAt: new Date(now + hours * 1800000).toISOString() }))
+  for (const limitsFetchedAt of [now - 60000, now]) {
+    const snap = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt }, now, history)
+    snap.failed = true
+    snap.pillLayout = Visibility.layout(snap, { autoMode: true }, now)
+    const lines = snap.windows.map(win => Card.why(snap, win, '1m', () => 'Retry'))
+    assert.equal(lines.filter(Boolean).length, 1)
+  }
+  assert.deepEqual(Object.values(history).map(series => series.entries.length), [2, 2])
+})
+
+test('either Codex window can drive the gauge without changing the other row', () => {
+  const Usage = load('Usage.js')
+  const Card = load('Card.js')
+  const Visibility = load('Visibility.js')
+  const now = Date.now()
+  for (const worse of [0, 1]) for (const durations of [[2, 5], [5, 5]]) {
+    const limits = durations.map((hours, i) => ({ label: `${hours}h window`, percent: i === worse ? .9 : .5,
+      resetsAt: new Date(now + hours * 1800000).toISOString() }))
+    const snap = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt: now }, now)
+    snap.pillLayout = Visibility.layout(snap, { autoMode: true, sessionMode: 'full', numberMode: 'auto', showPace: true }, now)
+    assert.equal(snap.sessionPace.balanceStep, -2)
+    assert.ok(snap.pillLayout.showSessionPace)
+    for (const { window, showNumber } of snap.pillLayout.sessions) {
+      const urgent = window.left === 10
+      assert.equal(showNumber, urgent)
+      assert.equal(Card.paceForWindow(snap, window).balanceStep, urgent ? -2 : 0)
+      assert.equal(!!Card.why(snap, window, '', () => 'Slow down'), urgent)
+    }
   }
 })

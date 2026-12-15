@@ -1,13 +1,14 @@
 function statusSummary(snap, t) {
-  if (snap?.error) return t('why.failed', 'Could not read usage. Middle-click to retry.')
+  if (snap?.failed) return t('why.failed', 'Could not read usage. Middle-click to retry.')
   if (snap?.stale) return t('why.refresh', 'Middle-click to refresh.')
   const tooltip = snap && snap.tooltip ? snap.tooltip.trim() : ''
   return tooltip ? tooltip.slice(tooltip.lastIndexOf('\n') + 1).trim() : t('overview.empty', 'No quota data yet')
 }
 
-function paceForWindow(snap, kind) {
-  if (!snap) return null
-  return kind === 'weekly' ? snap.weeklyPace : snap.sessionPace
+function paceForWindow(snap, win) {
+  if (!snap || snap.failed || snap.stale) return null
+  if (typeof win !== 'string') return win.pace
+  return win === 'weekly' ? snap.weeklyPace : snap.sessionPace
 }
 
 function iconSize(provider) {
@@ -24,9 +25,9 @@ function resetCreditsText(credits, t) {
 
 function why(snap, win, age, t) {
   const layout = snap.pillLayout
-  const driver = snap.stale ? snap.windows[0] : layout?.driver
-  if (!driver || driver.kind !== win.kind) return ''
-  const reason = snap.stale ? 'stale' : layout.reason
+  const driver = snap.failed || snap.stale ? snap.windows[0] : layout?.driver
+  if (!driver || driver.kind !== win.kind || driver.index !== win.index) return ''
+  const reason = snap.failed ? 'failed' : snap.stale ? 'stale' : layout.reason
   let line = t('why.' + reason, '')
   if (reason === 'cooked') line = win.resetAtText ? line.replace('%1', win.resetAtText) : t('why.usedUp', 'Used up.')
   if (reason === 'stale') line = age ? line.replace('%1', age).replace('%2', win.left + '%') : t('why.refresh', 'Middle-click to refresh.')

@@ -57,5 +57,18 @@ for (const [reason, expected] of Object.entries({
 })
 
 test('failed reading offers retry instead of a balance', () => {
-  assert.equal(card.statusSummary({ error: true }, t), 'Could not read usage. Middle-click to retry.')
+  assert.equal(card.statusSummary({ failed: true }, t), 'Could not read usage. Middle-click to retry.')
+})
+
+test('failed refresh explains retry only under the first last-known window', () => {
+  const windows = [{ label: '5-hour', kind: 'session' }, { label: 'Weekly', kind: 'weekly' }]
+  const snap = { failed: true, windows }
+  assert.equal(card.why(snap, windows[0], '5m', t), '5-hour: Could not read usage. Middle-click to retry.')
+  assert.equal(card.why(snap, windows[1], '5m', t), '')
+})
+
+test('record errors retain the diagnostic rather than offering retry', () => {
+  for (const tooltip of ['Invalid usage record', 'Unsupported usage record']) {
+    assert.equal(card.statusSummary({ error: true, tooltip }, t), tooltip)
+  }
 })

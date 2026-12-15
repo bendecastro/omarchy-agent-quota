@@ -277,3 +277,14 @@ test('a countdown nudge does not recolour cached pace when weekly headroom disap
   assert.equal(poll([nearlyReset, weekly]).sessionPace.color, '#cba6f7')
   assert.equal(poll([nearlyReset]).sessionPace.color, '#a6e3a1')
 })
+
+test('one session gauge shows the worse of every pair of whole-percent readings', () => {
+  const limits = [2, 5].map(hours => ({ label: `${hours}h window`, resetsAt: after(hours / 2) }))
+  const steps = limits.map(limit => Array.from({ length: 101 }, (_, i) =>
+    read({ limits: [{ ...limit, percent: i / 100 }] }).sessionPace.balanceStep))
+  for (let a = 0; a <= 100; a++) for (let b = 0; b <= 100; b++) {
+    const data = read({ limits: [{ ...limits[0], percent: a / 100 }, { ...limits[1], percent: b / 100 }] })
+    assert.equal(data.sessionPace.balanceStep, Math.min(steps[0][a], steps[1][b]))
+    for (const win of data.windows) assert.equal(win.pace.balanceStep, steps[win.index][win.index ? b : a])
+  }
+})
