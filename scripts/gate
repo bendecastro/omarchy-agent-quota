@@ -33,6 +33,7 @@ require() {  # same arguments as stage; stop before scheduling work
 # Guard dependent stages with a successful prerequisite, e.g. if stage ...; then stage ...; fi.
 cd "$(dirname "$0")/.." || exit 1
 require node 'node is not on PATH; install Node.js (node:test is built in, no npm packages needed)' command -v node
+stage privacy 'remove personal data or credentials at the reported locations' node scripts/check-privacy.mjs
 stage json 'manifest.json or i18n/en.json is not valid JSON; the parse error is above' \
   node -e 'for (const f of ["manifest.json", "i18n/en.json"]) JSON.parse(require("fs").readFileSync(f, "utf8"))'
 stage unit 'node:test unit tests failed; failing test names are in the output above' \
