@@ -42,7 +42,7 @@ SettingsPopup {
   }
 
   function testRowsMatchDrawnControls() {
-    const model = cursorRows.flat().map(item => item.row + "/" + item.action).sort()
+    const model = [].concat(...cursorRows).map(item => item.row + "/" + item.action).sort()
     const drawn = drawnTargets()
     if (JSON.stringify(model) !== JSON.stringify(drawn))
       throw new Error("cursor rows differ from drawn controls\nmodel: " + model + "\ndrawn: " + drawn)
