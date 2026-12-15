@@ -4,6 +4,7 @@ import QtTest
 
 SettingsPopup {
   id: panel
+  open: false
   activeTab: "settings"
   preferences: Settings.read({ providers: ["codex", "claude", "gemini"] })
   onChange: (key, value) => preferences = Settings.apply(preferences, { key, value }).next
@@ -19,7 +20,7 @@ SettingsPopup {
   function testRowOrder() {
     const rows = ["header", "codex", "claude", "gemini", "grok", "muse", "showPace",
                   "showResetCredits", "sessionMode", "numberMode", "countdownMode",
-                  "iconPosition", "editSettingsFile"]
+                  "iconPosition", "shortcut", "editSettingsFile"]
     expect(rows[0])
     for (let i = 1; i < rows.length; i++) {
       events.keyClickChar("j", 0, 0)
@@ -48,6 +49,22 @@ SettingsPopup {
     const drawn = drawnTargets()
     if (JSON.stringify(model) !== JSON.stringify(drawn))
       throw new Error("cursor rows differ from drawn controls\nmodel: " + model + "\ndrawn: " + drawn)
+  }
+
+  function testShortcut() {
+    shortcutRecords = "unknown format"
+    testRowsMatchDrawnControls()
+    if (drawnTargets().some(target => target.startsWith("shortcut/"))) throw new Error("unexpected shortcut")
+    shortcutRecords = "SUPER CTRL + Q  → Quota\texec\tomarchy-shell shell toggle bc.agent-quota"
+    testRowsMatchDrawnControls()
+    navigate({ row: "shortcut", action: "edit" })
+    expect("shortcut", "edit")
+    if (cursorTarget.text !== "SUPER + CTRL + Q") throw new Error("missing bound chord")
+    shortcutRecords = "SUPER + A  → Other\texec\tother"
+    testRowsMatchDrawnControls()
+    expect("shortcut", "setup")
+    if (cursorTarget.text !== "Set up…") throw new Error("missing setup action")
+    resetCursor()
   }
 
   function testProviderModes() {
@@ -106,6 +123,7 @@ SettingsPopup {
     try {
       focusTarget.forceActiveFocus()
       testRowsMatchDrawnControls()
+      testShortcut()
       testRowOrder()
       testProviderModes()
       testActionColumn()

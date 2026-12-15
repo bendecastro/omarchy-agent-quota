@@ -14,7 +14,7 @@ Dependencies: none new
 
 - [x] Pure JS module (e.g. `Shortcut.js`) with node:test tests: parse `omarchy-menu-keybindings --records` output (tab-separated; field 1 `"<MODS> + <KEY>  → <description>"`, field 3 the command; see recon §1) into the chord(s) bound to `omarchy-shell shell toggle bc.agent-quota`; pick the first free chord from a short preference list starting with `SUPER + CTRL + Q`, comparing normalised chords (modifier order SUPER, SHIFT, CTRL, ALT; recon §3); build the `o.bind("<chord>", "Agent quota", "omarchy-shell shell toggle bc.agent-quota")` line. Unknown or changed output format yields "unknown", never a wrong chord. Done when tests cover bound, unbound, several binds, taken preferred chords and malformed input, watched failing first.
 - [ ] Settings row "Keyboard shortcut" (cursor-reachable, reusing existing controls) showing the chord, "Not set: Set up…" when none, or nothing when unknown; reading runs the records command once per panel open, never on the bar poll. "Set up…" copies the line to the clipboard (Omarchy's clipboard helper or `wl-copy`) and opens `bindings.lua` via `omarchy-launch-editor`, then says what was copied. The hover hint adds the chord when bound. Strings in `i18n/en.json`; rule on `docs/design/controls.md`. Done when checked live with the owner's SUPER + CTRL + Q shown, and with the binding absent (temporarily, in a test config) showing Set up….
-- [ ] README Keyboard section points at the Settings row. Done when it matches the shipped behaviour.
+- [x] README Keyboard section points at the Settings row. Done when it matches the shipped behaviour.
 
 ## Outcome
 

@@ -18,7 +18,11 @@ Right-click the widget to open Settings. See the [settings reference](docs/setti
 
 ## Keyboard
 
-The plugin installs no key binding. To toggle the panel, add one to `~/.config/hypr/bindings.lua` with a free shortcut (check with `omarchy menu keybindings --print`), for example:
+Open **Settings → Keyboard shortcut** to see which keys toggle the panel. Select the chord to edit `~/.config/hypr/bindings.lua`. After you open the panel, the hover hint also shows the chord.
+
+If the row says **Not set**, choose **Set up…**. The plugin copies a suggested `o.bind` line with a free shortcut and opens `bindings.lua` in your editor. Paste the line and save. If `wl-copy` is missing or fails, copy the line from the notification instead. Reopen the panel to check the binding.
+
+The plugin never writes your bindings. If it can’t read the shortcuts or none of its suggestions are free, it hides the row. You can add a binding yourself with a free shortcut, for example:
 
 ```lua
 o.bind("SUPER + CTRL + Q", "Agent quota", "omarchy-shell shell toggle bc.agent-quota")

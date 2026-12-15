@@ -10,6 +10,7 @@ PopupCard {
   id: root
 
   property var strings: null
+  property string shortcutChord: ""
   property string provider: ""
   property var refreshFeedback: ({})
   property var snapshot: null
@@ -232,6 +233,8 @@ PopupCard {
       width: column.width
       textFormat: Text.PlainText
       text: root.t("hover.hint", "Click: overview · Right-click: settings")
+            + (root.shortcutChord ? " · " + root.shortcutChord : "")
+      wrapMode: Text.WordWrap
       color: Commons.Color.popups.text
       opacity: 0.5
       font.family: Style.font.family
