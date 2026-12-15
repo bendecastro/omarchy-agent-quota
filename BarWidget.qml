@@ -27,7 +27,6 @@ BarWidget {
   property string localIconPosition: "left"
   property string localSessionMode: "full"
   property bool localShowResetCredits: true
-  property int localInterval: 30
 
   property bool popupOpen: false
   property string popupTab: "overview"
@@ -137,7 +136,6 @@ BarWidget {
     localIconPosition = resolveIconPosition()
     localSessionMode = resolveSessionMode()
     localShowResetCredits = readBoolSetting("showResetCredits", true)
-    localInterval = Math.max(15, Math.min(3600, Math.round(Number(root.setting("interval", 30)) || 30)))
     Qt.callLater(recomputeVisibleProviders)
   }
 
@@ -287,12 +285,6 @@ BarWidget {
     else if (key === "showResetCredits") localShowResetCredits = value
     enqueueSave(key, value)
     Qt.callLater(recomputeVisibleProviders)
-  }
-
-  function handleSetInterval(seconds) {
-    var clamped = Math.max(15, Math.min(3600, Math.round(seconds)))
-    localInterval = clamped
-    enqueueSave("interval", clamped)
   }
 
   Component.onCompleted: syncFromSettings()
@@ -468,7 +460,6 @@ BarWidget {
         iconPosition: root.localIconPosition
         sessionMode: root.localSessionMode
         showResetCredits: root.localShowResetCredits
-        pollInterval: root.localInterval
         onSetActiveTab: function(tab) { root.popupTab = tab }
         onSetProviderMode: function(id, mode) { root.handleSetProviderMode(id, mode) }
         onMoveProvider: function(id, delta) { root.handleMoveProvider(id, delta) }
@@ -477,7 +468,6 @@ BarWidget {
         onSetCountdownMode: function(mode) { root.handleSetCountdownMode(mode) }
         onSetIconPosition: function(pos) { root.handleSetIconPosition(pos) }
         onSetSessionMode: function(mode) { root.handleSetSessionMode(mode) }
-        onSetInterval: function(seconds) { root.handleSetInterval(seconds) }
         onRefreshAll: root.refreshUsage(true, "")
       }
     }
@@ -504,7 +494,8 @@ BarWidget {
   }
 
   Timer {
-    interval: root.localInterval * 1000
+    // Files are watched; this only checks whether limits are due (older than 300 s).
+    interval: 30000
     running: true
     repeat: true
     onTriggered: root.refreshUsage(false, "")

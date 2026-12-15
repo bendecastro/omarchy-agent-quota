@@ -20,7 +20,6 @@ PopupCard {
   property string iconPosition: "left"
   property string sessionMode: "full"
   property bool showResetCredits: true
-  property int pollInterval: 30
 
   signal setActiveTab(string tab)
   signal setProviderMode(string id, string mode)
@@ -30,7 +29,6 @@ PopupCard {
   signal setCountdownMode(string mode)
   signal setIconPosition(string position)
   signal setSessionMode(string mode)
-  signal setInterval(int seconds)
   signal refreshAll()
 
   component MiniPaceGauge: Column {
@@ -614,13 +612,6 @@ PopupCard {
       ]
       current: root.iconPosition
       onChosen: value => root.setIconPosition(value)
-    }
-
-    ChoiceRow {
-      label: root.t("section.polling", "Poll interval")
-      choices: [15, 30, 60, 120].map(seconds => ({ value: seconds, text: seconds + "s" }))
-      current: root.pollInterval
-      onChosen: value => root.setInterval(value)
     }
     }
   }

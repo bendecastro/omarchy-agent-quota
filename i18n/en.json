@@ -3,7 +3,6 @@
   "refreshAll": "Refresh",
   "section.providers": "Providers",
   "section.display": "Display",
-  "section.polling": "Poll interval",
   "provider.codex": "Codex",
   "provider.claude": "Claude",
   "provider.gemini": "Gemini",

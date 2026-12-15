@@ -30,8 +30,7 @@
       "countdownMode": "auto",
       "iconPosition": "left",
       "sessionMode": "full",
-      "showResetCredits": true,
-      "interval": 30
+      "showResetCredits": true
     },
     "schema": [
       {
@@ -156,15 +155,6 @@
         "type": "boolean",
         "label": "Banked reset credits",
         "defaultValue": true
-      },
-      {
-        "key": "interval",
-        "type": "integer",
-        "label": "Poll interval (seconds)",
-        "min": 15,
-        "max": 3600,
-        "step": 15,
-        "defaultValue": 30
       }
     ]
   }
