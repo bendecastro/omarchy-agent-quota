@@ -9,7 +9,7 @@ function rows(groups) {
   var result = []
   function visit(item) {
     if ('cursorRow' in item && 'action' in item) {
-      if (!item.visible || !item.enabled) return
+      if (!item.visible || (!item.enabled && item.action !== "up" && item.action !== "down")) return
       var last = result[result.length - 1]
       if (!last || last[0].cursorRow !== item.cursorRow) result.push([item])
       else last.push(item)

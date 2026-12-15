@@ -236,7 +236,7 @@ KeyboardPanel {
       var next = PanelCursor.move(root.cursorRows, root.cursorTarget, dx, dy)
       root.pointCursor(next)
     }
-    onActivateRequested: if (root.cursorTarget) root.cursorTarget.clicked()
+    onActivateRequested: if (root.cursorTarget && root.cursorTarget.enabled) root.cursorTarget.clicked()
     onTabRequested: root.setActiveTab(root.activeTab === "overview" ? "settings" : "overview")
     onCloseRequested: root.close()
   }

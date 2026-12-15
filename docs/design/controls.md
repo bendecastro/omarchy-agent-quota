@@ -17,8 +17,9 @@ Use `Style.focusStateColor` at full strength because the shell’s focus border 
 Opening or switching tabs puts the cursor on the active tab.
 Tab and Shift+Tab switch Overview and Settings; Esc closes.
 Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, clamping the column to the last available control.
-Enter or Space invokes the same click action as the pointer.
-[PanelCursor.js](../../PanelCursor.js) visits visible, enabled buttons in layout order; adjacent buttons with the same `cursorRow` form a row.
+Hovering or clicking moves the cursor to that button. Enter or Space invokes the same click action as the pointer.
+[PanelCursor.js](../../PanelCursor.js) visits visible, enabled buttons and visible disabled reorder arrows in layout order; adjacent buttons with the same `cursorRow` form a row.
+At either end of the provider list, the cursor stays on the newly disabled arrow. Enter and Space do nothing there.
 The row and action identify the target across delegate rebuilds; a missing action falls back to the row's first control, a missing row to the header.
 Set `PanelKeyCatcher.blocked` while a future text field has focus.
 

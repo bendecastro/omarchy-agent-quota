@@ -28,7 +28,7 @@ test('ChoiceRow and ChoiceButtons forward cursorRow to the actual targets', () =
   }
 })
 
-test('only visible, enabled controls participate, in layout order without empty rows', () => {
+test('only visible, enabled ordinary controls participate, in layout order without empty rows', () => {
   for (let mask = 0; mask < 256; mask++) {
     const buttons = Array.from({ length: 4 }, (_, i) => ({
       action: String(i), cursorRow: i < 2 ? 'header' : 'provider',
@@ -41,7 +41,7 @@ test('only visible, enabled controls participate, in layout order without empty 
   }
 })
 
-test('provider identity survives a reorder; a lost arrow falls back within its row', () => {
+test('provider identity survives a reorder; a missing action falls back within its row', () => {
   const on = { cursorRow: 'a', action: 'on' }
   const down = { cursorRow: 'a', action: 'down' }
   const other = { cursorRow: 'b', action: 'on' }
@@ -61,4 +61,18 @@ test('moving up from the Settings tab wraps to Edit settings file', () => {
   const tab = { action: 'settings', cursorRow: 'header', visible: true, enabled: true }
   const rows = cursor.rows([tab, { children: controls }])
   assert.equal(cursor.move(rows, tab, 0, -1).cursorRow, 'editSettingsFile')
+})
+
+test('visible reorder arrows stay targeted at both limits but disabled arrows never activate', () => {
+  const popup = readFileSync(new URL('./SettingsPopup.qml', import.meta.url), 'utf8')
+  const activate = popup.match(/onActivateRequested: (.*)/)[1]
+  for (const action of ['up', 'down']) for (const enabled of [false, true]) for (const visible of [false, true]) {
+    let moves = 0
+    const arrow = { cursorRow: 'a', action, visible, enabled, clicked: () => moves++ }
+    const rows = cursor.rows([arrow])
+    const cursorTarget = cursor.target(rows, 'a', action)
+    assert.equal(cursorTarget, visible ? arrow : null)
+    vm.runInNewContext(activate, { root: { cursorTarget } })
+    assert.equal(moves, Number(visible && enabled))
+  }
 })
