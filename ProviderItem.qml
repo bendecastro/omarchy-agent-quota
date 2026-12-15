@@ -5,10 +5,8 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 
-Item {
+BarClickTarget {
   id: root
-
-  property var bar: null
   property string provider: "codex"
   property string usageDir: ""
   readonly property string agentId: Usage.agentId(provider)
@@ -604,12 +602,14 @@ Item {
     cursorShape: Qt.PointingHandCursor
 
     onContainsMouseChanged: root.hoverChanged(root.provider, root, containsMouse)
-    onClicked: function(mouse) {
-      root.hoverChanged(root.provider, root, false)
-      if (mouse.button === Qt.RightButton) root.settingsRequested()
-      else if (mouse.button === Qt.MiddleButton) root.refreshRequested()
-      else if (mouse.button === Qt.LeftButton) root.overviewRequested()
-    }
+    onClicked: mouse => root.triggerPress(mouse.button)
+  }
+
+  function triggerPress(button) {
+    root.hoverChanged(root.provider, root, false)
+    if (button === Qt.RightButton) root.settingsRequested()
+    else if (button === Qt.MiddleButton) root.refreshRequested()
+    else if (button === Qt.LeftButton) root.overviewRequested()
   }
 
   FileView {

@@ -114,3 +114,27 @@ test('pill reads limitsFetchedAt independently of updatedAt and clears it on rea
     assert.equal(item.limitsFetchedAt, undefined)
   }
 })
+
+test('forwarded pill presses toggle Overview, switch tabs and refresh without closing', () => {
+  const item = provider()
+  const widget = readFileSync(new URL('./BarWidget.qml', import.meta.url), 'utf8')
+  const popup = vm.createContext({ popupOpen: true, popupTab: 'overview', closeHoverCard() {} })
+  vm.runInContext(widget.match(/^  function handleOpenPopup[^]*?^  }/m)[0], popup)
+  let refreshes = 0
+  Object.assign(item, {
+    Qt: { LeftButton: 1, RightButton: 2, MiddleButton: 4 }, hoverChanged() {},
+    overviewRequested: () => popup.handleOpenPopup('overview'),
+    settingsRequested: () => popup.handleOpenPopup('settings'),
+    refreshRequested: () => refreshes++,
+  })
+  item.triggerPress(2)
+  assert.equal(popup.popupTab, 'settings')
+  item.triggerPress(4)
+  assert.equal(refreshes, 1)
+  assert.equal(popup.popupOpen, true)
+  item.triggerPress(1)
+  assert.equal(popup.popupTab, 'overview')
+  assert.equal(popup.popupOpen, true)
+  item.triggerPress(1)
+  assert.equal(popup.popupOpen, false)
+})

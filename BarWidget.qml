@@ -340,8 +340,16 @@ BarWidget {
       }
     }
 
-    Item {
+    BarClickTarget {
       id: fallbackBox
+      bar: root.bar
+
+      function triggerPress(button) {
+        if (root.bar) root.bar.hideTooltip(fallbackBox)
+        if (button === Qt.RightButton) root.handleOpenPopup("settings")
+        else if (button === Qt.LeftButton) root.handleOpenPopup(root.localProviders.length > 0 ? "overview" : "settings")
+      }
+
       visible: root.visibleProviderCount === 0
       readonly property bool tooltipHovered: fallbackMouse.containsMouse
       anchors.centerIn: parent
@@ -380,14 +388,7 @@ BarWidget {
             : translations.t("hint.allHidden", "All agent quotas hidden (click for settings)"))
         }
         onExited: if (root.bar) root.bar.hideTooltip(fallbackBox)
-        onClicked: function(mouse) {
-          if (root.bar) root.bar.hideTooltip(fallbackBox)
-          if (mouse.button === Qt.RightButton) {
-            root.handleOpenPopup("settings")
-          } else {
-            root.handleOpenPopup(root.localProviders.length > 0 ? "overview" : "settings")
-          }
-        }
+        onClicked: mouse => fallbackBox.triggerPress(mouse.button)
       }
     }
   }
