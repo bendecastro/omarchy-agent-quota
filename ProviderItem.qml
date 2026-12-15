@@ -12,7 +12,6 @@ Item {
   property string provider: "codex"
   property string usageDir: ""
   readonly property string agentId: Usage.agentId(provider)
-  property int pollIntervalSeconds: 30
   property real baseFontSize: 11
   property bool showPace: true
   property string numberMode: "on"
@@ -22,7 +21,7 @@ Item {
   property bool showResetCredits: true
   property bool autoMode: false
   property var strings: null
-  property int refreshTrigger: 0
+  signal refreshRequested()
 
   readonly property int horizontalPadding: 6
   readonly property int iconSize: provider === "gemini" ? 16 : (provider === "muse" ? 14 : (provider === "claude" ? 13 : 12))
@@ -43,7 +42,8 @@ Item {
   property bool isStaleStatus: false
   property string tooltipText: ""
   property string lastStatus: ""
-  property double updatedAt: 0
+  property var limitsFetchedAt
+  property bool limitsStale: false
   readonly property bool isHovered: mouseArea.containsMouse
 
   component PaceGauge: Column {
@@ -421,27 +421,26 @@ Item {
   }
 
   function readUsage(text) {
+    limitsFetchedAt = undefined
+    limitsStale = false
     var record = null
     try {
       if (text) record = JSON.parse(text)
     } catch (error) {
-      updatedAt = 0
       resetUnavailable("Invalid usage record")
       return
     }
-    updatedAt = record ? Date.parse(record.updatedAt) : 0
+    if (record) {
+      limitsFetchedAt = record.limitsFetchedAt
+      limitsStale = record.limitsStale === true
+    }
     parsePayload(JSON.stringify(Usage.payload(provider, record, Date.now())))
   }
 
-  function requestUpdate(force, now) {
-    if (refreshProcess.running) return
-    var age = now - updatedAt
-    if (!force && age >= 0 && age <= pollIntervalSeconds * 1000) return
-    refreshProcess.command = ["omarchy-agent-usage-update", "--limits-only", agentId]
-    refreshProcess.running = true
+  function reloadUsage() {
+    usageFile.reload()
+    return { limitsFetchedAt: limitsFetchedAt, limitsStale: limitsStale }
   }
-
-  onRefreshTriggerChanged: if (refreshTrigger > 0) requestUpdate(true, Date.now())
 
   visible: shown
   onVisibleChanged: if (!visible) root.hoverChanged(root.provider, root, false)
@@ -608,7 +607,7 @@ Item {
     onClicked: function(mouse) {
       root.hoverChanged(root.provider, root, false)
       if (mouse.button === Qt.RightButton) root.settingsRequested()
-      else if (mouse.button === Qt.MiddleButton) root.requestUpdate(true, Date.now())
+      else if (mouse.button === Qt.MiddleButton) root.refreshRequested()
       else if (mouse.button === Qt.LeftButton) root.overviewRequested()
     }
   }
@@ -616,26 +615,12 @@ Item {
   FileView {
     id: usageFile
     path: root.usageDir + root.agentId + ".json"
+    // The shared poll needs the new timestamp before deciding which agents to fetch.
+    blockAllReads: true
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
     onLoaded: root.readUsage(text())
     onLoadFailed: root.readUsage("")
-  }
-
-  Process {
-    id: refreshProcess
-    // Atomic replacements can leave a file watch on the old inode.
-    onExited: usageFile.reload()
-  }
-
-  Timer {
-    interval: root.pollIntervalSeconds * 1000
-    running: true
-    repeat: true
-    onTriggered: {
-      usageFile.reload()
-      root.requestUpdate(false, Date.now())
-    }
   }
 }

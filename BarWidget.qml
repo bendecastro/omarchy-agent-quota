@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "Refresh.js" as Refresh
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
@@ -33,7 +34,8 @@ BarWidget {
   property var hoveredItem: null
   property bool hoverOpen: false
   property bool hoverWarm: false
-  property int refreshTrigger: 0
+  property var refreshHistory: ({})
+  property var beforeRefresh: ({})
   property int visibleProviderCount: 0
   property var saveQueue: []
   property var providerSnapshots: ({})
@@ -320,7 +322,6 @@ BarWidget {
           bar: root.bar
           provider: modelData
           usageDir: root.usageDir
-          pollIntervalSeconds: root.localInterval
           baseFontSize: root.baseFontSize
           showPace: root.localShowPace
           numberMode: root.localNumberMode
@@ -330,7 +331,7 @@ BarWidget {
           showResetCredits: root.localShowResetCredits
           autoMode: root.localAutoProviders.indexOf(modelData) !== -1
           strings: translations
-          refreshTrigger: root.refreshTrigger
+          onRefreshRequested: root.refreshUsage(true, agentId)
           onOverviewRequested: root.handleOpenPopup("overview")
           onSettingsRequested: root.handleOpenPopup("settings")
           onShownStateChanged: root.recomputeVisibleProviders()
@@ -476,8 +477,43 @@ BarWidget {
         onSetIconPosition: function(pos) { root.handleSetIconPosition(pos) }
         onSetSessionMode: function(mode) { root.handleSetSessionMode(mode) }
         onSetInterval: function(seconds) { root.handleSetInterval(seconds) }
-        onRefreshAll: root.refreshTrigger++
+        onRefreshAll: root.refreshUsage(true, "")
       }
+    }
+  }
+
+  function reloadUsage(onlyAgent) {
+    var records = {}
+    for (var i = 0; i < providerRepeater.count; i++) {
+      var item = providerRepeater.itemAt(i)
+      if (item && (!onlyAgent || item.agentId === onlyAgent))
+        records[item.agentId] = item.reloadUsage()
+    }
+    return records
+  }
+
+  function refreshUsage(force, onlyAgent) {
+    var records = reloadUsage(onlyAgent)
+    var command = Refresh.command(records, refreshHistory, Date.now(), force, refreshProcess.running)
+    if (!command.length) return
+    beforeRefresh = records
+    refreshProcess.command = command
+    refreshProcess.running = true
+  }
+
+  Timer {
+    interval: root.localInterval * 1000
+    running: true
+    repeat: true
+    onTriggered: root.refreshUsage(false, "")
+  }
+
+  Process {
+    id: refreshProcess
+    // Atomic replacements can leave a file watch on the old inode.
+    onExited: {
+      var records = root.reloadUsage("")
+      root.refreshHistory = Refresh.finished(root.refreshHistory, command.slice(2), root.beforeRefresh, records, Date.now())
     }
   }
 

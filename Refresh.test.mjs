@@ -1,0 +1,43 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+
+const refresh = vm.createContext({})
+vm.runInContext(readFileSync(new URL("./Refresh.js", import.meta.url), "utf8"), refresh)
+const now = 10000000
+const missing = { codex: {} }
+const fresh = { codex: { limitsFetchedAt: now } }
+
+test('batch only overdue or unknown agents and never overlap', () => {
+  const records = { ...fresh, agy: {}, claude: { limitsFetchedAt: 'bad' }, muse: { limitsFetchedAt: now - 300001 } }
+  assert.equal(refresh.command(records, {}, now, false, false).join(' '),
+    'omarchy-agent-usage-update --limits-only agy claude muse')
+  for (const force of [false, true]) {
+    assert.equal(refresh.command(records, {}, now, force, true).length, 0)
+    for (let age = 0; age <= 301; age++) {
+      assert.equal(refresh.command(fresh, {}, now + age * 1000, force, false).length > 0, force || age > 300)
+    }
+  }
+})
+
+test('stale or unchanged results double the delay up to 900s; forcing still waits 180s per agent', () => {
+  for (const result of [missing, fresh, { codex: { limitsFetchedAt: now - 400000 } },
+    { codex: { limitsFetchedAt: now + 1, limitsStale: true } }]) {
+    let history = {}
+    for (const delay of [600, 900, 900]) {
+      history = refresh.finished(history, ['codex'], fresh, result, now)
+      for (let seconds = 0; seconds <= 901; seconds++) {
+        for (const force of [true, false]) {
+          const cmd = refresh.command(missing, history, now + seconds * 1000, force, false)
+          assert.equal(cmd.length > 0, seconds >= (force ? 180 : delay))
+        }
+      }
+      assert.ok(refresh.command({ agy: {} }, history, now, true, false).includes('agy'))
+    }
+    history = refresh.finished(history, ['codex'], missing, fresh, now)
+    assert.ok(refresh.command(fresh, history, now + 300001, false, false).includes('codex'))
+    assert.equal(refresh.command(fresh, history, now + 179999, true, false).length, 0)
+    assert.ok(refresh.command(fresh, history, now + 180000, true, false).includes('codex'))
+  }
+})

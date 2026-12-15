@@ -10,11 +10,12 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | Path | Role |
 | --- | --- |
 | `manifest.json` | plugin id `bc.agent-quota`, version, bar-widget defaults and settings schema |
-| `BarWidget.qml` | entry point: reads settings, lays out provider pills, saves settings via `omarchy-bar set` |
-| `ProviderItem.qml` | one provider pill: watches the Omarchy usage file, requests limits updates, auto-show rules |
+| `BarWidget.qml` | entry point: reads settings, lays out provider pills, batches limits updates, saves settings via `omarchy-bar set` |
+| `ProviderItem.qml` | one provider pill: watches the Omarchy usage file, auto-show rules |
 | `HoverCard.qml` | hover details card |
 | `SettingsPopup.qml` | click popup: Overview and Settings tabs |
 | `Usage.js` | schema 1 record to display payload, including freshness, window colours and balance steps |
+| `Refresh.js` | batch selection and per-agent retry delays for the shared updater |
 | `Pace.js` | pace label helper shared by QML and tests |
 | `i18n/en.json` | English strings |
 | `assets/*.svg` | provider logos |

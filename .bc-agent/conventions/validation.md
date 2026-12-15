@@ -16,6 +16,7 @@ Why: each full run costs minutes and parallel workers multiply it; the full gate
 the integrated tree.
 
 ```sh
+node --test Refresh.test.mjs       # batch selection, retry delays and manual refresh floor
 node --test Usage.test.mjs         # made-up Omarchy records, balance thresholds and freshness
 node --test Privacy.test.mjs       # planted values in a disposable Git repository
 node scripts/check-privacy.mjs    # tracked working-tree files; reports locations, not values

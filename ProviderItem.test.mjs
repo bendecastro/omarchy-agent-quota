@@ -103,18 +103,14 @@ test('setup indicator follows On or Auto regardless of legacy settings and quota
   }
 })
 
-test('poll uses update time, manual refresh bypasses age, and updates never overlap', () => {
+test('pill reads limitsFetchedAt independently of updatedAt and clears it on read failures', () => {
   const item = provider()
-  Object.assign(item, { agentId: 'agy', pollIntervalSeconds: 30, refreshProcess: { running: false } })
-  for (const age of [0, 29999, 30001, NaN]) for (const force of [false, true]) {
-    item.updatedAt = 100000 - age
-    item.refreshProcess.running = false
-    item.requestUpdate(force, 100000)
-    assert.equal(item.refreshProcess.running, force || !(age <= 30000))
-    if (!item.refreshProcess.running) continue
-    assert.equal(item.refreshProcess.command.join(' '), 'omarchy-agent-usage-update --limits-only agy')
-    item.refreshProcess.command = null
-    item.requestUpdate(true, 100000)
-    assert.equal(item.refreshProcess.command, null)
+  Object.assign(item, { Usage: { payload() { return {} } }, parsePayload() {}, resetUnavailable() {} })
+  for (const text of ['', '{', '{"updatedAt":"bad"}']) {
+    item.readUsage('{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}')
+    assert.equal(item.limitsFetchedAt, 1234)
+    assert.equal(item.limitsStale, true)
+    item.readUsage(text)
+    assert.equal(item.limitsFetchedAt, undefined)
   }
 })
