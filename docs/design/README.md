@@ -44,6 +44,15 @@ or any case listed under **Stricter ask-cases**; never for taste calls.
 
 ## Checks
 
-<!-- List each design check: file, what it rejects, and how exceptions are marked. -->
+Run `node --test Design.test.mjs` (also in the gate's unit stage).
+[Design.test.mjs](../../Design.test.mjs) counts these patterns per QML file:
 
-(none yet)
+- [shell-controls](controls.md#shell-controls): `QtQuick.Controls` imports.
+- [pointer-actions](controls.md#pointer-actions): `MouseArea {` declarations.
+- [pace-gauges](controls.md#pace-gauges): inline component names containing `PaceGauge`.
+- [quota-colours](theme.md#quota-colours): quoted hex colours.
+
+Each count must match its recorded baseline; unlisted files start at zero.
+Lower the count in the test when a hit disappears, removing zero entries; never raise it.
+Mark an exception on the same line with `// design-allow <rule>: <reason>`.
+These are single-line text searches, not a QML parser or a visual review.
