@@ -313,7 +313,15 @@ BarWidget {
     RefreshState.widgets.push(root)
     if (RefreshState.shared.running) showRefresh(RefreshState.shared.feedback, true)
   }
-  Component.onDestruction: RefreshState.widgets = RefreshState.widgets.filter(widget => widget !== root)
+  Component.onDestruction: {
+    RefreshState.widgets = RefreshState.widgets.filter(widget => widget !== root)
+    if (root.ownsRefresh) {
+      // Destroying the Process skips its stop handler. Treat the interrupted batch as failed.
+      root.ownsRefresh = false
+      Refresh.release(RefreshState.shared, refreshProcess.command, root.beforeRefresh, {}, Date.now())
+      RefreshState.publish()
+    }
+  }
   onSettingsChanged: syncFromSettings()
 
   implicitWidth: Math.max(12, container.implicitWidth + root.horizontalMargin * 2)
