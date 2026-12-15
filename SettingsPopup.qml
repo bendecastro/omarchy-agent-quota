@@ -5,7 +5,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "Pace.js" as Pace
 
-PopupCard {
+KeyboardPanel {
   id: root
 
   property var strings: null
@@ -179,6 +179,13 @@ PopupCard {
     if (enabled.indexOf(id) === -1) return "off"
     var auto = Array.isArray(autoProviders) ? autoProviders : []
     return auto.indexOf(id) !== -1 ? "auto" : "on"
+  }
+
+  focusTarget: keys
+
+  PanelKeyCatcher {
+    id: keys
+    onCloseRequested: root.close()
   }
 
   contentWidth: fittedContentWidth(Style.space(350))

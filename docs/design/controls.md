@@ -5,7 +5,7 @@
 Use `qs.Ui` controls rather than importing `QtQuick.Controls` in plugin QML.
 The shell implementations live in `/usr/share/omarchy/shell/Ui/` under the component names below.
 
-- `BarWidget` hosts the strip; `PopupCard` hosts both anchored overlays.
+- `BarWidget` hosts the strip; `PopupCard` hosts the hover card and `KeyboardPanel` hosts Overview and Settings with a `PanelKeyCatcher` focus target.
 - `PanelSectionHeader` labels settings groups; `PanelSeparator` divides groups, providers and hover sections.
 - `Button` supplies hover and selected states for actions, tabs and choices; `ToggleSwitch` displays binary state.
 - The plugin does not opt into `Button.focusable` (Tab and keyboard activation), define a keyboard cursor or add explicit accessibility names.

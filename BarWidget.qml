@@ -29,6 +29,7 @@ BarWidget {
   property bool localShowResetCredits: true
 
   property bool popupOpen: false
+  readonly property bool opened: popupOpen
   property string popupTab: "overview"
   property string hoveredProvider: ""
   property var hoveredItem: null
@@ -50,6 +51,10 @@ BarWidget {
   Commons.Translations {
     id: translations
     directory: Qt.resolvedUrl("i18n")
+  }
+
+  function open() {
+    if (!opened) handleOpenPopup(localProviders.length ? "overview" : "settings")
   }
 
   function close() {
