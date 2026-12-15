@@ -11,7 +11,7 @@ Dependencies: none new
 
 ## Steps
 
-- [ ] `Visibility.js` with node tests ported from `ProviderItem.test.mjs` plus: 5-hour window Off must not make an Auto provider show for a 5-hour deficit; 5-hour "Bar only" with Pace bars off must not leave an empty window. Watched failing first. Done when tests pass.
+- [x] `Visibility.js` with node tests ported from `ProviderItem.test.mjs` plus: 5-hour window Off must not make an Auto provider show for a 5-hour deficit; 5-hour "Bar only" with Pace bars off must not leave an empty window. Watched failing first. Done when tests pass.
 - [ ] `ProviderItem.qml` binds to the layout; delete the QML rule functions and the regex-slicing test. Done when the gate passes and a live check shows unchanged visibility for the owner's providers.
 
 ## Outcome
