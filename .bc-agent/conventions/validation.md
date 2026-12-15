@@ -20,7 +20,9 @@ node --test tests/unit/Refresh.test.mjs       # batch selection, retry delays an
 node --test tests/unit/Usage.test.mjs         # made-up Omarchy records, balance thresholds and freshness
 node --test tests/unit/Privacy.test.mjs       # planted values in a disposable Git repository
 node scripts/check-privacy.mjs    # tracked working-tree files; reports locations, not values
-node --test tests/unit/ProviderItem.test.mjs   # ProviderItem.qml: auto/visibility, pace, nudges
+node --test tests/unit/Visibility.test.mjs     # Auto and detail visibility, nudges
+node --test tests/unit/Card.test.mjs           # shared hover/Overview helpers and reset-credit text
+node --test tests/unit/ProviderItem.test.mjs   # ProviderItem.qml: record reading and clicks
 node --test tests/unit/SettingsPopup.test.mjs  # SettingsPopup.qml, HoverCard.qml, Pace.js, i18n labels
 scripts/qml-test                  # SettingsPopup keyboard navigation on Omarchy
 ```

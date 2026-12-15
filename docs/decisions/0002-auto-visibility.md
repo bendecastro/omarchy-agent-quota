@@ -11,7 +11,7 @@ With every provider fully shown the bar ran out of room (about 650 px needed, ab
 ## Decision
 Provider visibility and detail visibility are separate. Each provider is On, Auto or Off; Percentages and Reset countdowns are each On, Auto or Off.
 
-- **Provider on Auto** appears for exhausted quota or a severe deficit in either window, a weekly reset within 24 hours, a weekly surplus of 20 points or more, or an idle active subscription. Idle Muse is the exception and stays hidden, because a Muse subscription can sit idle indefinitely. A surplus alone shows the logo and gauges, not numbers or countdowns.
+- **Provider on Auto** appears for exhausted quota or a severe deficit in either window, a weekly reset within 24 hours, a weekly surplus of 20 points or more, or an idle active subscription. A 5-hour window set to Off, or to Bar only with Pace bars off, never reveals an Auto provider (owner, 2026-12-15). Idle Muse is the exception and stays hidden, because a Muse subscription can sit idle indefinitely. A surplus alone shows the logo and gauges, not numbers or countdowns.
 - **Details on Auto** appear for exhausted quota or a severe deficit in either window, and for the weekly window always in its final 24 hours, so paid quota is not wasted.
 - **Five-hour nudge:** in the last hour of a 5-hour window, a session surplus shows details and the purple colour only when the weekly window is known, on pace or better and not exhausted. Why: urging a session spend at the expense of the week would be wrong.
 - On keeps a provider visible, including its setup indicator; Auto hides providers with no data yet; Off removes the provider.

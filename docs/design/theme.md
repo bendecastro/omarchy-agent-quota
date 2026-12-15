@@ -22,5 +22,5 @@ These plugin colours are fixed across themes, unlike the surrounding text.
 
 - `remainingColor` maps quota left, elapsed window percentage for reset countdowns and remaining lifetime percentage for credit expiry to the same stepped scale.
 - `pace` supplies the filled gauge colour: red for severe deficit or cooked, orange for lesser deficit, violet for weekly surplus, green otherwise.
-- `ProviderItem.parsePace` also recognises a literal violet for legacy balance steps; a 5-hour nudge overrides the session colour with the same violet.
+- A 5-hour nudge overrides the session pace colour with violet; `Usage.js` sets it in the snapshot.
 - Unfilled segments use the pill label or popup text colour at 0.22 opacity.

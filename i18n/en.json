@@ -44,8 +44,6 @@
   "credits.expiresIn": " · expires in ",
   "hover.resetsIn": "Resets in ",
   "hover.hint": "Click: overview · Right-click: settings",
-  "unavailable": "%1 usage unavailable",
-  "setup": "Configure %1 usage fetcher",
   "hint.allHidden": "All agent quotas hidden (click for settings)",
   "hint.allAutoHidden": "All agent quotas hidden by Auto (click for overview)"
 }
