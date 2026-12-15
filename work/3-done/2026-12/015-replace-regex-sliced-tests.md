@@ -16,4 +16,8 @@ Dependencies: none new
 
 ## Outcome
 
-_To be filled when finished or dropped._
+Refresh.detach and PillPress.js now hold the logic the two tests sliced; tests import real JS. Remaining slicing in RecordsReader/SettingsPopup tests noted in work/0-ideas.md.
+
+Review: parent read of worker report and rendered output
+Gate: scripts/gate exit 0 on bb21c68
+Rounds: 0 blocking reviews, 0 replans

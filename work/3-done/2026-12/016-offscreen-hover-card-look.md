@@ -16,4 +16,8 @@ Dependencies: none new
 
 ## Outcome
 
-_To be filled when finished or dropped._
+scripts/hover-look renders four made-up hover states offscreen to PNGs; parent viewed all four. Fails on a broken import (watched).
+
+Review: parent read of worker report and rendered output
+Gate: scripts/gate exit 0 on bb21c68
+Rounds: 0 blocking reviews, 0 replans
