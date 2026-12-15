@@ -8,7 +8,7 @@ function move(rows, current, dx, dy) {
 function rows(groups) {
   var result = []
   function visit(item) {
-    if ('cursorRow' in item) {
+    if ('cursorRow' in item && 'action' in item) {
       if (!item.visible || !item.enabled) return
       var last = result[result.length - 1]
       if (!last || last[0].cursorRow !== item.cursorRow) result.push([item])

@@ -19,10 +19,19 @@ test('navigation wraps within a row and clamps the column on changing rows', () 
   }
 })
 
+test('ChoiceRow and ChoiceButtons forward cursorRow to the actual targets', () => {
+  const row = { cursorRow: 'mode', visible: true, enabled: true }
+  const buttons = ['on', 'auto', 'off'].map(action => ({ ...row, action }))
+  const choices = { ...row, children: buttons }
+  for (const group of [choices, { ...row, children: [choices] }]) {
+    assert.deepEqual(Array.from(cursor.rows([group]).flat()), buttons)
+  }
+})
+
 test('only visible, enabled controls participate, in layout order without empty rows', () => {
   for (let mask = 0; mask < 256; mask++) {
     const buttons = Array.from({ length: 4 }, (_, i) => ({
-      cursorRow: i < 2 ? 'header' : 'provider',
+      action: String(i), cursorRow: i < 2 ? 'header' : 'provider',
       visible: !!(mask & (1 << i)), enabled: !!(mask & (16 << i)),
     }))
     const rows = cursor.rows([{ children: buttons }])
@@ -48,8 +57,8 @@ test('moving up from the Settings tab wraps to Edit settings file', () => {
   const popup = readFileSync(new URL('./SettingsPopup.qml', import.meta.url), 'utf8')
   const settings = popup.split('id: settingsTab')[1]
   const controls = Array.from(settings.matchAll(/cursorRow: "([^"]+)"/g), ([, cursorRow]) =>
-    ({ cursorRow, visible: true, enabled: true }))
-  const tab = { cursorRow: 'header', visible: true, enabled: true }
+    ({ cursorRow, action: 'choice', visible: true, enabled: true }))
+  const tab = { action: 'settings', cursorRow: 'header', visible: true, enabled: true }
   const rows = cursor.rows([tab, { children: controls }])
   assert.equal(cursor.move(rows, tab, 0, -1).cursorRow, 'editSettingsFile')
 })
