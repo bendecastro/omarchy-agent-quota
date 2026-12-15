@@ -27,9 +27,8 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [001-design-inventory](2-active/001-design-inventory.md) | active | — | — | The project's existing design is not recorded, so new work can duplicate controls or introduce a second theme. | 2/2 |
 
 - [Ideas](0-ideas.md): 7, last reviewed 2026-12-15
-- [Done](3-done/): 2
+- [Done](3-done/): 3
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->

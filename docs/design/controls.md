@@ -44,6 +44,6 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 ## Settings choices
 
 - Reuse `ChoiceButtons` in SettingsPopup for a row of mutually exclusive buttons, as in provider On / Auto / Off.
-- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: 5-hour window, percentages, reset countdowns, provider logo and poll interval.
+- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: 5-hour window, percentages, reset countdowns, and provider logo.
 - The provider row dims disabled providers and shows reorder buttons only for enabled providers with peers; unavailable directions are disabled and dimmed.
 - The `optionRow` delegate pairs a non-interactive `ToggleSwitch` with one full-row click target for pace bars and banked reset credits.
