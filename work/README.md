@@ -28,7 +28,7 @@ Write project-specific notes outside the markers; the script keeps them.
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [006-refresh-feedback](2-active/006-refresh-feedback.md) | active | — | — | middle-click and the panel's refresh button give no visible response, so the owner could not tell whether a refresh ran; a refresh inside the 180-second floor… | 0/3 |
-| 2 | [007-shortcut-row](2-active/007-shortcut-row.md) | active | — | — | a shortcut only described in the README is easy to miss, so users never bind one or forget which key they chose. | 0/3 |
+| 2 | [007-shortcut-row](2-active/007-shortcut-row.md) | active | — | — | a shortcut only described in the README is easy to miss, so users never bind one or forget which key they chose. | 1/3 |
 
 - [Ideas](0-ideas.md): 7, last reviewed 2026-12-15
 - [Done](3-done/): 5
