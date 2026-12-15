@@ -22,6 +22,24 @@ Hidden on Auto means the latest reading is fresh and, at the pace you have been 
 
 Vibecoding brings back the logo and gauge. A **?** means the reading is stale or failed. Hover for the reason or middle-click to refresh. [Auto rules](docs/decisions/0002-auto-visibility.md) cover setup, disabled windows and the short grace period after wake.
 
+## Claude shows ? after a few hours
+
+Omarchy reads Claude limits with the access token that Claude Code keeps in `~/.claude/.credentials.json`. The token lasts about eight hours, and only Claude Code renews it, by making a request. If you mostly use another tool, the token lapses and Claude turns stale. The hover card then says *Start Claude Code to refresh it*. Do that: start `claude`, send any prompt and quit. The next refresh gets live numbers.
+
+To keep it fresh without thinking about it, you can schedule a tiny prompt yourself. Each run spends a little of your Claude quota, so this is opt-in and the plugin never does it for you. A script for an hourly systemd user timer, which renews only when less than two hours remain:
+
+```sh
+#!/usr/bin/env bash
+set -euo pipefail
+creds="$HOME/.claude/.credentials.json"
+expires=$(jq -r '.claudeAiOauth.expiresAt // 0' "$creds")
+(( expires - $(date +%s) * 1000 > 2 * 3600 * 1000 )) && exit 0
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; cd "$work"
+timeout 120 claude -p "Reply with OK only." --model haiku >/dev/null
+```
+
+Renewing does not extend the sign-in itself. When Claude Code says it has ended, run `claude auth login`.
+
 ## Keyboard
 
 Open **Settings → Keyboard shortcut** to see which keys toggle the panel. Select the chord to edit `~/.config/hypr/bindings.lua`. After you open the panel, the hover hint also shows the chord.
