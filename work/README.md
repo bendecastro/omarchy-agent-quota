@@ -27,11 +27,10 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [002-read-omarchy-usage-records](2-active/002-read-omarchy-usage-records.md) | active | — | 003-run-owner-copy-from-github | The plugin only works on the owner's machine because it runs a private quota script; published users need it to work from Omarchy's own data (ADR 0005). | 4/4 |
-| 2 | [003-run-owner-copy-from-github](2-active/003-run-owner-copy-from-github.md) | active | [002-read-omarchy-usage-records](2-active/002-read-omarchy-usage-records.md) | — | The owner should use the plugin exactly as other users will, installed with `omarchy plugin add`, so problems for other users show up on the owner's bar. | 2/3 |
-| 3 | [001-design-inventory](1-ready/001-design-inventory.md) | ready | — | — | The project's existing design is not recorded, so new work can duplicate controls or introduce a second theme. | 0/2 |
+| 1 | [003-run-owner-copy-from-github](2-active/003-run-owner-copy-from-github.md) | active | — | — | The owner should use the plugin exactly as other users will, installed with `omarchy plugin add`, so problems for other users show up on the owner's bar. | 2/3 |
+| 2 | [001-design-inventory](1-ready/001-design-inventory.md) | ready | — | — | The project's existing design is not recorded, so new work can duplicate controls or introduce a second theme. | 0/2 |
 
 - [Ideas](0-ideas.md): 7, last reviewed 2026-12-15
-- [Done](3-done/): 0
+- [Done](3-done/): 1
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->

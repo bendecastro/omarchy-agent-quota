@@ -15,6 +15,10 @@ Dependencies: none new
 - [x] Add a gate stage that fails when a tracked file contains an email address (except `*.invalid` placeholders), a JWT, an `sk-` key or token field names with values. Done when it passes on the tree and fails on a planted test string in a temporary copy.
 - [x] Update `docs/PRD.md` Boundaries, `.bc-agent/conventions/file-layout.md` and `validation.md` for the new data source and checks.
 
+Review: reviewer (2 must-fix: Codex model limits, refresh rate) → fixed; re-reviewer (1 must-fix: multi-monitor sharing) → fixed by integrator with a failing test first
+Gate: scripts/gate passed on tree d6fd97d4af938d28e1eb0d38286bb7a823a77acf (2026-12-15)
+Rounds: 2 blocking reviews, 0 replans
+
 ## Outcome
 
-_To be filled when finished or dropped._
+Done 2026-12-15. The plugin reads Omarchy's usage records through `Usage.js`, requests new limits through one shared, backed-off updater (`Refresh.js`, `RefreshState.js`), and the gate has a privacy stage. Claude banked resets wait on omacom/omarchy#18567.
