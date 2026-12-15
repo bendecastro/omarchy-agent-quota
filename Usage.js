@@ -56,7 +56,7 @@ function displayText(value) {
   return typeof value === 'string' && !/[@<>\r\n]/.test(value) ? value.trim().slice(0, 48) : ''
 }
 
-function payload(provider, record, now) {
+function readRecord(provider, record, now) {
   const data = { provider, windows: [], extraLines: [], sessionPace: null, weeklyPace: null,
     resetCredits: null, plan: '', stale: false, status: 'setup', tooltip: 'Set up ' + provider + ' in Omarchy' }
   if (!record) return data
@@ -110,7 +110,7 @@ function payload(provider, record, now) {
     const label = weekly ? 'Weekly' : duration % hour ? `${duration / 60000}-min` : `${duration / hour}-hour`
     const win = {
       kind: weekly ? 'weekly' : 'session', durationMs: duration, label, left, color: remainingColor(left),
-      resetsInMs: remaining > 0 ? remaining : 0, resetText: '', resetAtText: '', resetColor: '', nudge: false,
+      resetsInMs: remaining > 0 ? remaining : 0, resetText: '', resetAtText: '', resetColor: '',
     }
     if (remaining <= 0) data.stale = true
     if (remaining > 0) {
@@ -141,7 +141,7 @@ function payload(provider, record, now) {
  * - resetCredits: null or {count, expiryText, expiryColor}; empty strings without near expiry.
  */
 function snapshot(provider, record, now) {
-  const data = payload(provider, record, now)
+  const data = readRecord(provider, record, now)
   data.limitsFetchedAt = record && Number.isFinite(record.limitsFetchedAt) ? record.limitsFetchedAt : undefined
   data.limitsStale = !!record && record.limitsStale === true
   data.windows = data.windows.slice(0, 6)
@@ -150,14 +150,28 @@ function snapshot(provider, record, now) {
   data.setup = data.status === 'setup'
   data.idle = data.status === 'idle'
   data.error = data.status === 'error' || (!data.setup && !data.idle && !data.stale && !data.windows.length)
-  if (data.sessionPace && data.sessionPace.balanceStep > 0 && data.weeklyPace && data.weeklyPace.balanceStep >= 0
-      && data.windows.some(w => w.kind === 'weekly' && w.left > 0)) {
-    for (const win of data.windows) {
-      if (win.durationMs === 5 * hour && win.left > 0 && win.resetsInMs > 0 && win.resetsInMs < hour) {
-        win.nudge = true
-        data.sessionPace.color = '#cba6f7'
-      }
-    }
+  for (const win of data.windows) {
+    win.nudge = sessionNudge(win, data)
+    if (win.nudge) data.sessionPace.color = '#cba6f7'
   }
   return data
+}
+
+function sessionNudge(win, data) {
+  return win.durationMs === 5 * hour && win.left > 0 && win.resetsInMs > 0 && win.resetsInMs < hour
+    && data.sessionPace !== null && data.sessionPace.balanceStep > 0
+    && data.weeklyPace !== null && data.weeklyPace.balanceStep >= 0
+    && data.windows.some(w => w.kind === 'weekly' && w.left > 0)
+}
+
+function snapshotFromText(provider, text, now) {
+  let record = null
+  try {
+    if (text) record = JSON.parse(text)
+  } catch (error) {
+    const data = snapshot(provider, {}, now)
+    data.tooltip = 'Invalid usage record'
+    return data
+  }
+  return snapshot(provider, record, now)
 }

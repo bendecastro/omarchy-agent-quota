@@ -358,7 +358,6 @@ BarWidget {
           sessionMode: root.localSessionMode
           showResetCredits: root.localShowResetCredits
           autoMode: root.localAutoProviders.indexOf(modelData) !== -1
-          strings: translations
           onRefreshRequested: root.refreshUsage(true, agentId)
           onOverviewRequested: root.handleOpenPopup("overview")
           onSettingsRequested: root.handleOpenPopup("settings")

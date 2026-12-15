@@ -10,8 +10,8 @@ const Pace = vm.createContext({})
 vm.runInContext(readFileSync(new URL('./Pace.js', import.meta.url), 'utf8'), Pace)
 const hover = readFileSync(new URL('./HoverCard.qml', import.meta.url), 'utf8')
 
-test('Hover omits numeric pace and hourly rates', () => {
-  assert.doesNotMatch(hover, /deltaPercent|affordablePerHour|fairSharePerHour|%\/h/)
+test('Overview and hover omit numeric pace and hourly rates', () => {
+  assert.doesNotMatch(hover + source, /deltaPercent|affordablePerHour|fairSharePerHour|%\/h/)
 })
 
 test('Overview and hover labels follow measured balance steps unless quota is exhausted', () => {
@@ -24,23 +24,24 @@ test('Overview and hover labels follow measured balance steps unless quota is ex
       popup.winCard = { modelData: { left }, winPace }
       return vm.runInContext(binding, popup)
     }
+    const overviewBinding = source.match(/text: (Pace\.label\(.*\))/)[1]
+    function overviewLabel(left, winPace) {
+      popup.winRow = { modelData: { left }, winPace }
+      return vm.runInContext(overviewBinding, popup)
+    }
     const labels = ['Tokenmaxxing', 'Vibecoding', 'On pace', 'Slacking', 'Hoarding']
     for (const [index, label] of labels.entries()) {
-      const pace = { balanceStep: index - 2, hasBalanceStep: true, deltaPercent: 0.1 }
+      const pace = { balanceStep: index - 2 }
       assert.equal(hoverLabel(50, pace), label)
       assert.equal(hoverLabel(0, pace), 'Cooked')
-      assert.equal(popup.paceLabel(50, pace, false), label)
-      assert.equal(popup.paceLabel(0, pace, false), 'Cooked')
+      assert.equal(overviewLabel(50, pace), label)
+      assert.equal(overviewLabel(0, pace), 'Cooked')
     }
     assert.equal(hoverLabel(0, null), 'Cooked')
     assert.equal(hoverLabel(50, null), '')
-    assert.equal(popup.paceLabel(0, null, false), 'Cooked')
-    assert.equal(popup.paceLabel(50, null, false), '')
-    const legacy = { balanceStep: 0, hasBalanceStep: false, affordablePerHour: 1.234 }
-    assert.equal(hoverLabel(50, legacy), '')
-    assert.equal(popup.paceLabel(50, legacy, true), '1.23%/h')
-    assert.equal(popup.paceLabel(50, legacy, false), '1.2%/h')
-    assert.equal(popup.paceLabel(50, { ...legacy, affordablePerHour: null }, false), '')
+    assert.equal(overviewLabel(0, null), 'Cooked')
+    assert.equal(overviewLabel(50, null), '')
+    assert.equal(overviewLabel(50, { affordablePerHour: 1.234 }), '')
   }
 })
 
