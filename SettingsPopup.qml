@@ -338,6 +338,7 @@ KeyboardPanel {
           }
 
           UpdateLabel {
+            id: updated
             strings: root.strings
             snapshot: overviewCard.snap
             feedback: root.refreshFeedback
@@ -359,7 +360,7 @@ KeyboardPanel {
                 width: winRow.width
                 leftPadding: 23
                 textFormat: Text.PlainText
-                text: Card.why(overviewCard.snap, winRow.modelData, "", root.t)
+                text: Card.why(overviewCard.snap, winRow.modelData, overviewCard.snap.authHelpText ? updated.age : "", root.t)
                 wrapMode: Text.WordWrap
                 color: Commons.Color.popups.text
                 font.family: Style.font.family

@@ -72,3 +72,18 @@ test('record errors retain the diagnostic rather than offering retry', () => {
     assert.equal(card.statusSummary({ error: true, tooltip }, t), tooltip)
   }
 })
+
+test('stale and failed windows prefer collector advice, keeping the last reading when dated', () => {
+  const win = { label: 'Weekly', left: 37 }
+  for (const failed of [false, true]) {
+    for (const age of ['42m', '']) {
+      for (const authHelpText of ['Open the provider app.', '']) {
+        const snap = { windows: [win], stale: !failed, failed, authHelpText }
+        const dated = 'No fresh reading for 42m. Last known: 37% left. '
+        const expected = failed && !authHelpText ? 'Could not read usage. Middle-click to retry.'
+          : (age ? dated : '') + (authHelpText || 'Middle-click to refresh.')
+        assert.equal(card.why(snap, win, age, t), 'Weekly: ' + expected)
+      }
+    }
+  }
+})

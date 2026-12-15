@@ -60,8 +60,8 @@ function windowDuration(label) {
   return duration < day ? duration : 0
 }
 
-function displayText(value) {
-  return typeof value === 'string' && !/[@<>\r\n]/.test(value) ? value.trim().slice(0, 48) : ''
+function displayText(value, maxLength = 48) {
+  return typeof value === 'string' && !/[@<>\r\n]/.test(value) ? value.trim().slice(0, maxLength) : ''
 }
 
 function readingPace(history, key, reset, duration, fetchedAt, used) {
@@ -113,6 +113,7 @@ function readRecord(provider, record, now, history, monitorSession) {
     return data
   }
 
+  data.authHelpText = displayText(record.authHelpText, 240)
   const age = now - record.limitsFetchedAt
   data.stale = record.limitsStale === true || !Number.isFinite(record.limitsFetchedAt) || age < 0 || age >= hour
   const indices = { weekly: 0, session: 0 }
@@ -166,6 +167,7 @@ function readRecord(provider, record, now, history, monitorSession) {
  * Final display snapshot at `now` (epoch ms). ProviderItem adds shownOnBar when publishing.
  * - provider, plan, tooltip, status (setup/idle/paused/error/stale/critical/warning/normal),
  *   boolean setup, idle, stale, error (also true for no usable windows outside setup/idle/stale).
+ * - authHelpText (optional): sanitised collector advice for records with limits.
  * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale).
  * - windows (sessions before weekly): kind ('session'|'weekly'), index within kind, pace, durationMs, resetsInMs
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,

@@ -30,6 +30,9 @@ function why(snap, win, age, t) {
   const reason = snap.failed ? 'failed' : snap.stale ? 'stale' : layout.reason
   let line = t('why.' + reason, '')
   if (reason === 'cooked') line = win.resetAtText ? line.replace('%1', win.resetAtText) : t('why.usedUp', 'Used up.')
-  if (reason === 'stale') line = age ? line.replace('%1', age).replace('%2', win.left + '%') : t('why.refresh', 'Middle-click to refresh.')
+  if (reason === 'stale' || (reason === 'failed' && snap.authHelpText)) {
+    const advice = snap.authHelpText || t('why.refresh', 'Middle-click to refresh.')
+    line = age ? t('why.stale', '').replace('%1', age).replace('%2', win.left + '%') + ' ' + advice : advice
+  }
   return line ? win.label + ': ' + line : ''
 }

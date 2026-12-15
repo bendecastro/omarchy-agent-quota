@@ -288,3 +288,17 @@ test('one session gauge shows the worse of every pair of whole-percent readings'
     for (const win of data.windows) assert.equal(win.pace.balanceStep, steps[win.index][win.index ? b : a])
   }
 })
+
+test('limits retain trimmed auth help for stale readings and later refresh failures', () => {
+  const help = 'Open the provider app to renew access without signing in again.'
+  for (const limitsStale of [false, true]) {
+    const snapshot = authHelpText => read({ limitsStale, authHelpText })
+    assert.equal(snapshot(`  ${help}  `).authHelpText, help)
+    for (const unsafe of ['@', '<', '>', '\r', '\n']) {
+      assert.equal(snapshot(help + unsafe).authHelpText, '')
+    }
+    for (const length of [0, 239, 240, 241]) {
+      assert.equal(snapshot('a'.repeat(length)).authHelpText, 'a'.repeat(Math.min(length, 240)))
+    }
+  }
+})
