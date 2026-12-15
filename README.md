@@ -1,3 +1,21 @@
+## Install
+
+```sh
+omarchy plugin add https://github.com/bendecastro/omarchy-agent-quota.git
+```
+
+When prompted, enable the widget and accept the preselected **left** section.
+Omarchy puts it just after `omarchy.workspaces`, or at the end of that section if Workspaces is absent.
+If you used `--yes` to skip the prompts, run `omarchy plugin enable bc.agent-quota` to put it on the bar.
+
+To move it, for example to the start of the right section, run:
+
+```sh
+omarchy bar move bc.agent-quota --section right --index 0
+```
+
+Right-click the widget to open Settings. See the [settings reference](docs/settings.md) for keys, values and defaults.
+
 ## Keyboard
 
 The plugin installs no key binding. To toggle the panel, add one to `~/.config/hypr/bindings.lua` with a free shortcut (check with `omarchy menu keybindings --print`), for example:
