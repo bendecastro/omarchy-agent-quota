@@ -25,6 +25,9 @@ IDs, but not booleans. Defaults below come from [manifest.json](../manifest.json
 Providers sets the bar order. A provider in both lists is **Auto**, one in
 Providers alone is **On**, and one absent from Providers is **Off**.
 
+The old `showCountdowns` and `showSession` keys are ignored. Use Reset
+countdowns (`countdownMode`) and 5-hour window (`sessionMode`) instead.
+
 ## Outside the panel
 
 [BarWidget.qml](../BarWidget.qml) also reads two numbers:
