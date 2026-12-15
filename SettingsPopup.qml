@@ -6,6 +6,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "PanelCursor.js" as PanelCursor
 import "Pace.js" as Pace
+import "Card.js" as Card
 
 KeyboardPanel {
   id: root
@@ -34,32 +35,6 @@ KeyboardPanel {
   signal setIconPosition(string position)
   signal setSessionMode(string mode)
   signal refreshAll()
-
-  component MiniPaceGauge: Column {
-    id: miniGauge
-    property var pace: null
-    width: 10
-    spacing: 1
-
-    Repeater {
-      model: 5
-      delegate: Rectangle {
-        required property int index
-        readonly property int step: miniGauge.pace ? miniGauge.pace.balanceStep : 0
-        readonly property bool filled: miniGauge.pace !== null && (
-          step > 0 ? (index <= 2 && index >= 2 - step)
-          : step < 0 ? (index >= 2 && index <= 2 - step)
-          : (index === 2)
-        )
-        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-        width: filled ? (6 + Math.abs(index - 2) * 2) : 3
-        height: 1.5
-        radius: 1
-        color: filled ? miniGauge.pace.color : Commons.Color.popups.text
-        opacity: filled ? 1 : 0.22
-      }
-    }
-  }
 
   readonly property var orderedProviders: {
     var list = []
@@ -174,22 +149,6 @@ KeyboardPanel {
 
   function snapshotFor(id) {
     return providerSnapshots && providerSnapshots[id] ? providerSnapshots[id] : null
-  }
-
-  function statusSummary(snap) {
-    if (!snap || !snap.tooltip) return t("overview.empty", "No quota data yet")
-    var lines = String(snap.tooltip).split("\n")
-    for (var i = lines.length - 1; i >= 0; i--) {
-      var line = lines[i].trim()
-      if (line !== "") return line
-    }
-    return t("overview.empty", "No quota data yet")
-  }
-
-  function paceForWindow(snap, kind) {
-    if (!snap) return null
-    if (kind === "weekly") return snap.weeklyPace || null
-    return snap.sessionPace || null
   }
 
   readonly property TextMetrics paceLabelMetrics: TextMetrics {
@@ -361,85 +320,13 @@ KeyboardPanel {
           width: overviewTab.width
           spacing: Style.space(4)
 
-          Item {
+          ProviderHeader {
             width: overviewCard.width
-            height: 22
-
-            Row {
-              anchors.left: parent.left
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: Style.space(6)
-
-              Item {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 17
-                height: 17
-
-                Image {
-                  readonly property int iconSize: overviewCard.modelData === "gemini" ? 17 : (overviewCard.modelData === "muse" ? 16 : 14)
-                  anchors.centerIn: parent
-                  width: iconSize
-                  height: iconSize
-                  source: Qt.resolvedUrl("assets/" + overviewCard.modelData + ".svg")
-                  sourceSize.width: iconSize * 2
-                  sourceSize.height: iconSize * 2
-                  fillMode: Image.PreserveAspectFit
-                  smooth: true
-                  mipmap: true
-                }
-              }
-
-              Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: root.t("provider." + overviewCard.modelData, overviewCard.modelData)
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.body
-                font.bold: true
-              }
-
-              Text {
-                visible: root.providerMode(overviewCard.modelData) === "auto"
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: overviewCard.snap && overviewCard.snap.shownOnBar === false
-                  ? root.t("overview.autoHidden", "Auto · hidden")
-                  : root.t("overview.auto", "Auto")
-                color: Commons.Color.popups.text
-                opacity: 0.55
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-              }
-            }
-
-            Row {
-              anchors.right: parent.right
-              anchors.verticalCenter: parent.verticalCenter
-              spacing: Style.space(6)
-
-              Text {
-                visible: overviewCard.snap !== null && overviewCard.snap.resetCredits !== null
-                textFormat: Text.PlainText
-                text: overviewCard.snap && overviewCard.snap.resetCredits
-                  ? ("\u27F3" + overviewCard.snap.resetCredits.count
-                    + (overviewCard.snap.resetCredits.expiryText ? " (" + overviewCard.snap.resetCredits.expiryText + ")" : ""))
-                  : ""
-                color: Commons.Color.popups.text
-                opacity: 0.78
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-              }
-
-              Text {
-                visible: overviewCard.snap !== null && overviewCard.snap.stale === true
-                textFormat: Text.PlainText
-                text: root.t("overview.stale", "Stale")
-                color: Commons.Color.urgent
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-              }
-            }
+            provider: overviewCard.modelData
+            snapshot: overviewCard.snap
+            isAuto: root.providerMode(overviewCard.modelData) === "auto"
+            overview: true
+            translate: root.t
           }
 
           UpdateLabel {
@@ -454,7 +341,7 @@ KeyboardPanel {
             delegate: Item {
               id: winRow
               required property var modelData
-              readonly property var winPace: root.paceForWindow(overviewCard.snap, modelData.kind)
+              readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData.kind)
               width: overviewCard.width
               height: 18
 
@@ -496,7 +383,9 @@ KeyboardPanel {
                   font.pixelSize: Style.font.caption
                 }
 
-                MiniPaceGauge {
+                PaceGauge {
+                  size: PaceGauge.Card
+                  fallbackColor: Commons.Color.popups.text
                   visible: winRow.winPace !== null
                   anchors.verticalCenter: parent.verticalCenter
                   pace: winRow.winPace
@@ -521,7 +410,7 @@ KeyboardPanel {
             width: overviewCard.width
             leftPadding: 23
             textFormat: Text.PlainText
-            text: root.statusSummary(overviewCard.snap)
+            text: Card.statusSummary(overviewCard.snap, root.t)
             color: Commons.Color.popups.text
             opacity: 0.68
             elide: Text.ElideRight

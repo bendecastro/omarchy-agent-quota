@@ -11,7 +11,7 @@ Dependencies: none new
 
 ## Steps
 
-- [ ] `Card.js` (statusSummary, paceForWindow, icon size, reset-credits text) with node tests, watched failing first; one reset-credits wording for both cards.
+- [x] `Card.js` (statusSummary, paceForWindow, icon size, reset-credits text) with node tests, watched failing first; one reset-credits wording for both cards.
 - [ ] One `PaceGauge.qml` and `ProviderHeader.qml` used by pill, hover card and Overview; lower `Design.test.mjs` baselines to 0; add the text-literal rule; move the three hover phrases to `i18n/en.json`. Done when gate passes and a live look matches before/after crops.
 
 ## Outcome

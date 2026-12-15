@@ -18,8 +18,14 @@ const rules = [
   {
     name: 'pace-gauges',
     pattern: /\bcomponent\s+\w*PaceGauge\w*\s*:/g,
-    reuse: 'PaceGauge or MiniPaceGauge (docs/design/controls.md#pace-gauges)',
-    baseline: { 'ProviderItem.qml': 1, 'HoverCard.qml': 1, 'SettingsPopup.qml': 1 },
+    reuse: 'PaceGauge.qml (docs/design/controls.md#pace-gauges)',
+    baseline: {},
+  },
+  {
+    name: 'text-literals',
+    pattern: /(?:\btext:\s*(?:.*[+?:]\s*)?|^\s*[?+:].*?\+\s*)["'][^"'\\]*\p{L}[^"']*["']/gu,
+    reuse: 'translated text (docs/design/controls.md#hover-card-and-overview)',
+    baseline: {},
   },
   {
     name: 'quota-colours',

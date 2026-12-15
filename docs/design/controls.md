@@ -48,14 +48,15 @@ Right-click on the fallback always opens Settings.
 The card shows one snapshot with plan, Auto and Stale indicators, windows, reset details, banked reset credits, extra lines and a click hint as applicable.
 [SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings with selected buttons beside Refresh.
 Overview repeats enabled providers, including hidden Auto providers, with compact window rows rather than embedding HoverCard.
-Both views use `statusSummary` locally when windows are absent and [Pace.js](../../Pace.js) for pace wording.
+Both views use [ProviderHeader.qml](../../ProviderHeader.qml) for the logo, provider name, Auto and Stale indicators, with the plan on hover and reset credits in Overview.
+[Card.js](../../Card.js) supplies the status when windows are absent, logo size, window pace and shared reset credit wording; [Pace.js](../../Pace.js) supplies pace labels.
+Use “⟳2 available · expires in 3d4h” on both cards, omitting the expiry when absent (agent choice).
 Both show a secondary `UpdateLabel` per provider using `limitsFetchedAt` and countdown units, omitted for missing or invalid timestamps (agent choice).
-`Commons.Translations` in BarWidget supplies [English strings](../../i18n/en.json); some hover phrases such as “Resets in” are local literals.
+`Commons.Translations` in BarWidget supplies [English strings](../../i18n/en.json); translate words in QML `text:` bindings rather than embedding them directly (`text-literals` in Design.test.mjs).
 
 ## Pace gauges
 
-Reuse `PaceGauge` in ProviderItem or the local `MiniPaceGauge` in each popup instead of defining another pace gauge.
-These are inline components, not exported controls: the two popup definitions are separate copies.
+Reuse [PaceGauge.qml](../../PaceGauge.qml) with the default `PaceGauge.Pill` size on the bar and `PaceGauge.Card` in both popups.
 Each draws five segments from the centre toward the top for surplus and bottom for deficit; the popup variant is smaller.
 
 ## Settings choices
