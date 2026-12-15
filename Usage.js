@@ -17,13 +17,9 @@ function pace(used, remaining, duration) {
   const step = left <= 0 || delta <= -20 ? -2 : delta <= -7 ? -1
     : delta >= 20 ? 2 : delta >= 7 ? 1 : 0
   return {
-    segments: Math.floor(6 * Math.min(1, left * duration / (100 * remaining))),
     balanceStep: step,
-    deltaPercent: Math.round(delta),
     color: step === -2 ? '#f38ba8' : step === -1 ? '#fab387'
       : step > 0 && duration === 7 * day ? '#cba6f7' : '#a6e3a1',
-    affordablePerHour: Number((left * hour / remaining).toFixed(2)),
-    fairSharePerHour: Number((100 * hour / duration).toFixed(2)),
   }
 }
 
@@ -62,7 +58,7 @@ function displayText(value) {
 
 function payload(provider, record, now) {
   const data = { provider, windows: [], extraLines: [], sessionPace: null, weeklyPace: null,
-    plan: '', stale: false, status: 'setup', tooltip: 'Set up ' + provider + ' in Omarchy' }
+    resetCredits: null, plan: '', stale: false, status: 'setup', tooltip: 'Set up ' + provider + ' in Omarchy' }
   if (!record) return data
   if (record.schemaVersion !== 1 || (record.id && record.id !== agentId(provider))) {
     data.status = 'error'
@@ -73,7 +69,7 @@ function payload(provider, record, now) {
   data.plan = displayText(record.tierLabel)
   const credits = record.resetCredits
   if (credits && Number.isInteger(credits.available) && credits.available > 0) {
-    data.resetCredits = { count: credits.available }
+    data.resetCredits = { count: credits.available, expiryText: '', expiryColor: '' }
     const expiry = Date.parse(credits.nextExpiresAt) - now
     if (expiry > 0 && expiry < 15 * day) {
       data.resetCredits.expiryText = expiry >= day ? `${Math.floor(expiry / day)}d` : `${Math.max(1, Math.floor(expiry / hour))}h`
@@ -112,7 +108,10 @@ function payload(provider, record, now) {
     }
     const weekly = duration === 7 * day
     const label = weekly ? 'Weekly' : duration % hour ? `${duration / 60000}-min` : `${duration / hour}-hour`
-    const win = { label, left, color: remainingColor(left) }
+    const win = {
+      kind: weekly ? 'weekly' : 'session', durationMs: duration, label, left, color: remainingColor(left),
+      resetsInMs: remaining > 0 ? remaining : 0, resetText: '', resetAtText: '', resetColor: '', nudge: false,
+    }
     if (remaining <= 0) data.stale = true
     if (remaining > 0) {
       win.resetText = countdown(remaining)
@@ -127,5 +126,38 @@ function payload(provider, record, now) {
   const lowest = data.windows.reduce((min, win) => Math.min(min, win.left), 100)
   data.status = data.stale ? 'stale' : lowest <= 10 ? 'critical' : lowest <= 25 ? 'warning' : 'normal'
   data.tooltip = data.windows.map(w => `${w.label}: ${w.left}% left`).concat(data.extraLines).join('\n') || 'No usable limits'
+  return data
+}
+
+/**
+ * Final display snapshot at `now` (epoch ms). ProviderItem adds shownOnBar when publishing.
+ * - provider, plan, tooltip, status (setup/idle/paused/error/stale/critical/warning/normal),
+ *   boolean setup, idle, stale, error (also true for no usable windows outside setup/idle/stale).
+ * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale).
+ * - windows (sessions before weekly): kind ('session'|'weekly'), durationMs, resetsInMs
+ *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
+ *   resetColor (empty strings without a future reset), nudge (boolean).
+ * - sessionPace, weeklyPace: null or {balanceStep: -2..2, color}; extraLines: string[].
+ * - resetCredits: null or {count, expiryText, expiryColor}; empty strings without near expiry.
+ */
+function snapshot(provider, record, now) {
+  const data = payload(provider, record, now)
+  data.limitsFetchedAt = record && Number.isFinite(record.limitsFetchedAt) ? record.limitsFetchedAt : undefined
+  data.limitsStale = !!record && record.limitsStale === true
+  data.windows = data.windows.slice(0, 6)
+  data.extraLines = data.extraLines.slice(0, 6)
+  data.tooltip = data.tooltip.slice(0, 1200)
+  data.setup = data.status === 'setup'
+  data.idle = data.status === 'idle'
+  data.error = data.status === 'error' || (!data.setup && !data.idle && !data.stale && !data.windows.length)
+  if (data.sessionPace && data.sessionPace.balanceStep > 0 && data.weeklyPace && data.weeklyPace.balanceStep >= 0
+      && data.windows.some(w => w.kind === 'weekly' && w.left > 0)) {
+    for (const win of data.windows) {
+      if (win.durationMs === 5 * hour && win.left > 0 && win.resetsInMs > 0 && win.resetsInMs < hour) {
+        win.nudge = true
+        data.sessionPace.color = '#cba6f7'
+      }
+    }
+  }
   return data
 }

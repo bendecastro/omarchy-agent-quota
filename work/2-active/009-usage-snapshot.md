@@ -11,7 +11,7 @@ Dependencies: none new
 
 ## Steps
 
-- [ ] `Usage.snapshot` with node tests (session/weekly kinds, missing data versus zero quota, stale, setup, error), watched failing first. Done when tests pass on made-up records.
+- [x] `Usage.snapshot` with node tests (session/weekly kinds, missing data versus zero quota, stale, setup, error), watched failing first. Done when tests pass on made-up records.
 - [ ] `ProviderItem.qml` assigns the snapshot; delete `parsePayload`, `parsePace`, the `#cba6f7`/segments legacy path, the per-field mirrors, and the Overview's legacy %/h fallback. Hover card and Overview use `kind` instead of label text. Done when `scripts/gate` (including `scripts/qml-test`) passes and a live check shows the same bar, hover and Overview as before.
 
 ## Outcome
