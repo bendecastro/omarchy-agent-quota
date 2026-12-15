@@ -58,3 +58,22 @@ test('Settings ends with a cursor button that opens shell.json and closes the pa
   })
   assert.deepEqual(calls, [['omarchy-launch-editor', '/home/example user/.config/omarchy/shell.json'], 'close'])
 })
+
+test('hover and click both move the cursor; leaving keeps it in place', () => {
+  const button = source.split('component CursorButton: Button {')[1].split('Rectangle {')[0]
+  const root = vm.createContext({})
+  const control = { cursorRow: 'mode', action: 'auto' }
+  const context = Object.assign(root, { root, control })
+  const move = source.match(/^  function pointCursor[^]*?^  }/m)
+  assert.ok(move)
+  vm.runInContext(move[0], context)
+  const hover = vm.runInContext(button.match(/onHovered: (.*)/)[1], context)
+  hover(false)
+  assert.deepEqual(root.cursorRow, undefined)
+  hover(true)
+  assert.equal(root.cursorRow, 'mode')
+  assert.equal(root.cursorAction, 'auto')
+  control.action = 'off'
+  vm.runInContext(button.match(/onClicked: (.*)/)[1], context)
+  assert.equal(root.cursorAction, 'off')
+})

@@ -89,6 +89,8 @@ KeyboardPanel {
     required property string cursorRow
     required property string action
     hasCursor: root.cursorTarget === control
+    onHovered: hovered => { if (hovered) root.pointCursor(control) }
+    onClicked: root.pointCursor(control)
 
     Rectangle {
       visible: control.hasCursor
@@ -209,6 +211,11 @@ KeyboardPanel {
   readonly property var cursorRows: PanelCursor.rows([headerControls, settingsTab])
   readonly property Item cursorTarget: PanelCursor.target(cursorRows, cursorRow, cursorAction)
 
+  function pointCursor(control) {
+    cursorRow = control.cursorRow
+    cursorAction = control.action
+  }
+
   function resetCursor() {
     cursorRow = "header"
     cursorAction = activeTab
@@ -227,8 +234,7 @@ KeyboardPanel {
     onMoveRequested: (dx, dy) => {
       if (!root.cursorTarget) return
       var next = PanelCursor.move(root.cursorRows, root.cursorTarget, dx, dy)
-      root.cursorRow = next.cursorRow
-      root.cursorAction = next.action
+      root.pointCursor(next)
     }
     onActivateRequested: if (root.cursorTarget) root.cursorTarget.clicked()
     onTabRequested: root.setActiveTab(root.activeTab === "overview" ? "settings" : "overview")
