@@ -45,8 +45,8 @@ providers, auto-show providers, pace bars, percentages, reset countdowns, logo p
 
 ## Boundaries
 
-- Data comes from `~/bin/bc-agent-quota <provider> [--refresh]`, which prints JSON. Fetching
-  and authenticating with providers is that script's job, not this plugin's.
+- Data comes from Omarchy’s per-agent usage records. Fetching
+  and authenticating with providers is Omarchy's job, not this plugin's.
 - English only for now (`i18n/en.json`).
 - Runs inside the Omarchy shell (Quickshell/QML); no standalone app.
 

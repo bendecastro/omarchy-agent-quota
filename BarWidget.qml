@@ -15,8 +15,7 @@ BarWidget {
   readonly property var defaultProviders: ["codex", "claude", "gemini", "muse"]
   readonly property real horizontalMargin: Math.max(0, Number(root.setting("horizontalMargin", 7.5)) || 7.5)
   readonly property real baseFontSize: Math.max(8, Number(root.setting("fontSize", 11)) || 11)
-  readonly property string homeDir: Quickshell.env("HOME") || ""
-  readonly property string quotaBin: homeDir ? (homeDir + "/bin/bc-agent-quota") : ""
+  readonly property string usageDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/agents/usage/"
 
   property var localProviders: ["codex", "claude", "gemini", "muse"]
   property var localAutoProviders: []
@@ -320,7 +319,7 @@ BarWidget {
           required property string modelData
           bar: root.bar
           provider: modelData
-          quotaBin: root.quotaBin
+          usageDir: root.usageDir
           pollIntervalSeconds: root.localInterval
           baseFontSize: root.baseFontSize
           showPace: root.localShowPace

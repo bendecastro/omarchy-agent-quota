@@ -11,7 +11,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | --- | --- |
 | `manifest.json` | plugin id `bc.agent-quota`, version, bar-widget defaults and settings schema |
 | `BarWidget.qml` | entry point: reads settings, lays out provider pills, saves settings via `omarchy-bar set` |
-| `ProviderItem.qml` | one provider pill: polls `~/bin/bc-agent-quota <provider>`, parses JSON, auto-show rules |
+| `ProviderItem.qml` | one provider pill: watches the Omarchy usage file, requests limits updates, auto-show rules |
 | `HoverCard.qml` | hover details card |
 | `SettingsPopup.qml` | click popup: Overview and Settings tabs |
 | `Pace.js` | pace label helper shared by QML and tests |
@@ -20,8 +20,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `*.test.mjs` | `node:test` unit tests beside the file they cover |
 | `scripts/gate` | full gate; `.github/workflows/gate.yml` runs it in CI |
 
-External dependency: the quota data comes from `~/bin/bc-agent-quota`, which lives outside this
-repository (owner's Scripts).
+External dependency: Omarchy writes usage records and provides `omarchy-agent-usage-update`.
 
 ## Agent guidance
 

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "Usage.js" as Usage
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -9,7 +10,8 @@ Item {
 
   property var bar: null
   property string provider: "codex"
-  property string quotaBin: ""
+  property string usageDir: ""
+  readonly property string agentId: Usage.agentId(provider)
   property int pollIntervalSeconds: 30
   property real baseFontSize: 11
   property bool showPace: true
@@ -41,8 +43,7 @@ Item {
   property bool isStaleStatus: false
   property string tooltipText: ""
   property string lastStatus: ""
-  property string inFlightProvider: ""
-  property bool pendingPoll: false
+  property double updatedAt: 0
   readonly property bool isHovered: mouseArea.containsMouse
 
   component PaceGauge: Column {
@@ -419,29 +420,28 @@ Item {
     emitSnapshot(klass)
   }
 
-  function pollNow() {
-    if (!root.quotaBin || !root.provider) return
-    if (pollProcess.running) {
-      pendingPoll = true
+  function readUsage(text) {
+    var record = null
+    try {
+      if (text) record = JSON.parse(text)
+    } catch (error) {
+      updatedAt = 0
+      resetUnavailable("Invalid usage record")
       return
     }
-    pendingPoll = false
-    inFlightProvider = root.provider
-    pollProcess.command = [root.quotaBin, inFlightProvider]
-    pollProcess.running = true
+    updatedAt = record ? Date.parse(record.updatedAt) : 0
+    parsePayload(JSON.stringify(Usage.payload(provider, record, Date.now())))
   }
 
-  function refreshNow() {
-    if (!root.quotaBin || !root.provider) return
-    if (!refreshProcess.running) {
-      refreshProcess.command = [root.quotaBin, root.provider, "--refresh"]
-      refreshProcess.running = true
-    }
+  function requestUpdate(force, now) {
+    if (refreshProcess.running) return
+    var age = now - updatedAt
+    if (!force && age >= 0 && age <= pollIntervalSeconds * 1000) return
+    refreshProcess.command = ["omarchy-agent-usage-update", "--limits-only", agentId]
+    refreshProcess.running = true
   }
 
-  Component.onCompleted: Qt.callLater(pollNow)
-  onProviderChanged: Qt.callLater(pollNow)
-  onRefreshTriggerChanged: if (refreshTrigger > 0) refreshNow()
+  onRefreshTriggerChanged: if (refreshTrigger > 0) requestUpdate(true, Date.now())
 
   visible: shown
   onVisibleChanged: if (!visible) root.hoverChanged(root.provider, root, false)
@@ -608,44 +608,34 @@ Item {
     onClicked: function(mouse) {
       root.hoverChanged(root.provider, root, false)
       if (mouse.button === Qt.RightButton) root.settingsRequested()
-      else if (mouse.button === Qt.MiddleButton) root.refreshNow()
+      else if (mouse.button === Qt.MiddleButton) root.requestUpdate(true, Date.now())
       else if (mouse.button === Qt.LeftButton) root.overviewRequested()
     }
   }
 
-  Process {
-    id: pollProcess
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.parsePayload(text)
-    }
-    onRunningChanged: {
-      if (!running && root.pendingPoll) {
-        root.pendingPoll = false
-        Qt.callLater(root.pollNow)
-      }
-    }
+  FileView {
+    id: usageFile
+    path: root.usageDir + root.agentId + ".json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.readUsage(text())
+    onLoadFailed: root.readUsage("")
   }
 
   Process {
     id: refreshProcess
-    onRunningChanged: {
-      if (!running) followUpTimer.restart()
-    }
-  }
-
-  Timer {
-    id: followUpTimer
-    interval: 2000
-    repeat: false
-    onTriggered: root.pollNow()
+    // Atomic replacements can leave a file watch on the old inode.
+    onExited: usageFile.reload()
   }
 
   Timer {
     interval: root.pollIntervalSeconds * 1000
-    running: root.quotaBin !== ""
+    running: true
     repeat: true
-    triggeredOnStart: false
-    onTriggered: root.pollNow()
+    onTriggered: {
+      usageFile.reload()
+      root.requestUpdate(false, Date.now())
+    }
   }
 }

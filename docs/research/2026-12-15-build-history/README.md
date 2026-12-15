@@ -4,7 +4,7 @@ Date: 2026-12-15. Collected while setting up this repository, from:
 
 - the earlier Antigravity (Gemini) conversations that built the first widget (Quickshell port, settings popup, pace colours, Muse, overview, hover card);
 - the later Pi session in the owner's Scripts repository that set the Auto rules, the 5-hour controls, the pace words and the plugin name, which also answered questions directly;
-- the git history of the private plugin copy and of the data script `bc-agent-quota`, and two finished work items there on weekly pace and stale Claude data.
+- the git history of the private plugin copy and of the data script, and two finished work items there on weekly pace and stale Claude data.
 
 Quotes were spot-checked against the logs. The decisions are recorded in [docs/decisions/](../../decisions/), the product picture in [docs/PRD.md](../../PRD.md), terms in [glossary.md](../../../glossary.md).
 
