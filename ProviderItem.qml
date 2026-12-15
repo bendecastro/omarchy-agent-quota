@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import "Usage.js" as Usage
+import "Visibility.js" as Visibility
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -70,11 +71,12 @@ BarClickTarget {
 
   component WindowLabel: Row {
     id: winLabel
-    property var windowData: null
+    required property var modelData
+    readonly property var windowData: modelData.window
     property bool showSeparator: false
     property bool activeSide: true
-    readonly property bool showNum: root.shouldShowNumber(winLabel.windowData)
-    readonly property bool showCd: root.shouldShowCountdown(winLabel.windowData)
+    readonly property bool showNum: modelData.showNumber
+    readonly property bool showCd: modelData.showCountdown
     visible: winLabel.activeSide && winLabel.windowData !== null && (showNum || showCd)
     spacing: 0
 
@@ -134,73 +136,14 @@ BarClickTarget {
     }
   }
 
-  function needsAttention(win) {
-    if (win.left === 0) return true
-    const weekly = win.kind === "weekly"
-    if (weekly && win.resetsInMs > 0 && win.resetsInMs < 86400000) return true
-    const pace = weekly ? usage.weeklyPace : usage.sessionPace
-    return pace !== null && pace.balanceStep === -2
-  }
-
-  function isUrgentWindow(win) {
-    return root.needsAttention(win) || win.nudge === true
-  }
-
-  function shouldShowNumber(win) {
-    if (!win) return false
-    if (root.sessionMode !== "full" && win.kind === "session") return false
-    if (root.numberMode === "on") return true
-    if (root.numberMode === "off") return false
-    return root.isUrgentWindow(win)
-  }
-
-  function shouldShowCountdown(win) {
-    if (!win || !win.resetText) return false
-    if (root.sessionMode !== "full" && win.kind === "session") return false
-    if (root.countdownMode === "on") return true
-    if (root.countdownMode === "off") return false
-    return root.isUrgentWindow(win)
-  }
-
-  readonly property var leftWindows: usage.windows.filter(w => w.kind === "session")
-  readonly property var rightWindows: usage.windows.filter(w => w.kind === "weekly")
-
-  readonly property bool hasLeftSection: {
-    if (leftWindows.length === 0) return false
-    if (showPace && sessionMode !== "off" && usage.sessionPace !== null) return true
-    for (var i = 0; i < leftWindows.length; i++) {
-      if (shouldShowNumber(leftWindows[i]) || shouldShowCountdown(leftWindows[i])) return true
-    }
-    return false
-  }
-
-  readonly property bool hasRightSection: {
-    if (rightWindows.length === 0) return false
-    if (showPace && usage.weeklyPace !== null) return true
-    for (var i = 0; i < rightWindows.length; i++) {
-      if (shouldShowNumber(rightWindows[i]) || shouldShowCountdown(rightWindows[i])) return true
-    }
-    return false
-  }
-
-  readonly property bool autoNeeded: {
-    if (usage.idle) {
-      return provider !== "muse"
-    }
-    if (usage.weeklyPace !== null && usage.weeklyPace.balanceStep === 2) {
-      return true
-    }
-    for (var i = 0; i < usage.windows.length; i++) {
-      var w = usage.windows[i]
-      if (needsAttention(w)) return true
-      if (isUrgentWindow(w) && (shouldShowNumber(w) || shouldShowCountdown(w))) return true
-    }
-    return false
-  }
-
-  readonly property bool shown: {
-    return !autoMode || (!usage.setup && autoNeeded)
-  }
+  readonly property var pillLayout: Visibility.layout(usage, {
+    autoMode: root.autoMode,
+    sessionMode: root.sessionMode,
+    showPace: root.showPace,
+    numberMode: root.numberMode,
+    countdownMode: root.countdownMode
+  }, Date.now())
+  readonly property bool shown: pillLayout.shown
 
   signal overviewRequested()
   signal settingsRequested()
@@ -256,32 +199,28 @@ BarClickTarget {
     }
 
     Repeater {
-      model: root.leftWindows
+      model: root.pillLayout.sessions
       delegate: WindowLabel {
         required property int index
-        required property var modelData
         y: (content.height - height) / 2
         activeSide: root.iconPosition === "center"
-        windowData: modelData
         showSeparator: index > 0
       }
     }
 
     PaceGauge {
       y: Math.round((content.height - height) / 2)
-      visible: root.showPace && root.sessionMode !== "off" && root.usage.sessionPace !== null && root.leftWindows.length > 0
+      visible: root.pillLayout.showSessionPace
       pace: root.usage.sessionPace
       fallbackColor: root.labelColor
     }
 
     Repeater {
-      model: root.leftWindows
+      model: root.pillLayout.sessions
       delegate: WindowLabel {
         required property int index
-        required property var modelData
         y: (content.height - height) / 2
         activeSide: root.iconPosition === "left"
-        windowData: modelData
         showSeparator: index > 0
       }
     }
@@ -292,7 +231,7 @@ BarClickTarget {
     }
 
     Rectangle {
-      visible: root.iconPosition === "left" && root.hasLeftSection && root.hasRightSection
+      visible: root.iconPosition === "left" && root.pillLayout.hasLeftSection && root.pillLayout.hasRightSection
       y: Math.round((content.height - height) / 2)
       width: 1
       height: 14
@@ -314,19 +253,17 @@ BarClickTarget {
 
     PaceGauge {
       y: Math.round((content.height - height) / 2)
-      visible: root.showPace && root.usage.weeklyPace !== null && root.rightWindows.length > 0
+      visible: root.pillLayout.showWeeklyPace
       pace: root.usage.weeklyPace
       fallbackColor: root.labelColor
     }
 
     Repeater {
-      model: root.rightWindows
+      model: root.pillLayout.weekly
       delegate: WindowLabel {
         required property int index
-        required property var modelData
         y: (content.height - height) / 2
         activeSide: true
-        windowData: modelData
         showSeparator: index > 0
       }
     }
