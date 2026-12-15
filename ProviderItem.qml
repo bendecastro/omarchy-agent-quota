@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "Settings.js" as Settings
 import "Usage.js" as Usage
 import "Visibility.js" as Visibility
 import Quickshell.Io
@@ -12,13 +13,7 @@ BarClickTarget {
   property string usageDir: ""
   readonly property string agentId: Usage.agentId(provider)
   property real baseFontSize: 11
-  property bool showPace: true
-  property string numberMode: "on"
-  property string countdownMode: "auto"
-  property string iconPosition: "left"
-  property string sessionMode: "full"
-  property bool showResetCredits: true
-  property bool autoMode: false
+  property var preferences: Settings.read()
   signal refreshRequested()
 
   readonly property int horizontalPadding: 6
@@ -110,11 +105,11 @@ BarClickTarget {
   }
 
   readonly property var pillLayout: Visibility.layout(usage, {
-    autoMode: root.autoMode,
-    sessionMode: root.sessionMode,
-    showPace: root.showPace,
-    numberMode: root.numberMode,
-    countdownMode: root.countdownMode
+    autoMode: root.preferences.autoProviders.includes(root.provider),
+    sessionMode: root.preferences.sessionMode,
+    showPace: root.preferences.showPace,
+    numberMode: root.preferences.numberMode,
+    countdownMode: root.preferences.countdownMode
   }, Date.now())
   readonly property bool shown: pillLayout.shown
 
@@ -168,7 +163,7 @@ BarClickTarget {
 
     ProviderIcon {
       y: (content.height - height) / 2 + 0.5
-      visible: root.iconPosition === "left"
+      visible: root.preferences.iconPosition === "left"
     }
 
     Repeater {
@@ -176,7 +171,7 @@ BarClickTarget {
       delegate: WindowLabel {
         required property int index
         y: (content.height - height) / 2
-        activeSide: root.iconPosition === "center"
+        activeSide: root.preferences.iconPosition === "center"
         showSeparator: index > 0
       }
     }
@@ -193,18 +188,18 @@ BarClickTarget {
       delegate: WindowLabel {
         required property int index
         y: (content.height - height) / 2
-        activeSide: root.iconPosition === "left"
+        activeSide: root.preferences.iconPosition === "left"
         showSeparator: index > 0
       }
     }
 
     ProviderIcon {
       y: (content.height - height) / 2 + 0.5
-      visible: root.iconPosition === "center"
+      visible: root.preferences.iconPosition === "center"
     }
 
     Rectangle {
-      visible: root.iconPosition === "left" && root.pillLayout.hasLeftSection && root.pillLayout.hasRightSection
+      visible: root.preferences.iconPosition === "left" && root.pillLayout.hasLeftSection && root.pillLayout.hasRightSection
       y: Math.round((content.height - height) / 2)
       width: 1
       height: 14
@@ -242,7 +237,7 @@ BarClickTarget {
     }
 
     Row {
-      visible: root.showResetCredits && root.usage.resetCredits !== null
+      visible: root.preferences.showResetCredits && root.usage.resetCredits !== null
       y: (content.height - height) / 2
       spacing: 0
 

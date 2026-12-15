@@ -1,10 +1,12 @@
+import "Settings.js" as Settings
 import QtQuick
 import QtTest
 
 SettingsPopup {
   id: panel
   activeTab: "settings"
-  onToggleSetting: (key, value) => panel[key] = value
+  preferences: Settings.read({ providers: ["codex", "claude", "gemini"] })
+  onChange: (key, value) => preferences = Settings.apply(preferences, { key, value }).next
   TestEvent { id: events }
 
   function expect(row, action) {
@@ -68,7 +70,7 @@ SettingsPopup {
     navigate({ row: "showPace", action: "toggle" })
     expect("showPace", "toggle")
     events.keyClick(Qt.Key_Enter, 0, 0)
-    if (showPace) throw new Error("Enter did not toggle Pace bars")
+    if (preferences.showPace) throw new Error("Enter did not toggle Pace bars")
     events.keyClickChar("j", 0, 0)
     expect("showResetCredits", "toggle")
   }
@@ -88,7 +90,8 @@ SettingsPopup {
 
   function testReorder() {
     navigate({ row: "claude", action: "up" })
-    enabledProviders = ["claude", "codex", "gemini"]
+    events.keyClick(Qt.Key_Enter, 0, 0)
+    if (preferences.providers[0] !== "claude") throw new Error("Enter did not move Claude up")
     expect("claude", "up")
     if (cursorTarget.enabled) throw new Error("first provider can still move up")
     let activated = false
@@ -114,7 +117,7 @@ SettingsPopup {
       expect("header", "overview")
       events.keyClickChar("j", 0, 0)
       expect("header", "overview")
-      enabledProviders = []
+      preferences = Settings.read({ providers: [] })
       events.keyClickChar("h", 0, 0)
       expect("header", "settings")
       console.log("PASS SettingsPopup keyboard navigation")

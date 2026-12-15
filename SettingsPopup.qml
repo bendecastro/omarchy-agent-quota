@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "Settings.js" as Settings
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
@@ -16,39 +17,15 @@ KeyboardPanel {
   property bool refreshing: false
   property var refreshFeedback: ({})
   property var providerSnapshots: ({})
-  property var allProviders: ["codex", "claude", "gemini", "grok", "muse"]
-  property var enabledProviders: ["codex", "claude", "gemini"]
-  property var autoProviders: []
-  property bool showPace: true
-  property string numberMode: "auto"
-  property string countdownMode: "auto"
-  property string iconPosition: "center"
-  property string sessionMode: "full"
-  property bool showResetCredits: true
+  property var preferences: Settings.read()
 
   signal setActiveTab(string tab)
-  signal setProviderMode(string id, string mode)
-  signal moveProvider(string id, int delta)
-  signal toggleSetting(string key, bool value)
-  signal setNumberMode(string mode)
-  signal setCountdownMode(string mode)
-  signal setIconPosition(string position)
-  signal setSessionMode(string mode)
+  signal change(string key, var value)
   signal refreshAll()
 
-  readonly property var orderedProviders: {
-    var list = []
-    var enabled = Array.isArray(enabledProviders) ? enabledProviders : []
-    for (var i = 0; i < enabled.length; i++) {
-      if (allProviders.indexOf(enabled[i]) !== -1 && list.indexOf(enabled[i]) === -1) {
-        list.push(enabled[i])
-      }
-    }
-    for (var j = 0; j < allProviders.length; j++) {
-      if (list.indexOf(allProviders[j]) === -1) list.push(allProviders[j])
-    }
-    return list
-  }
+  readonly property var enabledProviders: preferences.providers
+  readonly property var orderedProviders: enabledProviders.concat(
+    Settings.supportedProviders.filter(id => !enabledProviders.includes(id)))
 
   readonly property var displayOptions: [
     { key: "showPace", labelKey: "setting.showPace", fallback: "Pace bars" },
@@ -158,10 +135,8 @@ KeyboardPanel {
   }
 
   function providerMode(id) {
-    var enabled = Array.isArray(enabledProviders) ? enabledProviders : []
-    if (enabled.indexOf(id) === -1) return "off"
-    var auto = Array.isArray(autoProviders) ? autoProviders : []
-    return auto.indexOf(id) !== -1 ? "auto" : "on"
+    if (!enabledProviders.includes(id)) return "off"
+    return preferences.autoProviders.includes(id) ? "auto" : "on"
   }
 
   property var cursorButtons: []
@@ -501,7 +476,7 @@ KeyboardPanel {
             fontSize: Style.font.caption
             horizontalPadding: Style.space(6)
             verticalPadding: Style.space(2)
-            onClicked: if (enabled) root.moveProvider(providerRow.modelData, -1)
+            onClicked: if (enabled) root.change("moveProvider", { id: providerRow.modelData, delta: -1 })
           }
 
           CursorButton {
@@ -517,14 +492,14 @@ KeyboardPanel {
             fontSize: Style.font.caption
             horizontalPadding: Style.space(6)
             verticalPadding: Style.space(2)
-            onClicked: if (enabled) root.moveProvider(providerRow.modelData, 1)
+            onClicked: if (enabled) root.change("moveProvider", { id: providerRow.modelData, delta: 1 })
           }
 
           ChoiceButtons {
             cursorRow: providerRow.modelData
             anchors.verticalCenter: parent.verticalCenter
             current: providerRow.mode
-            onChosen: value => root.setProviderMode(providerRow.modelData, value)
+            onChosen: value => root.change("providerMode", { id: providerRow.modelData, mode: value })
           }
         }
       }
@@ -565,10 +540,10 @@ KeyboardPanel {
           anchors.verticalCenter: parent.verticalCenter
           trackHeight: 18
           interactive: false
-          checked: root[optionRow.modelData.key]
+          checked: root.preferences[optionRow.modelData.key]
         }
 
-        onClicked: root.toggleSetting(optionRow.modelData.key, !optionSwitch.checked)
+        onClicked: root.change(optionRow.modelData.key, !optionSwitch.checked)
       }
     }
 
@@ -583,24 +558,24 @@ KeyboardPanel {
         { value: "bar", text: root.t("session.bar", "Bar only") },
         { value: "off", text: root.t("session.off", "Off") }
       ]
-      current: root.sessionMode
-      onChosen: value => root.setSessionMode(value)
+      current: root.preferences.sessionMode
+      onChosen: value => root.change("sessionMode", value)
     }
 
     ChoiceRow {
       id: numberChoices
       cursorRow: "numberMode"
       label: root.t("setting.numberMode", "Percentages")
-      current: root.numberMode
-      onChosen: value => root.setNumberMode(value)
+      current: root.preferences.numberMode
+      onChosen: value => root.change("numberMode", value)
     }
 
     ChoiceRow {
       id: countdownChoices
       cursorRow: "countdownMode"
       label: root.t("setting.countdownMode", "Reset countdowns")
-      current: root.countdownMode
-      onChosen: value => root.setCountdownMode(value)
+      current: root.preferences.countdownMode
+      onChosen: value => root.change("countdownMode", value)
     }
 
     PanelSeparator {}
@@ -613,8 +588,8 @@ KeyboardPanel {
         { value: "left", text: root.t("iconPosition.left", "Start") },
         { value: "center", text: root.t("iconPosition.center", "Center") }
       ]
-      current: root.iconPosition
-      onChosen: value => root.setIconPosition(value)
+      current: root.preferences.iconPosition
+      onChosen: value => root.change("iconPosition", value)
     }
 
     CursorButton {
