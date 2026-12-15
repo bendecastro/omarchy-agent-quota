@@ -27,6 +27,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [017-calmer-colours](2-active/017-calmer-colours.md) | active | — | — | the hover card, pills and overview colour every percentage on a seven-step scale and every reset time, so nothing stands out (owner answer a, 2026-12-15, `owne… | 0/3 |
 
 - [Ideas](0-ideas.md): 5, last reviewed 2026-12-15
 - [Done](3-done/): 16
