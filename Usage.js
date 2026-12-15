@@ -34,6 +34,11 @@ function countdown(ms) {
     : hours ? `${hours}h${String(minutes).padStart(2, '0')}` : `${minutes}m`
 }
 
+function updateAge(fetched, now) {
+  if (!Number.isFinite(fetched) || fetched <= 0 || fetched > now) return ""
+  return now - fetched < 60000 ? "now" : countdown(now - fetched)
+}
+
 function resetAt(date, remaining) {
   const time = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
   if (remaining < day) return time

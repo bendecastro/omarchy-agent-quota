@@ -157,6 +157,11 @@ PopupCard {
       }
     }
 
+    UpdateLabel {
+      strings: root.strings
+      snapshot: root.snapshot
+    }
+
     PanelSeparator {}
 
     Repeater {

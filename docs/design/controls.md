@@ -46,6 +46,7 @@ The card shows one snapshot with plan, Auto and Stale indicators, windows, reset
 [SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings with selected buttons beside Refresh.
 Overview repeats enabled providers, including hidden Auto providers, with compact window rows rather than embedding HoverCard.
 Both views use `statusSummary` locally when windows are absent and [Pace.js](../../Pace.js) for pace wording.
+Both show a secondary `UpdateLabel` per provider using `limitsFetchedAt` and countdown units, omitted for missing or invalid timestamps (agent choice).
 `Commons.Translations` in BarWidget supplies [English strings](../../i18n/en.json); some hover phrases such as “Resets in” are local literals.
 
 ## Pace gauges

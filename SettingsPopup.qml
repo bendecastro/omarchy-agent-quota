@@ -418,6 +418,11 @@ KeyboardPanel {
             }
           }
 
+          UpdateLabel {
+            strings: root.strings
+            snapshot: overviewCard.snap
+          }
+
           Repeater {
             model: overviewCard.cardWindows
             delegate: Item {

@@ -304,6 +304,7 @@ BarClickTarget {
     lastStatus = statusText
     snapshotChanged(root.provider, {
       provider: root.provider,
+      limitsFetchedAt: root.limitsFetchedAt,
       status: statusText,
       stale: root.isStaleStatus,
       idle: root.isIdleStatus,
