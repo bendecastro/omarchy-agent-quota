@@ -10,8 +10,9 @@ function remainingColor(percent) {
 }
 
 // Points alone cannot warn near a reset: quota left minus time left never drops below minus
-// the time left. After a tenth of the window, a deficit is how early the quota runs out at the
-// average rate so far, in percent of the window: 100 * deficit points / used (ADR 0001).
+// the time left. After a tenth of the window, a deficit comes from when the quota runs out at
+// the average rate so far: how early, in percent of the window (100 * deficit points / used),
+// or how much of the time left would pass without quota, whichever is more alarming (ADR 0001).
 function pace(used, remaining, duration) {
   const left = 100 - used * 100
   const timeLeft = Math.min(100, remaining / duration * 100)
@@ -20,7 +21,8 @@ function pace(used, remaining, duration) {
   if (left <= 0) step = -2
   else if (delta < 0 && timeLeft <= 90) {
     const early = Number((-100 * delta / (100 - left)).toFixed(10))
-    step = early >= 20 ? -2 : early >= 5 ? -1 : 0
+    const without = Number((100 * early / timeLeft).toFixed(10))
+    step = early >= 20 || without >= 33 ? -2 : early >= 5 || without >= 10 ? -1 : 0
   }
   return {
     balanceStep: step,

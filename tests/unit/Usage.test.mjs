@@ -46,8 +46,8 @@ test('every whole percent left at half time maps to its balance step, colour and
   for (let used = 0; used <= 100; used++) {
     const data = read({ limits: [{ ...weekly, percent: used / 100 }] })
     const left = 100 - used
-    // Half the week gone: running out 20% early means 37% left or less, 5% early 47% or less.
-    const step = left <= 37 ? -2 : left <= 47 ? -1 : left < 57 ? 0 : left < 70 ? 1 : 2
+    // Half the week gone: out for a third of the time left at 40% left or less, 5% early at 47% or less.
+    const step = left <= 40 ? -2 : left <= 47 ? -1 : left < 57 ? 0 : left < 70 ? 1 : 2
     assert.equal(data.windows[0].left, left)
     assert.equal(data.windows[0].color, left >= 20 ? '' : left >= 10 ? 'warning' : 'urgent')
     assert.equal(data.status, left <= 10 ? 'critical' : left <= 25 ? 'warning' : 'normal')
@@ -63,13 +63,24 @@ test('every whole percent left at half time maps to its balance step, colour and
 test('a 5-hour window about to run out early warns instead of showing on pace', () => {
   // 1% left with 20 minutes to go: at the average rate the quota is gone about 17 minutes early.
   const data = read({ limits: [{ ...session, percent: .99, resetsAt: after(1 / 3) }] })
-  assert.equal(data.sessionPace.balanceStep, -1)
+  assert.equal(data.sessionPace.balanceStep, -2)
+})
+
+test('the last minutes of a window still warn when the quota will not last', () => {
+  // 1% left with 10 minutes to go: out for about 7 of those minutes at the average rate.
+  const fiveHour = read({ limits: [{ ...session, percent: .99, resetsAt: after(1 / 6) }] })
+  assert.equal(fiveHour.sessionPace.balanceStep, -2)
+  // 10% left with a day to go: out for 8 of the last 24 hours.
+  const week = read({ limits: [{ ...weekly, percent: .9, resetsAt: after(24) }] })
+  assert.equal(week.weeklyPace.balanceStep, -2)
 })
 
 test('after a tenth of the window, deficits follow the projected run-out and never lag the point rule', () => {
   // Invariant over every whole percent used and every whole percent of a 5-hour window elapsed:
-  // at the average rate so far the quota runs out at elapsed * 100 / used percent of the window;
-  // running out 20+ points early is Tokenmaxxing, 5+ Vibecoding. Surpluses and the first tenth keep points.
+  // at the average rate so far the quota runs out at elapsed * 100 / used percent of the window.
+  // The deficit step is the more alarming of two measures of that run-out: how early it comes in
+  // percent of the window (20+ Tokenmaxxing, 5+ Vibecoding) and how much of the time left would
+  // pass with no quota (33+ Tokenmaxxing, 10+ Vibecoding). Surpluses and the first tenth keep points.
   const pointStep = d => d <= -20 ? -2 : d <= -7 ? -1 : d >= 20 ? 2 : d >= 7 ? 1 : 0
   for (let elapsed = 0; elapsed < 100; elapsed++) {
     for (let used = 0; used <= 100; used++) {
@@ -79,10 +90,14 @@ test('after a tenth of the window, deficits follow the projected run-out and nev
       const delta = left - (100 - elapsed)
       const points = pointStep(delta)
       const early = used ? 100 - elapsed * 100 / used : 0
+      const without = used ? 100 * early / (100 - elapsed) : 0
       const expected = left === 0 ? -2 : elapsed < 10 || delta >= 0 ? points
-        : early >= 20 - 1e-9 ? -2 : early >= 5 - 1e-9 ? -1 : 0
+        : early >= 20 - 1e-9 || without >= 33 - 1e-9 ? -2 : early >= 5 - 1e-9 || without >= 10 - 1e-9 ? -1 : 0
       assert.equal(step, expected, `elapsed ${elapsed}%, used ${used}%`)
       assert.ok(step <= points || left === 0, `less alarming than points at elapsed ${elapsed}%, used ${used}%`)
+      // Relax guarantee: past the first tenth, On pace or better means the average rate lasts
+      // until at least 90% of the time left has passed.
+      if (elapsed >= 10 && step >= 0 && used) assert.ok(without < 10 + 1e-9, `calm but out early at elapsed ${elapsed}%, used ${used}%`)
     }
   }
 })

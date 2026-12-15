@@ -94,7 +94,8 @@ test('only actionable session surplus turns mauve; missing or exhausted weekly q
     assert.equal(snapshot.sessionPace.color, nudge ? '#cba6f7' : '#a6e3a1')
     assert.equal(result.sessions[0].showNumber, nudge)
     assert.equal(result.sessions[0].showCountdown, nudge)
-    assert.equal(result.autoNeeded, nudge || percent >= .8)
+    // Half the week gone with 40% left or less: out for a third of the time left, a severe deficit.
+    assert.equal(result.autoNeeded, nudge || percent >= .6)
   }
 })
 

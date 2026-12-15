@@ -12,8 +12,8 @@ detail. Use these terms in code, issues and docs.
 - **Balance step**: pace grouped into -2 to +2 at ±7 and ±20 points, except that after the first tenth of a window a deficit step comes from the projected run-out; drives the gauge, colour and label.
 - **Pace label**: the word for a balance step: Tokenmaxxing (-2), Vibecoding (-1), On pace (0), Slacking (+1), Hoarding (+2).
 - **Cooked**: no quota left in a window; overrides any balance step.
-- **Deficit**: negative pace, spending faster than the window allows; severe at -20 points or at a 20% projected run-out.
-- **Projected run-out**: after the first tenth of a window, how much of the window would be left when the quota runs out at the average rate so far; 5% makes a deficit, 20% a severe one.
+- **Deficit**: negative pace, spending faster than the window allows; severe at -20 points or by projected run-out.
+- **Projected run-out**: after the first tenth of a window, when the quota runs out at the average rate so far, measured as how early in percent of the window (5% makes a deficit, 20% a severe one) and as the share of the time left spent with no quota (10% and a third); the more alarming wins.
 - **Surplus**: positive pace, quota that will go to waste unless spent before reset; large at +20 points.
 - **Nudge**: a 5-hour surplus shown in the window's last hour, only when the week is on pace or better.
 - **On / Auto / Off**: the mode of a provider or a detail; Auto shows it only when action is due.
