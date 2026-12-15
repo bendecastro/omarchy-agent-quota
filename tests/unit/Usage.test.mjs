@@ -46,7 +46,8 @@ test('every whole percent left at half time maps to its balance step, colour and
   for (let used = 0; used <= 100; used++) {
     const data = read({ limits: [{ ...weekly, percent: used / 100 }] })
     const left = 100 - used
-    const step = left <= 30 ? -2 : left <= 43 ? -1 : left < 57 ? 0 : left < 70 ? 1 : 2
+    // Half the week gone: running out 20% early means 37% left or less, 5% early 47% or less.
+    const step = left <= 37 ? -2 : left <= 47 ? -1 : left < 57 ? 0 : left < 70 ? 1 : 2
     assert.equal(data.windows[0].left, left)
     assert.equal(data.windows[0].color, left >= 20 ? '' : left >= 10 ? 'warning' : 'urgent')
     assert.equal(data.status, left <= 10 ? 'critical' : left <= 25 ? 'warning' : 'normal')
@@ -57,6 +58,33 @@ test('every whole percent left at half time maps to its balance step, colour and
   const exhausted = read({ limits: [{ ...session, label: '5h window', percent: 1, resetsAt: after(.25) }] })
   assert.equal(exhausted.sessionPace.balanceStep, -2)
   assert.equal(exhausted.windows[0].resetText, '15m')
+})
+
+test('a 5-hour window about to run out early warns instead of showing on pace', () => {
+  // 1% left with 20 minutes to go: at the average rate the quota is gone about 17 minutes early.
+  const data = read({ limits: [{ ...session, percent: .99, resetsAt: after(1 / 3) }] })
+  assert.equal(data.sessionPace.balanceStep, -1)
+})
+
+test('after a tenth of the window, deficits follow the projected run-out and never lag the point rule', () => {
+  // Invariant over every whole percent used and every whole percent of a 5-hour window elapsed:
+  // at the average rate so far the quota runs out at elapsed * 100 / used percent of the window;
+  // running out 20+ points early is Tokenmaxxing, 5+ Vibecoding. Surpluses and the first tenth keep points.
+  const pointStep = d => d <= -20 ? -2 : d <= -7 ? -1 : d >= 20 ? 2 : d >= 7 ? 1 : 0
+  for (let elapsed = 0; elapsed < 100; elapsed++) {
+    for (let used = 0; used <= 100; used++) {
+      const left = 100 - used
+      const data = read({ limits: [{ ...session, percent: used / 100, resetsAt: after(5 * (100 - elapsed) / 100) }] })
+      const step = data.sessionPace.balanceStep
+      const delta = left - (100 - elapsed)
+      const points = pointStep(delta)
+      const early = used ? 100 - elapsed * 100 / used : 0
+      const expected = left === 0 ? -2 : elapsed < 10 || delta >= 0 ? points
+        : early >= 20 - 1e-9 ? -2 : early >= 5 - 1e-9 ? -1 : 0
+      assert.equal(step, expected, `elapsed ${elapsed}%, used ${used}%`)
+      assert.ok(step <= points || left === 0, `less alarming than points at elapsed ${elapsed}%, used ${used}%`)
+    }
+  }
 })
 
 test('failed, old, unknown age and expired readings retain balances but never pace', () => {

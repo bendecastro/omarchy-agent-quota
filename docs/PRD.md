@@ -24,7 +24,7 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
 
 - Shows one pill per enabled provider (Codex, Claude, Gemini, Grok, Muse) in the Omarchy bar,
   in a configurable order, with 5-hour and weekly quota left.
-- Shows pace: quota left against time left, as a five-bar gauge and a label (Tokenmaxxing,
+- Shows pace: quota left against time left, warning before quota runs out ahead of the reset, as a five-bar gauge and a label (Tokenmaxxing,
   Vibecoding, On pace, Slacking, Hoarding; Cooked when empty). See [ADR 0001](decisions/0001-pace-as-balance.md)
   and [ADR 0003](decisions/0003-words-not-numbers.md).
 - Shows reset countdowns and banked reset credits.

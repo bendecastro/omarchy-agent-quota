@@ -27,7 +27,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [018-pace-warns-before-cooked](2-active/018-pace-warns-before-cooked.md) | active | — | — | on 2026-12-15 the Claude 5-hour pace label went straight from On pace to Cooked. | 0/2 |
+| 1 | [018-pace-warns-before-cooked](2-active/018-pace-warns-before-cooked.md) | active | — | — | on 2026-12-15 the Claude 5-hour pace label went straight from On pace to Cooked. | 2/3 |
 
 - [Ideas](0-ideas.md): 5, last reviewed 2026-12-15
 - [Done](3-done/): 17

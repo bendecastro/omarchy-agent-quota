@@ -11,8 +11,11 @@ Held by: pi 01a279c4 since 2026-12-15 13:05 +00:00
 
 ## Steps
 
-- [ ] Regression test and projected run-out deficit in `Usage.js`
-- [ ] ADR 0001, glossary and PRD updated
+- [x] Regression test and projected run-out deficit in `Usage.js`
+  Gate: pass scripts/gate quick at ca53700 2026-12-15
+  Gate: pass bc-offload -- scripts/gate at ca53700 2026-12-15
+- [x] ADR 0001, glossary and PRD updated
+- [ ] Close the remaining end-of-window gap: a run-out in percent of the window is capped by the time left, so no mild step in the last 5% of a window and no severe step in the last 20% (owner decision pending: measure the run-out against the time left)
 
 ## Outcome
 
