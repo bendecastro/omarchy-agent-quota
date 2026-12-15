@@ -14,10 +14,12 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `ProviderItem.qml` | one provider pill: watches the Omarchy usage file, requests limits updates, auto-show rules |
 | `HoverCard.qml` | hover details card |
 | `SettingsPopup.qml` | click popup: Overview and Settings tabs |
+| `Usage.js` | schema 1 record to display payload, including freshness, window colours and balance steps |
 | `Pace.js` | pace label helper shared by QML and tests |
 | `i18n/en.json` | English strings |
 | `assets/*.svg` | provider logos |
 | `*.test.mjs` | `node:test` unit tests beside the file they cover |
+| `scripts/check-privacy.mjs` | gate check for personal data and secrets in tracked files |
 | `scripts/gate` | full gate; `.github/workflows/gate.yml` runs it in CI |
 
 External dependency: Omarchy writes usage records and provides `omarchy-agent-usage-update`.

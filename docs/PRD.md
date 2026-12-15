@@ -45,8 +45,14 @@ providers, auto-show providers, pace bars, percentages, reset countdowns, logo p
 
 ## Boundaries
 
-- Data comes from Omarchy’s per-agent usage records. Fetching
-  and authenticating with providers is Omarchy's job, not this plugin's.
+- Read schema 1 records under `$XDG_STATE_HOME/omarchy/agents/usage/` (default
+  `~/.local/state/omarchy/agents/usage/`). Gemini uses `agy.json`. Only the active
+  account's top-level limits, plan and available reset credits are shown, never identities.
+- Ask Omarchy for limits on manual refresh or when `updatedAt` is older than the poll
+  interval. Omarchy owns authentication and collection. Independently, treat failed,
+  expired or over-an-hour-old readings (`limitsFetchedAt`) as stale and suppress pace.
+- Show only reported windows and credits. Model-specific limits are extra lines, not
+  weekly pace inputs. Unsupported record versions show an error.
 - English only for now (`i18n/en.json`).
 - Runs inside the Omarchy shell (Quickshell/QML); no standalone app.
 

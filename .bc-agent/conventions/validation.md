@@ -16,12 +16,19 @@ Why: each full run costs minutes and parallel workers multiply it; the full gate
 the integrated tree.
 
 ```sh
+node --test Usage.test.mjs         # made-up Omarchy records, balance thresholds and freshness
+node --test Privacy.test.mjs       # planted values in a disposable Git repository
+node scripts/check-privacy.mjs    # tracked working-tree files; reports locations, not values
 node --test ProviderItem.test.mjs   # ProviderItem.qml: auto/visibility, pace, nudges
 node --test SettingsPopup.test.mjs  # SettingsPopup.qml, HoverCard.qml, Pace.js, i18n labels
 ```
 
-Tests load the QML source text and run its JavaScript in `node:vm`; they never start
-Quickshell or poll providers. Observed: both files together take about 0.5 s (2026-12-15).
+Widget tests load QML and JavaScript source text and run its JavaScript in `node:vm`; they never start
+Quickshell or poll providers. Never commit real usage records: they contain account data.
+
+On Omarchy run `omarchy plugin validate .` and `omarchy agent look plugin .` to check
+loading and rendering against the usage records. For a read-only preview, shadow
+`omarchy-agent-usage-update` with a temporary no-op on PATH.
 
 Live check for QML changes: the tests do not load QML, so verify by eye in the bar after a full
 Omarchy shell restart. A plugin reload has kept stale QML before, and `qmlformat` alone missed
@@ -30,8 +37,11 @@ a runtime error.
 ## Quick gate
 
 Owner: the session that integrates changes. `scripts/gate quick` runs the fast stages only
-(typecheck, lint, every unit test). Run it on the integrated tree and start the full gate only
+(privacy, JSON parsing, every unit test). Run it on the integrated tree and start the full gate only
 when it passes. Why: a minute here saves a full gate run that a fast suite would have failed.
+
+The privacy stage rejects email addresses (except domains ending in `.invalid`), JWTs,
+secret keys and populated token fields. This pattern check does not replace reviewing fixtures.
 
 ## Full gate
 
