@@ -30,6 +30,24 @@ SettingsPopup {
     if (cursorRows.length !== rows.length) throw new Error("unexpected row count: " + cursorRows.length)
   }
 
+  function drawnTargets() {
+    const shown = button => {
+      for (let item = button; item; item = item.parent) if (!item.visible) return false
+      return true
+    }
+    return cursorButtons
+      .filter(button => button && shown(button) && (button.enabled || button.action === "up" || button.action === "down"))
+      .map(button => button.cursorRow + "/" + button.action)
+      .sort()
+  }
+
+  function testRowsMatchDrawnControls() {
+    const model = cursorRows.flat().map(item => item.row + "/" + item.action).sort()
+    const drawn = drawnTargets()
+    if (JSON.stringify(model) !== JSON.stringify(drawn))
+      throw new Error("cursor rows differ from drawn controls\nmodel: " + model + "\ndrawn: " + drawn)
+  }
+
   function testProviderModes() {
     navigate({ row: "codex", action: "on" })
     expect("codex", "on")
@@ -84,12 +102,14 @@ SettingsPopup {
   onActiveChanged: if (active) Qt.callLater(() => {
     try {
       focusTarget.forceActiveFocus()
+      testRowsMatchDrawnControls()
       testRowOrder()
       testProviderModes()
       testActionColumn()
       testPaceToggle()
       testPointer()
       testReorder()
+      testRowsMatchDrawnControls()
       activeTab = "overview"
       expect("header", "overview")
       events.keyClickChar("j", 0, 0)
