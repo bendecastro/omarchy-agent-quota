@@ -25,7 +25,7 @@ const rules = [
     name: 'quota-colours',
     pattern: /["']#[\da-f]{3,8}["']/gi,
     reuse: 'Commons.Color or Usage.js data colours (docs/design/theme.md#quota-colours)',
-    baseline: { 'ProviderItem.qml': 2 },
+    baseline: {},
   },
 ]
 
