@@ -1,0 +1,35 @@
+# Agent instructions for omarchy-agent-quota
+
+Before non-trivial work, read `.bc-agent/AGENTS.md`. It holds the "Where things go" table
+and the work-item rules; pick further context with `.bc-agent/map.md`.
+
+## At a glance
+
+- `work/` — what is planned, active, done and dropped. The folder an item sits in is its status.
+- `docs/decisions/`, `docs/research/` — decision records and investigations.
+- `glossary.md` — the project's vocabulary. Use its terms in code, issues and docs.
+- `.bc-agent/` — agent mechanics only: instructions, conventions, references, templates, scripts, log.
+
+## Planning loop trigger
+
+If the request sounds like planning future work (feature ideas, architecture direction,
+slicing, "what should we build"), pause and ask whether to enter `/bc-plan-to-pipeline`
+before implementing. A concrete edit or fix proceeds normally. When the question is
+architectural runway, check `.bc-agent/conventions/architecture-runway.md` and offer
+`/bc-improve-codebase-architecture` first. Skill map: `.bc-agent/references/agent-skills.md`.
+
+## Scope rules
+
+- Project knowledge goes where the table says, in the same commit as the work it describes.
+- Source-tree README files, other `docs/` pages and JSDoc follow `bc-codebase-docs`. It does
+  not apply to the paths named in the "Where things go" table: those are records.
+- Keep personal, cross-project and machine-global knowledge out of this repository.
+- No secrets or `.env` values anywhere in tracked files.
+
+## Publishing
+
+Push commits or close issues only when a rule in the user-owned publish policy
+(`~/.config/agent-concepts/publish.yaml`) authorizes it. No matching rule: ask.
+Before landing, check the latest trunk run in the project's CI:
+red blocks landing anything except the change that makes it green.
+Why: a red trunk nobody looked at hides every later regression behind the first one.

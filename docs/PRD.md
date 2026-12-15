@@ -1,0 +1,63 @@
+# BC Agent Quota: product requirements
+
+Status: describes the plugin as built at v2.8.0 (2026-12-15). Feature-level requirements
+live in work items under `work/`; change this page when the product's scope changes.
+
+## Problem
+
+The owner pays for several AI coding subscriptions, each with a rolling 5-hour window and a
+weekly quota. Checking each provider's usage page is slow, so quota is either wasted before a
+reset or exhausted mid-task without warning.
+
+## Goals
+
+- Help decide which subscription to use, when to slow down, and when to spend capacity before it resets.
+- Waste nothing: the owner aims to use all the quota paid for each week, so spending too slowly is a failure, not a success.
+- Readable at a glance, without arithmetic.
+- Quiet when nothing needs action (see [ADR 0002](decisions/0002-auto-visibility.md)).
+
+## Users
+
+The owner, on an Omarchy desktop, glancing at the top bar while working with coding agents.
+
+## What it does
+
+- Shows one pill per enabled provider (Codex, Claude, Gemini, Grok, Muse) in the Omarchy bar,
+  in a configurable order, with 5-hour and weekly quota left.
+- Shows pace: quota left against time left, as a five-bar gauge and a label (Tokenmaxxing,
+  Vibecoding, On pace, Slacking, Hoarding; Cooked when empty). See [ADR 0001](decisions/0001-pace-as-balance.md)
+  and [ADR 0003](decisions/0003-words-not-numbers.md).
+- Shows reset countdowns and banked reset credits.
+- Auto mode: a provider, its percentages or its countdowns appear only when they matter
+  (exhausted quota, severe pace deficit, weekly surplus of 20+ points, weekly reset within
+  24 hours, an idle active subscription except Muse, or a 5-hour surplus in the last hour
+  while the week is on pace). Rules in [ADR 0002](decisions/0002-auto-visibility.md).
+- Hover card with details; click opens an Overview, right-click opens Settings.
+- Shows a setup indicator (On mode) for a provider with no cached data yet, and marks stale or
+  unavailable data instead of showing old numbers as current. A failed refresh keeps the last
+  good reading, flagged stale; another source's balance is never substituted.
+
+## Settings
+
+Defined in `manifest.json` (`barWidget.schema`) and saved through `omarchy-bar set`:
+providers, auto-show providers, pace bars, percentages, reset countdowns, logo position,
+5-hour window mode, banked reset credits, poll interval (15–3600 s, default 30).
+
+## Boundaries
+
+- Data comes from `~/bin/bc-agent-quota <provider> [--refresh]`, which prints JSON. Fetching
+  and authenticating with providers is that script's job, not this plugin's.
+- English only for now (`i18n/en.json`).
+- Runs inside the Omarchy shell (Quickshell/QML); no standalone app.
+
+## Experience principles
+
+- Words over numbers; humour is welcome if it stays readable. No exact pace figures on hover.
+- Colour means pace, not amount left: red and peach for deficit, green on pace, mauve surplus.
+- Labels say exactly what they do; option rows run On, Auto, Off from left to right.
+- Design details: [build history](research/2026-12-15-build-history/README.md#design-facts-for-the-design-inventory).
+
+## Non-goals
+
+- Spending or rationing quota automatically.
+- Historical charts or long-term usage storage.

@@ -1,0 +1,28 @@
+# ADR 0002: Auto shows a provider or its details only when action is due
+
+Date: 2026-12-15 (recorded; decided during the build, December 2026)
+
+## Status
+Accepted
+
+## Context
+With every provider fully shown the bar ran out of room (about 650 px needed, about 470 px free), and most of the time nothing needs doing. The owner wants Auto to be "smart in terms of when it shows up" and the bar quiet otherwise. Sources: build history in [docs/research/2026-12-15-build-history](../research/2026-12-15-build-history/README.md).
+
+## Decision
+Provider visibility and detail visibility are separate. Each provider is On, Auto or Off; Percentages and Reset countdowns are each On, Auto or Off.
+
+- **Provider on Auto** appears for exhausted quota or a severe deficit in either window, a weekly reset within 24 hours, a weekly surplus of 20 points or more, or an idle active subscription. Idle Muse is the exception and stays hidden, because a Muse subscription can sit idle indefinitely. A surplus alone shows the logo and gauges, not numbers or countdowns.
+- **Details on Auto** appear for exhausted quota or a severe deficit in either window, and for the weekly window always in its final 24 hours, so paid quota is not wasted.
+- **Five-hour nudge:** in the last hour of a 5-hour window, a session surplus shows details and the purple colour only when the weekly window is known, on pace or better and not exhausted. Why: urging a session spend at the expense of the week would be wrong.
+- On keeps a provider visible, including its setup indicator; Auto hides providers with no data yet; Off removes the provider.
+- When everything is hidden, a single brain icon remains, with a click for the overview.
+
+## Alternatives considered
+- Show on any surplus. Rejected as noise; 20 points matches the existing large-surplus step.
+- Always show details in the last hour of a 5-hour window. Rejected: it pushes session spending even when the week is behind.
+- A global "Auto-hide unconfigured" switch. Removed: it duplicated provider On/Off and also hid providers still waiting for their first fetch.
+- A fourth Auto mode for the 5-hour window (it is On, Bar only, Off). Rejected to keep one meaning per word.
+- Two-row or auto-adaptive bar layouts for overflow. Rejected in favour of the compact bar plus click overview.
+
+## Consequences
+Auto providers are still polled and still listed in the Overview. "Setup" means no cached data, not necessarily a missing login; stale and error states are distinct from setup and are not promised to surface on Auto.

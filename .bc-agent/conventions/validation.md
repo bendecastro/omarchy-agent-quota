@@ -1,0 +1,131 @@
+# Validation
+
+Run from the repository root. `bc-pipeline-to-done` reads this page to know what "validated" means.
+Each stage has one owner. Toolchain: Node.js (built-in `node:test`, no npm dependencies).
+There is no build step, typecheck or linter yet; `qmllint` exits 255 with no output on these
+files and is not used until that is understood.
+
+## While working
+
+Owner: the worker, job or reviewer. Run targeted checks only: typecheck, lint, and the unit
+tests affected by the change (name the test files or IDs; find them by searching the tests for
+the changed names, messages and user-typed strings, not by file name). Workers, jobs and
+reviewers run no browser or e2e tests and not the full gate. Set the targeted-check budget
+from observed run times; leave it unmeasured until there is evidence.
+Why: each full run costs minutes and parallel workers multiply it; the full gate runs once on
+the integrated tree.
+
+```sh
+node --test ProviderItem.test.mjs   # ProviderItem.qml: auto/visibility, pace, nudges
+node --test SettingsPopup.test.mjs  # SettingsPopup.qml, HoverCard.qml, Pace.js, i18n labels
+```
+
+Tests load the QML source text and run its JavaScript in `node:vm`; they never start
+Quickshell or poll providers. Observed: both files together take about 0.5 s (2026-12-15).
+
+Live check for QML changes: the tests do not load QML, so verify by eye in the bar after a full
+Omarchy shell restart. A plugin reload has kept stale QML before, and `qmlformat` alone missed
+a runtime error.
+
+## Quick gate
+
+Owner: the session that integrates changes. `scripts/gate quick` runs the fast stages only
+(typecheck, lint, every unit test). Run it on the integrated tree and start the full gate only
+when it passes. Why: a minute here saves a full gate run that a fast suite would have failed.
+
+## Full gate
+
+Owner: the session that integrates changes. `scripts/gate` holds every step (install,
+typecheck, lint, all tests including every browser/e2e test, build) and runs them directly,
+so local runs and any CI use the same file. Check required inputs before expensive stages,
+even inputs only used on a failure path. Stop if a required input for the selected mode is
+missing. Once ready, the gate runs independent stages even after one fails and lists each
+failed stage with an actionable reason in the summary. A stage name plus “check failed” or an exit
+status is not a reason; tell the reader what input or condition failed. Skip checks whose prerequisite failed.
+Why: missing inputs can waste a full run, and a list of names alone can hide why it failed.
+Start it in the background with a wake, through the machine's offload wrapper if its agent
+instructions name one and the gate does not already offload its stages; otherwise run the script directly.
+Set the project's full-gate budget from observed run times on the host that runs it. If set,
+pass it to the wrapper's budget option if available; otherwise time the run.
+Never wrap the gate in `timeout`: an over-budget run must finish so you can see which stages were slow.
+
+```sh
+scripts/gate
+```
+
+- Run it once per integrated tree and record the tree SHA (`git rev-parse HEAD^{tree}`) and
+  the result in the work item's evidence. A parallel reviewer reports the gate as pending
+  instead of rerunning it; the parent combines the gate result with the review verdict before landing.
+  Why: the same tree gives the same result; a second run only adds minutes.
+- Run one full gate at a time on a host; queue the others (an offload wrapper may do this).
+  Why: two gates on one host slow each other and the owner's machine.
+- For a flaky failure, rerun only the failing tests, never the whole gate in a loop. A test
+  that fails on the rerun too is a failure, even when it is on a known-flaky list.
+- Investigate repeated overruns: compare stage timings and file a follow-up when the slowdown
+  is worth fixing. An overrun alone does not block feature work. Why: the budget reveals rising
+  validation cost without replacing the gate's pass/fail result.
+
+## First Python test dependency
+
+Declare the dependency in the project's test extra, dependency group or test requirements file.
+If the project already declares an environment command, use it to provision that set and run
+its normal test command in both gate modes that need it (for example `uv run --group test pytest`
+for a uv project with a `test` group). Do not add a competing environment or rely on shell activation.
+
+Otherwise, add `/.venv/` to the root `.gitignore`. In `scripts/gate`, run from the project root and
+replace the `stage todo` line with this block, before the quick/full split. This example uses a
+declared `requirements-test.txt` and unittest; substitute the project's test command and, for a
+`pyproject.toml` test extra, use `-m pip install '.[test]'` instead of `-m pip install -r requirements-test.txt`.
+
+```sh
+python_test_environment() {
+  if [[ ! -x .venv/bin/python ]] || ! .venv/bin/python -m pip --version >/dev/null 2>&1; then
+    python3 -m venv .venv
+  fi
+}
+require test-requirements 'requirements-test.txt is not readable' test -r requirements-test.txt
+if stage test-environment 'could not provision .venv; check venv/ensurepip support' python_test_environment &&
+   stage test-dependencies 'could not install declared test dependencies' .venv/bin/python -m pip install -r requirements-test.txt; then
+  stage unit 'unit tests failed; failing test names are in the unit output above' .venv/bin/python -m unittest discover
+fi
+```
+
+Run any other checks that use these dependencies through the same interpreter, only after successful
+provisioning. Do not fall back to system pip; an install failure fails the dependent stage. Leave
+no-dependency Python and non-Python gates on their existing commands.
+
+## Release
+
+Owner: the session cutting a release. **TODO:** none yet. There is no deploy step: Omarchy
+loads a separate copy at the owner's older private plugin folder under `~/.config/omarchy/plugins/` (see `work/0-ideas.md`).
+
+## Baseline checks
+
+```sh
+git status --short
+```
+
+- Do not claim build/test/runtime validation was run unless it actually ran.
+- Add newly discovered canonical commands here and to `../references/commands.md`.
+
+## Test levels
+
+The `bc-tdd` skill defines these levels.
+
+- Level 1: unit (example-based) tests — on.
+- Level 2: evidence is required for logic with a statable rule; property-based tests are the default
+  for wide input domains. An exhaustive table or the runner's own generator also satisfies the level when it gives equally
+  discriminating evidence; name the invariant and any remaining gap. Run these checks inside
+  the project's test command, with no separate gate. **TODO:** if a library is needed and
+  approved, name it here (Hypothesis, fast-check or proptest) and add it as a dev dependency.
+  For Python, follow [First Python test dependency](#first-python-test-dependency).
+  Keep the local failure cache out of version control (Hypothesis already writes its own
+  `.gitignore` inside `.hypothesis/`; add any other library's cache to `.gitignore`). It is
+  machine-local state: add it to a sync tool's ignore list only when the project sits in a folder a sync tool
+  replicates.
+- Level 3: off
+
+<!-- Only the owner turns Level 3 (formal verification) on, one line per component: -->
+<!-- Level 3: on — <component path> — <tool> <pinned version> — spec: <spec file> — command: <proof command> -->
+<!-- A refused Level 3 suggestion is recorded so agents stop re-suggesting it: -->
+<!-- Level 3 declined: <component>, <YYYY-MM-DD>, <reason> -->

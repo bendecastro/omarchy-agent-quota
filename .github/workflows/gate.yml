@@ -1,0 +1,15 @@
+# Runs the full gate on a clean checkout. Before landing, check the latest trunk run.
+name: gate
+on:
+  push:
+  pull_request:
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Tests use only Node's built-in node:test; no dependencies to install.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: scripts/gate

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Full gate: every check the integrated tree must pass. Run checks directly (no offload
+# wrapper here) so any CI can use the same file. For local invocation follow the project's
+# validation page.
+# Stages and owners: .bc-agent/conventions/validation.md
+# Python test dependency setup: .bc-agent/conventions/validation.md#first-python-test-dependency
+# `scripts/gate quick` runs the fast stages only.
+set -uo pipefail
+
+failed=()
+stage() {  # stage <name> <failure reason> <command...>
+  echo "== $1"
+  if "${@:3}"; then
+    return 0
+  else
+    failed+=("$1: $2 (exit $?)")
+    return 1
+  fi
+}
+fail_gate() {
+  echo 'scripts/gate: failed stages:' >&2
+  printf '  %s\n' "${failed[@]}" >&2
+  exit 1
+}
+require() {  # same arguments as stage; stop before scheduling work
+  stage "$@" || fail_gate
+}
+
+# When filling the stub, put required input checks here for the selected mode.
+# Example: require fixture 'sample.txt is not readable' test -r sample.txt
+# Add independent checks cheapest first. Give each failure reason an actionable condition,
+# not just the stage name and "check failed".
+# Guard dependent stages with a successful prerequisite, e.g. if stage ...; then stage ...; fi.
+cd "$(dirname "$0")/.." || exit 1
+require node 'node is not on PATH; install Node.js (node:test is built in, no npm packages needed)' command -v node
+stage json 'manifest.json or i18n/en.json is not valid JSON; the parse error is above' \
+  node -e 'for (const f of ["manifest.json", "i18n/en.json"]) JSON.parse(require("fs").readFileSync(f, "utf8"))'
+stage unit 'node:test unit tests failed; failing test names are in the output above' \
+  node --test ./*.test.mjs
+# No slower stages yet (no build, no browser tests); quick and full gate are the same.
+
+if [ ${#failed[@]} -gt 0 ]; then
+  fail_gate
+fi
+echo "scripts/gate: all stages passed"

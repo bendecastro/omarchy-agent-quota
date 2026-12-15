@@ -1,0 +1,30 @@
+# File Layout
+
+Where project knowledge and work items go: the "Where things go" table in
+[AGENTS.md](../AGENTS.md).
+
+## Source
+
+Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
+
+| Path | Role |
+| --- | --- |
+| `manifest.json` | plugin id `bc.agent-quota`, version, bar-widget defaults and settings schema |
+| `BarWidget.qml` | entry point: reads settings, lays out provider pills, saves settings via `omarchy-bar set` |
+| `ProviderItem.qml` | one provider pill: polls `~/bin/bc-agent-quota <provider>`, parses JSON, auto-show rules |
+| `HoverCard.qml` | hover details card |
+| `SettingsPopup.qml` | click popup: Overview and Settings tabs |
+| `Pace.js` | pace label helper shared by QML and tests |
+| `i18n/en.json` | English strings |
+| `assets/*.svg` | provider logos |
+| `*.test.mjs` | `node:test` unit tests beside the file they cover |
+| `scripts/gate` | full gate; `.github/workflows/gate.yml` runs it in CI |
+
+External dependency: the quota data comes from `~/bin/bc-agent-quota`, which lives outside this
+repository (owner's Scripts).
+
+## Agent guidance
+
+- Confirm source/build relationships before editing generated-looking files.
+- The four `work/` status folders keep their `.gitkeep` file permanently. Why: git drops an
+  empty folder, and every stage must stay visible even when it holds no items.
