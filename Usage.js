@@ -1,0 +1,122 @@
+const hour = 3600000
+const day = 24 * hour
+
+function agentId(provider) {
+  return provider === 'gemini' ? 'agy' : provider
+}
+
+function remainingColor(percent) {
+  return percent >= 90 ? '#a6e3a1' : percent >= 70 ? '#94e2d5'
+    : percent >= 50 ? '#89dceb' : percent >= 30 ? '#74c7ec'
+    : percent >= 20 ? '#f9e2af' : percent >= 10 ? '#fab387' : '#f38ba8'
+}
+
+function pace(used, remaining, duration) {
+  const left = 100 - used * 100
+  const delta = Number((left - Math.min(100, remaining / duration * 100)).toFixed(10))
+  const step = left <= 0 || delta <= -20 ? -2 : delta <= -7 ? -1
+    : delta >= 20 ? 2 : delta >= 7 ? 1 : 0
+  return {
+    segments: Math.floor(6 * Math.min(1, left * duration / (100 * remaining))),
+    balanceStep: step,
+    deltaPercent: Math.round(delta),
+    color: step === -2 ? '#f38ba8' : step === -1 ? '#fab387'
+      : step > 0 && duration === 7 * day ? '#cba6f7' : '#a6e3a1',
+    affordablePerHour: Number((left * hour / remaining).toFixed(2)),
+    fairSharePerHour: Number((100 * hour / duration).toFixed(2)),
+  }
+}
+
+function countdown(ms) {
+  const hours = Math.floor(ms / hour)
+  const minutes = Math.floor(ms / 60000) % 60
+  return hours >= 24 ? `${Math.floor(hours / 24)}d${hours % 24}h`
+    : hours ? `${hours}h${String(minutes).padStart(2, '0')}` : `${minutes}m`
+}
+
+function resetAt(date, remaining) {
+  const time = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0')
+  if (remaining < day) return time
+  const weekday = 'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[date.getDay()]
+  const month = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[date.getMonth()]
+  return `${weekday}, ${date.getDate()} ${month}, ${time}`
+}
+
+function windowDuration(label) {
+  if (/^Weekly( \(7-day\))?$/i.test(label)) return 7 * day
+  if (label === '5-hour') return 5 * hour
+  const match = /^(?:Session \((\d+)(-hour|m)\)|(\d+)(h|m) window)$/.exec(label)
+  if (!match) return 0
+  const duration = Number(match[1] || match[3]) * ((match[2] || match[4]) === 'm' ? 60000 : hour)
+  return duration < day ? duration : 0
+}
+
+function displayText(value) {
+  return typeof value === 'string' && !/[@<>\r\n]/.test(value) ? value.trim().slice(0, 48) : ''
+}
+
+function payload(provider, record, now) {
+  const data = { provider, windows: [], extraLines: [], sessionPace: null, weeklyPace: null,
+    plan: '', stale: false, status: 'setup', tooltip: 'Set up ' + provider + ' in Omarchy' }
+  if (!record) return data
+  if (record.schemaVersion !== 1 || (record.id && record.id !== agentId(provider))) {
+    data.status = 'error'
+    data.tooltip = 'Unsupported usage record'
+    return data
+  }
+  if (!record.ready) return data
+  data.plan = displayText(record.tierLabel)
+  const credits = record.resetCredits
+  if (credits && Number.isInteger(credits.available) && credits.available > 0) {
+    data.resetCredits = { count: credits.available }
+    const expiry = Date.parse(credits.nextExpiresAt) - now
+    if (expiry > 0 && expiry < 15 * day) {
+      data.resetCredits.expiryText = expiry >= day ? `${Math.floor(expiry / day)}d` : `${Math.max(1, Math.floor(expiry / hour))}h`
+      data.resetCredits.expiryColor = remainingColor(Math.round(100 * expiry / (14 * day)))
+    }
+  }
+
+  const limits = Array.isArray(record.limits) ? record.limits.slice(0, 64) : []
+  if (!limits.length) {
+    if (/paused/i.test(record.usageStatusText) || (record.usageStatusText && !record.authHelpText)) {
+      data.status = 'paused'
+      data.tooltip = displayText(record.usageStatusText) || 'Limits paused'
+    } else if (!record.authHelpText && data.plan) {
+      data.status = 'idle'
+      data.tooltip = 'No active quota window'
+    }
+    return data
+  }
+
+  const age = now - record.limitsFetchedAt
+  data.stale = record.limitsStale === true || !Number.isFinite(record.limitsFetchedAt) || age < 0 || age > hour
+  for (const limit of limits) {
+    if (!limit || !Number.isFinite(limit.percent) || limit.percent < 0 || limit.percent > 1) continue
+    const name = displayText(limit.label)
+    const duration = windowDuration(name)
+    const left = Math.round(100 - limit.percent * 100)
+    const reset = Date.parse(limit.resetsAt)
+    const remaining = reset - now
+    if (!duration) {
+      if (name) data.extraLines.push(`${name} — ${left}% left` + (remaining > 0 ? `, resets in ${countdown(remaining)}` : ''))
+      continue
+    }
+    const weekly = duration === 7 * day
+    const label = weekly ? 'Weekly' : duration % hour ? `${duration / 60000}-min` : `${duration / hour}-hour`
+    const win = { label, left, color: remainingColor(left) }
+    if (remaining <= 0) data.stale = true
+    if (remaining > 0) {
+      win.resetText = countdown(remaining)
+      win.resetAtText = resetAt(new Date(reset), remaining)
+      win.resetColor = remainingColor(Math.round(100 * (1 - remaining / duration)))
+      data[weekly ? 'weeklyPace' : 'sessionPace'] = pace(limit.percent, remaining, duration)
+    }
+    if (weekly) data.windows.push(win)
+    else data.windows.unshift(win)
+  }
+  if (data.stale) data.sessionPace = data.weeklyPace = null
+  const lowest = data.windows.reduce((min, win) => Math.min(min, win.left), 100)
+  data.status = data.stale ? 'stale' : lowest <= 10 ? 'critical' : lowest <= 25 ? 'warning' : 'normal'
+  data.tooltip = data.windows.map(w => `${w.label}: ${w.left}% left`).concat(data.extraLines).join('\n') || 'No usable limits'
+  return data
+}
