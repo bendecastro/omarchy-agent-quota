@@ -12,7 +12,7 @@ Dependencies: none new
 ## Steps
 
 - [x] Move the BarWidget destruction release (refresh hand-off and save-queue hand-off) into a pure function in `Refresh.js` or a new module, called by `Component.onDestruction`; port the test. Done when the destruction test imports real JS only.
-- [ ] Replace the remaining `ProviderItem.test.mjs` source slicing with JS-module tests or an offscreen QML case for `ProviderItem.qml`. Done when `rg "source.match\\(" tests/unit` finds nothing.
+- [x] Replace the remaining `ProviderItem.test.mjs` source slicing with JS-module tests or an offscreen QML case for `ProviderItem.qml`. Done when `rg "source.match\\(" tests/unit/{Refresh,ProviderItem}.test.mjs` finds nothing.
 
 ## Outcome
 

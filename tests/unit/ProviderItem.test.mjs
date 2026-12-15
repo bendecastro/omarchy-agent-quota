@@ -3,36 +3,27 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
-// Run the QML JavaScript without starting Quickshell or polling live providers.
-const source = readFileSync(new URL('../../ProviderItem.qml', import.meta.url), 'utf8')
-function provider() {
-  const root = vm.createContext({ provider: 'codex' })
-  root.root = root
-  const methods = source.match(/^  function \w+\(.*?\) \{[^]*?^  }/gm)
-  vm.runInContext(methods.join('\n'), root)
-  return root
-}
+const Qt = { LeftButton: 1, RightButton: 2, MiddleButton: 4 }
+const pill = vm.createContext({ Qt })
+vm.runInContext(readFileSync(new URL('../../PillPress.js', import.meta.url), 'utf8'), pill)
 
-test('forwarded pill presses toggle Overview, switch tabs and refresh without closing', () => {
-  const item = provider()
-  const widget = readFileSync(new URL('../../BarWidget.qml', import.meta.url), 'utf8')
-  const popup = vm.createContext({ popupOpen: true, popupTab: 'overview', closeHoverCard() {} })
-  vm.runInContext(widget.match(/^  function handleOpenPopup[^]*?^  }/m)[0], popup)
-  let refreshes = 0
-  Object.assign(item, {
-    Qt: { LeftButton: 1, RightButton: 2, MiddleButton: 4 }, hoverChanged() {},
-    overviewRequested: () => popup.handleOpenPopup('overview'),
-    settingsRequested: () => popup.handleOpenPopup('settings'),
-    refreshRequested: () => refreshes++,
-  })
-  item.triggerPress(2)
-  assert.equal(popup.popupTab, 'settings')
-  item.triggerPress(4)
-  assert.equal(refreshes, 1)
-  assert.equal(popup.popupOpen, true)
-  item.triggerPress(1)
-  assert.equal(popup.popupTab, 'overview')
-  assert.equal(popup.popupOpen, true)
-  item.triggerPress(1)
-  assert.equal(popup.popupOpen, false)
+test('pill presses toggle the requested tab, switch tabs or refresh without closing', () => {
+  for (const popupOpen of [false, true]) {
+    for (const popupTab of ['overview', 'settings']) {
+      for (const [button, tab] of [[Qt.LeftButton, 'overview'], [Qt.RightButton, 'settings'], [Qt.MiddleButton, null]]) {
+        const popup = { popupOpen, popupTab, closeHoverCard() {} }
+        let refreshes = 0
+        const item = {
+          provider: 'codex', hoverChanged() {},
+          overviewRequested: () => pill.openPopup(popup, 'overview'),
+          settingsRequested: () => pill.openPopup(popup, 'settings'),
+          refreshRequested: () => refreshes++,
+        }
+        pill.triggerPress(item, button)
+        assert.equal(popup.popupTab, tab ?? popupTab)
+        assert.equal(popup.popupOpen, tab ? !popupOpen || tab !== popupTab : popupOpen)
+        assert.equal(refreshes, tab ? 0 : 1)
+      }
+    }
+  }
 })

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "PillPress.js" as PillPress
 import "Settings.js" as Settings
 import "Usage.js" as Usage
 import "Visibility.js" as Visibility
@@ -67,13 +68,7 @@ BarWidget {
   }
 
   function handleOpenPopup(tab) {
-    closeHoverCard()
-    if (popupOpen && popupTab === tab) {
-      popupOpen = false
-    } else {
-      popupTab = tab
-      popupOpen = true
-    }
+    PillPress.openPopup(root, tab)
   }
 
   function closeHoverCard() {

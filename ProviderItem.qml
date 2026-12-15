@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "PillPress.js" as PillPress
 import "Settings.js" as Settings
 import "Usage.js" as Usage
 import qs.Commons
@@ -267,9 +268,6 @@ BarClickTarget {
   }
 
   function triggerPress(button) {
-    root.hoverChanged(root.provider, root, false)
-    if (button === Qt.RightButton) root.settingsRequested()
-    else if (button === Qt.MiddleButton) root.refreshRequested()
-    else if (button === Qt.LeftButton) root.overviewRequested()
+    PillPress.triggerPress(root, button)
   }
 }
