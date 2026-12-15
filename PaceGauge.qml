@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.Commons as Commons
+import "Pace.js" as Pace
 
 Column {
   id: gauge
@@ -25,7 +27,7 @@ Column {
       width: filled ? (gauge.compact ? 6 : 7) + Math.abs(index - 2) * 2 : (gauge.compact ? 3 : 4)
       height: gauge.compact ? 1.5 : 2
       radius: 1
-      color: filled ? gauge.pace.color : gauge.fallbackColor
+      color: filled ? Pace.color(gauge.pace.color, Commons.Color, gauge.fallbackColor) : gauge.fallbackColor
       opacity: filled ? 1 : 0.22
     }
   }

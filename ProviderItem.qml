@@ -3,6 +3,7 @@ import QtQuick
 import "PillPress.js" as PillPress
 import "Settings.js" as Settings
 import "Usage.js" as Usage
+import "Pace.js" as Pace
 import qs.Commons
 import qs.Commons as Commons
 
@@ -62,7 +63,7 @@ BarClickTarget {
       y: (parent.height - height) / 2
       textFormat: Text.PlainText
       text: winLabel.windowData ? (winLabel.windowData.left + "%") : ""
-      color: winLabel.windowData && winLabel.windowData.color !== "" ? winLabel.windowData.color : root.labelColor
+      color: Pace.color(winLabel.windowData?.color, Commons.Color, root.labelColor)
       font.family: root.labelFontFamily
       font.pixelSize: root.baseFontSize + 1
       renderType: Text.NativeRendering
@@ -85,7 +86,7 @@ BarClickTarget {
       Text {
         textFormat: Text.PlainText
         text: winLabel.windowData ? winLabel.windowData.resetText : ""
-        color: winLabel.windowData && winLabel.windowData.resetColor !== "" ? winLabel.windowData.resetColor : root.labelColor
+        color: root.labelColor
         font.family: root.labelFontFamily
         font.pixelSize: root.baseFontSize
         renderType: Text.NativeRendering
@@ -236,9 +237,7 @@ BarClickTarget {
         Text {
           textFormat: Text.PlainText
           text: root.usage.resetCredits ? root.usage.resetCredits.expiryText : ""
-          color: root.usage.resetCredits && root.usage.resetCredits.expiryColor !== ""
-            ? root.usage.resetCredits.expiryColor
-            : root.labelColor
+          color: Pace.color(root.usage.resetCredits?.expiryColor, Commons.Color, root.labelColor)
           font.family: root.labelFontFamily
           font.pixelSize: root.baseFontSize
           renderType: Text.NativeRendering

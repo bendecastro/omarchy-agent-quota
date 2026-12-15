@@ -11,3 +11,9 @@ function label(left, pace, t) {
   }
   return ""
 }
+
+function color(role, theme, plain = theme.popups.text) {
+  if (role === 'warning') return theme.warning
+  if (role === 'urgent') return theme.urgent
+  return role || plain
+}

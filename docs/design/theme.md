@@ -17,10 +17,11 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 
 ## Quota colours
 
-Reuse shell roles or [Usage.js](../../Usage.js) data colours, not hex literals in QML.
-These plugin colours are fixed across themes, unlike the surrounding text.
+[Usage.js](../../Usage.js) supplies roles. QML passes `Commons.Color` to [Pace.color](../../Pace.js) to resolve them.
 
-- `remainingColor` maps quota left, elapsed window percentage for reset countdowns and remaining lifetime percentage for credit expiry to the same stepped scale.
-- `pace` supplies the filled gauge colour: red for severe deficit or cooked, orange for lesser deficit, violet for weekly surplus, green otherwise.
-- A 5-hour nudge overrides the session pace colour with violet; `Usage.js` sets it in the snapshot.
+- Quota left and reset-credit lifetime left use plain text at 20% or more, `warning` below 20% and `urgent` below 10%.
+- Reset countdowns and clock times always use plain text.
+- Plain text uses the pill's `labelColor` on the bar and `Commons.Color.popups.text` in hover and overview.
+- Pace gauges and labels use `warning` for a deficit (-1) and `urgent` for a severe deficit or exhausted quota (-2).
+- Weekly surplus and the 5-hour nudge stay violet; other non-negative steps stay green. The theme has no matching roles.
 - Unfilled segments use the pill label or popup text colour at 0.22 opacity.

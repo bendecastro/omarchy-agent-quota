@@ -374,7 +374,7 @@ KeyboardPanel {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: winRow.modelData.left + "%"
-                  color: winRow.modelData.color !== "" ? winRow.modelData.color : Commons.Color.popups.text
+                  color: Pace.color(winRow.modelData.color, Commons.Color)
                   font.family: Style.font.family
                   font.pixelSize: Style.font.body
                   font.bold: true
@@ -385,8 +385,8 @@ KeyboardPanel {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: "(" + winRow.modelData.resetText + ")"
-                  color: winRow.modelData.resetColor !== "" ? winRow.modelData.resetColor : Commons.Color.popups.text
-                  opacity: winRow.modelData.resetColor !== "" ? 1.0 : 0.7
+                  color: Commons.Color.popups.text
+                  opacity: 0.7
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -405,7 +405,7 @@ KeyboardPanel {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: Pace.label(winRow.modelData.left, winRow.winPace, root.t)
-                  color: winRow.winPace ? winRow.winPace.color : (winRow.modelData.color || Commons.Color.popups.text)
+                  color: Pace.color(winRow.winPace ? winRow.winPace.color : winRow.modelData.color, Commons.Color)
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }

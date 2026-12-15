@@ -59,3 +59,11 @@ test('Settings ends with a cursor button that opens shell.json and closes the pa
   })
   assert.deepEqual(calls, [['omarchy-launch-editor', '/home/example user/.config/omarchy/shell.json'], 'close'])
 })
+
+test('quota roles use theme alerts, surface text or the retained pace colour', () => {
+  const theme = { warning: 'caution', urgent: 'danger', popups: { text: 'popup' } }
+  for (const [role, expected] of [['warning', 'caution'], ['urgent', 'danger'], ['#a6e3a1', '#a6e3a1'], ['#cba6f7', '#cba6f7'], ['', '']]) {
+    assert.equal(Pace.color(role, theme), expected || 'popup')
+    assert.equal(Pace.color(role, theme, 'pill'), expected || 'pill')
+  }
+})

@@ -95,7 +95,7 @@ PopupCard {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: winCard.modelData.left + "%"
-              color: winCard.modelData.color !== "" ? winCard.modelData.color : Commons.Color.popups.text
+              color: Pace.color(winCard.modelData.color, Commons.Color)
               font.family: Style.font.family
               font.pixelSize: Style.font.body
               font.bold: true
@@ -114,7 +114,7 @@ PopupCard {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: Pace.label(winCard.modelData.left, winCard.winPace, root.t)
-              color: winCard.winPace && winCard.winPace.color ? winCard.winPace.color : Commons.Color.popups.text
+              color: Pace.color(winCard.winPace?.color, Commons.Color)
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
@@ -138,7 +138,7 @@ PopupCard {
           Text {
             textFormat: Text.PlainText
             text: winCard.modelData.resetText
-            color: winCard.modelData.resetColor !== "" ? winCard.modelData.resetColor : Commons.Color.popups.text
+            color: Commons.Color.popups.text
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
           }
@@ -204,9 +204,7 @@ PopupCard {
         visible: credits.parts[2] !== ""
         textFormat: Text.PlainText
         text: credits.parts[2]
-        color: root.snapshot && root.snapshot.resetCredits && root.snapshot.resetCredits.expiryColor !== ""
-          ? root.snapshot.resetCredits.expiryColor
-          : Commons.Color.popups.text
+        color: Pace.color(root.snapshot?.resetCredits?.expiryColor, Commons.Color)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
