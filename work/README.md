@@ -27,17 +27,8 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [006-refresh-feedback](2-active/006-refresh-feedback.md) | active | — | — | middle-click and the panel's refresh button give no visible response, so the owner could not tell whether a refresh ran; a refresh inside the 180-second floor… | 1/3 |
-| 2 | [008-cursor-rows-from-panel-data](2-active/008-cursor-rows-from-panel-data.md) | active | — | — | the cursor discovers controls by walking the live widget tree, so rebuilt delegates leave stale or reordered rows (three keyboard bugs on 2026-12-15). | 3/3 |
-| 3 | [007-shortcut-row](2-active/007-shortcut-row.md) | active | — | — | a shortcut only described in the README is easy to miss, so users never bind one or forget which key they chose. | 2/3 |
-| 4 | [009-usage-snapshot](2-active/009-usage-snapshot.md) | active | — | 010-visibility-rules-module, 012-shared-card-parts, 013-records-reader | ProviderItem serialises Usage.js output to JSON and re-validates it, keeps a dead path for the old private script, mirrors 13 properties, and hover/Overview re… | 1/2 |
-| 5 | [010-visibility-rules-module](2-active/010-visibility-rules-module.md) | active | [009-usage-snapshot](2-active/009-usage-snapshot.md) | 013-records-reader | the rules of decision 0002 live in ProviderItem.qml and decide by matching label words and parsing the countdown text; tests regex-slice the QML. | 1/2 |
-| 6 | [011-settings-schema](2-active/011-settings-schema.md) | active | — | — | each setting is handled in several places: 8 local copies, 4 near-identical readers, 6 handlers, defaults in three places that disagree, legacy keys, and 9 pro… | 2/3 |
-| 7 | [012-shared-card-parts](2-active/012-shared-card-parts.md) | active | [009-usage-snapshot](2-active/009-usage-snapshot.md) | — | the pace gauge exists three times, Overview and hover card copy helpers and render reset credits differently, and three hover phrases bypass the strings file. | 1/2 |
-| 8 | [013-records-reader](2-active/013-records-reader.md) | active | [009-usage-snapshot](2-active/009-usage-snapshot.md), [010-visibility-rules-module](2-active/010-visibility-rules-module.md) | — | each pill owns its record reader, so Off providers have no data, refresh reaches into Repeater items, and the visible-provider count is kept by hand from six c… | 0/2 |
-| 9 | [014-release-refresh-on-destroy](2-active/014-release-refresh-on-destroy.md) | active | — | — | if the monitor that started a refresh disappears mid-run, its widget only unregisters and nothing clears the shared running state. | 1/1 |
 
 - [Ideas](0-ideas.md): 4, last reviewed 2026-12-15
-- [Done](3-done/): 5
+- [Done](3-done/): 14
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->

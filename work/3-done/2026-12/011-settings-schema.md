@@ -12,9 +12,13 @@ Dependencies: none new
 ## Steps
 
 - [x] `Settings.js` with node tests: defaults match manifest, enum validation, On/Auto/Off provider changes as writes, legacy keys `showCountdowns`/`showSession` dropped (owner 2026-12-15: drop; owner's shell.json checked free of them). Watched failing first.
-- [ ] BarWidget and SettingsPopup use it; ProviderItem defaults come from it. Done when gate and `scripts/qml-test` pass and live toggles save to `shell.json` as before.
+- [x] BarWidget and SettingsPopup use it; ProviderItem defaults come from it. Done when gate and `scripts/qml-test` pass and live toggles save to `shell.json` as before.
 - [x] Update `docs/settings.md` if legacy keys change. Done when `SettingsReference.test.mjs` passes.
+
+Review: reviewer (011/013/007 batch): save queue across monitors correct; live Pace bars toggle saved and restored
+Gate: scripts/gate passed on merged tree 166a76f (2026-12-15)
+Rounds: 0 blocking reviews, 0 replans
 
 ## Outcome
 
-_To be filled when finished or dropped._
+Done 2026-12-15. Settings.js reads and applies all panel settings from one table; the panel emits one change signal; one bar writes for all monitors; legacy keys dropped.

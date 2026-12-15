@@ -12,8 +12,12 @@ Dependencies: none new
 ## Steps
 
 - [x] `Usage.snapshot` with node tests (session/weekly kinds, missing data versus zero quota, stale, setup, error), watched failing first. Done when tests pass on made-up records.
-- [ ] `ProviderItem.qml` assigns the snapshot; delete `parsePayload`, `parsePace`, the `#cba6f7`/segments legacy path, the per-field mirrors, and the Overview's legacy %/h fallback. Hover card and Overview use `kind` instead of label text. Done when `scripts/gate` (including `scripts/qml-test`) passes and a live check shows the same bar, hover and Overview as before.
+- [x] `ProviderItem.qml` assigns the snapshot; delete `parsePayload`, `parsePace`, the `#cba6f7`/segments legacy path, the per-field mirrors, and the Overview's legacy %/h fallback. Hover card and Overview use `kind` instead of label text. Done when `scripts/gate` (including `scripts/qml-test`) passes and a live check shows the same bar, hover and Overview as before.
+
+Review: reviewer (009/010/012 batch): no regressions; live Overview and bar unchanged
+Gate: scripts/gate passed on merged tree 166a76f (2026-12-15)
+Rounds: 1 blocking reviews, 0 replans
 
 ## Outcome
 
-_To be filled when finished or dropped._
+Done 2026-12-15. Usage.snapshot returns the final shape (window kind, resetsInMs, flags); the JSON round trip, parsePace legacy path and %/h fallback are gone.

@@ -13,6 +13,10 @@ Dependencies: none new
 
 - [x] Confirm the risk with a node test on `Refresh.js` (owner gone mid-run), fix in `Refresh.js`/`BarWidget.qml`, watched failing first. Done when the test passes; if the risk proves impossible, drop the item with the evidence.
 
+Review: reviewer: approve (no double release)
+Gate: scripts/gate passed on merged tree 166a76f (2026-12-15)
+Rounds: 0 blocking reviews, 0 replans
+
 ## Outcome
 
-_To be filled when finished or dropped._
+Done 2026-12-15. Destroying the widget that owns a refresh releases it as failed and notifies the other monitors.

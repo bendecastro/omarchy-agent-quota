@@ -15,6 +15,10 @@ Dependencies: none new
 - [x] Pure reducer `PanelCursor.next(state, key)` owning row, action and column goal; `SettingsPopup.qml` keeps only the (row, action) → Item lookup for the focus ring. Remove the regex-sliced handler tests that the reducer tests replace. Done when `scripts/qml-test` and the node tests pass and the Overview tab behaviour is unchanged.
 - [x] Update `docs/design/controls.md` keyboard section. Done when it describes the data-built rows.
 
+Review: reviewer: approve; added drawn-controls-equal-rows check to the offscreen test
+Gate: scripts/gate passed on merged tree 166a76f (2026-12-15)
+Rounds: 0 blocking reviews, 0 replans
+
 ## Outcome
 
-_To be filled when finished or dropped._
+Done 2026-12-15. Keyboard rows come from panel data via PanelCursor.layout and the next() reducer; QML only maps (row, action) to a button.

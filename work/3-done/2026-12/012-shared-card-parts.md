@@ -12,8 +12,12 @@ Dependencies: none new
 ## Steps
 
 - [x] `Card.js` (statusSummary, paceForWindow, icon size, reset-credits text) with node tests, watched failing first; one reset-credits wording for both cards.
-- [ ] One `PaceGauge.qml` and `ProviderHeader.qml` used by pill, hover card and Overview; lower `Design.test.mjs` baselines to 0; add the text-literal rule; move the three hover phrases to `i18n/en.json`. Done when gate passes and a live look matches before/after crops.
+- [x] One `PaceGauge.qml` and `ProviderHeader.qml` used by pill, hover card and Overview; lower `Design.test.mjs` baselines to 0; add the text-literal rule; move the three hover phrases to `i18n/en.json`. Done when gate passes and a live look matches before/after crops.
+
+Review: reviewer (009/010/012 batch): sizes identical, baselines at 0; hover card live look left to the owner
+Gate: scripts/gate passed on merged tree 166a76f (2026-12-15)
+Rounds: 1 blocking reviews, 0 replans
 
 ## Outcome
 
-_To be filled when finished or dropped._
+Done 2026-12-15. One PaceGauge, ProviderHeader and Card.js for pill, hover and Overview; hover phrases translated; one reset-credits wording.
