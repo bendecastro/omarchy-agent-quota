@@ -4,6 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Pace.js" as Pace
+import "Card.js" as Card
 
 PopupCard {
   id: root
@@ -21,22 +22,6 @@ PopupCard {
 
   function t(key, fallback) {
     return strings ? strings.t(key) : fallback
-  }
-
-  function paceForWindow(snap, kind) {
-    if (!snap) return null
-    if (kind === "weekly") return snap.weeklyPace || null
-    return snap.sessionPace || null
-  }
-
-  function statusSummary(snap) {
-    if (!snap || !snap.tooltip) return t("overview.empty", "No quota data yet")
-    var lines = String(snap.tooltip).split("\n")
-    for (var i = lines.length - 1; i >= 0; i--) {
-      var line = lines[i].trim()
-      if (line !== "") return line
-    }
-    return t("overview.empty", "No quota data yet")
   }
 
   onAnchorItemChanged: {
@@ -57,79 +42,13 @@ PopupCard {
     width: parent.width
     spacing: Style.space(6)
 
-    Item {
+    ProviderHeader {
       width: parent.width
-      height: 22
-
-      Row {
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(6)
-
-        Item {
-          anchors.verticalCenter: parent.verticalCenter
-          width: 17
-          height: 17
-
-          Image {
-            readonly property int iconSize: root.provider === "gemini" ? 17 : (root.provider === "muse" ? 16 : 14)
-            anchors.centerIn: parent
-            width: iconSize
-            height: iconSize
-            source: root.provider ? Qt.resolvedUrl("assets/" + root.provider + ".svg") : ""
-            sourceSize.width: iconSize * 2
-            sourceSize.height: iconSize * 2
-            fillMode: Image.PreserveAspectFit
-            smooth: true
-            mipmap: true
-          }
-        }
-
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          text: root.provider ? root.t("provider." + root.provider, root.provider) : ""
-          color: Commons.Color.popups.text
-          font.family: Style.font.family
-          font.pixelSize: Style.font.subtitle
-          font.bold: true
-        }
-
-        Text {
-          visible: root.isAuto
-          anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          text: root.snapshot && root.snapshot.shownOnBar === false
-            ? root.t("overview.autoHidden", "Auto · hidden")
-            : root.t("overview.auto", "Auto")
-          color: Commons.Color.popups.text
-          opacity: 0.55
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-        }
-
-        Text {
-          visible: root.snapshot !== null && root.snapshot.stale === true
-          anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          text: root.t("overview.stale", "Stale")
-          color: Commons.Color.urgent
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-        }
-      }
-
-      Text {
-        visible: root.snapshot !== null && String(root.snapshot.plan || "") !== ""
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        textFormat: Text.PlainText
-        text: root.snapshot && root.snapshot.plan ? root.snapshot.plan : ""
-        color: Commons.Color.popups.text
-        opacity: 0.65
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-      }
+      provider: root.provider
+      snapshot: root.snapshot
+      isAuto: root.isAuto
+      overview: false
+      translate: root.t
     }
 
     UpdateLabel {
@@ -147,7 +66,7 @@ PopupCard {
         id: winCard
         required property int index
         required property var modelData
-        readonly property var winPace: root.paceForWindow(root.snapshot, modelData.kind)
+        readonly property var winPace: Card.paceForWindow(root.snapshot, modelData.kind)
         width: column.width
         spacing: 2
 
@@ -208,7 +127,7 @@ PopupCard {
 
           Text {
             textFormat: Text.PlainText
-            text: "Resets in "
+            text: root.t("hover.resetsIn", "Resets in ")
             color: Commons.Color.popups.text
             opacity: 0.65
             font.family: Style.font.family
@@ -246,7 +165,7 @@ PopupCard {
       visible: root.cardWindows.length === 0
       width: column.width
       textFormat: Text.PlainText
-      text: root.statusSummary(root.snapshot)
+      text: Card.statusSummary(root.snapshot, root.t)
       color: Commons.Color.popups.text
       opacity: 0.72
       wrapMode: Text.WordWrap
@@ -255,15 +174,15 @@ PopupCard {
     }
 
     Row {
-      visible: root.snapshot !== null && root.snapshot.resetCredits !== null
+      id: credits
+      readonly property var parts: Card.resetCreditsText(root.snapshot && root.snapshot.resetCredits, root.t)
+      visible: parts[0] !== ""
       width: column.width
       spacing: 0
 
       Text {
         textFormat: Text.PlainText
-        text: root.snapshot && root.snapshot.resetCredits
-          ? ("\u27F3" + root.snapshot.resetCredits.count + " available")
-          : ""
+        text: credits.parts[0]
         color: Commons.Color.popups.text
         opacity: 0.78
         font.family: Style.font.family
@@ -271,10 +190,9 @@ PopupCard {
       }
 
       Text {
-        visible: root.snapshot !== null && root.snapshot.resetCredits !== null
-          && String(root.snapshot.resetCredits.expiryText || "") !== ""
+        visible: credits.parts[2] !== ""
         textFormat: Text.PlainText
-        text: " · expires in "
+        text: credits.parts[1]
         color: Commons.Color.popups.text
         opacity: 0.65
         font.family: Style.font.family
@@ -282,10 +200,9 @@ PopupCard {
       }
 
       Text {
-        visible: root.snapshot !== null && root.snapshot.resetCredits !== null
-          && String(root.snapshot.resetCredits.expiryText || "") !== ""
+        visible: credits.parts[2] !== ""
         textFormat: Text.PlainText
-        text: root.snapshot && root.snapshot.resetCredits ? String(root.snapshot.resetCredits.expiryText || "") : ""
+        text: credits.parts[2]
         color: root.snapshot && root.snapshot.resetCredits && root.snapshot.resetCredits.expiryColor !== ""
           ? root.snapshot.resetCredits.expiryColor
           : Commons.Color.popups.text

@@ -22,6 +22,12 @@ const rules = [
     baseline: {},
   },
   {
+    name: 'text-literals',
+    pattern: /(?:\btext:\s*(?:.*[+?:]\s*)?|^\s*[?+:].*?\+\s*)["'][^"'\\]*\p{L}[^"']*["']/gu,
+    reuse: 'translated text (docs/design/controls.md#hover-card-and-overview)',
+    baseline: {},
+  },
+  {
     name: 'quota-colours',
     pattern: /["']#[\da-f]{3,8}["']/gi,
     reuse: 'Commons.Color or Usage.js data colours (docs/design/theme.md#quota-colours)',
