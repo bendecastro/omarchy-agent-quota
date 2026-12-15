@@ -22,9 +22,9 @@ BarWidget {
   property var localProviders: ["codex", "claude", "gemini", "muse"]
   property var localAutoProviders: []
   property bool localShowPace: true
-  property string localNumberMode: "on"
+  property string localNumberMode: "auto"
   property string localCountdownMode: "auto"
-  property string localIconPosition: "left"
+  property string localIconPosition: "center"
   property string localSessionMode: "full"
   property bool localShowResetCredits: true
 
@@ -95,7 +95,7 @@ BarWidget {
   function resolveNumberMode() {
     var mode = String(root.setting("numberMode", "") || "").toLowerCase()
     if (mode === "auto" || mode === "off" || mode === "on") return mode
-    return "on"
+    return "auto"
   }
 
   function resolveCountdownMode() {
@@ -109,7 +109,7 @@ BarWidget {
   function resolveIconPosition() {
     var pos = String(root.setting("iconPosition", "") || "").toLowerCase()
     if (pos === "left" || pos === "center") return pos
-    return "left"
+    return "center"
   }
 
   function resolveSessionMode() {
@@ -128,7 +128,7 @@ BarWidget {
       : normalizeProviders(configured)
     var configuredAuto = root.settings ? root.settings.autoProviders : undefined
     localAutoProviders = configuredAuto === undefined || configuredAuto === null
-      ? []
+      ? localProviders.slice()
       : normalizeAutoProviders(configuredAuto, localProviders)
     localShowPace = readBoolSetting("showPace", true)
     localNumberMode = resolveNumberMode()

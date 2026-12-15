@@ -15,9 +15,9 @@ PopupCard {
   property var enabledProviders: ["codex", "claude", "gemini"]
   property var autoProviders: []
   property bool showPace: true
-  property string numberMode: "on"
+  property string numberMode: "auto"
   property string countdownMode: "auto"
-  property string iconPosition: "left"
+  property string iconPosition: "center"
   property string sessionMode: "full"
   property bool showResetCredits: true
 

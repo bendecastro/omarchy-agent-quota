@@ -24,11 +24,16 @@
         "gemini",
         "muse"
       ],
-      "autoProviders": [],
+      "autoProviders": [
+        "codex",
+        "claude",
+        "gemini",
+        "muse"
+      ],
       "showPace": true,
-      "numberMode": "on",
+      "numberMode": "auto",
       "countdownMode": "auto",
-      "iconPosition": "left",
+      "iconPosition": "center",
       "sessionMode": "full",
       "showResetCredits": true
     },
@@ -72,7 +77,12 @@
         "type": "multiselect",
         "label": "Auto-show providers",
         "description": "Show for exhausted quota, a major pace deficit, weekly surplus of at least 20 percentage points, weekly reset in < 24h, or an idle active subscription (except Muse). With 5-hour details enabled, also show a purple surplus in the last hour if weekly quota is available and on pace or better.",
-        "defaultValue": [],
+        "defaultValue": [
+          "codex",
+          "claude",
+          "gemini",
+          "muse"
+        ],
         "options": [
           {
             "value": "codex",
@@ -108,7 +118,7 @@
         "type": "enum",
         "label": "Percentages",
         "description": "When to show inline percentages on the bar (Auto: exhausted, far behind pace, weekly reset in < 24h, or 5-hour surplus in the last hour with weekly quota available and on pace or better)",
-        "defaultValue": "on",
+        "defaultValue": "auto",
         "options": [
           "auto",
           "off",
@@ -132,7 +142,7 @@
         "type": "enum",
         "label": "Provider logo",
         "description": "Place provider icon at the start of each pill or centered between 5-hour and weekly",
-        "defaultValue": "left",
+        "defaultValue": "center",
         "options": [
           "left",
           "center"
