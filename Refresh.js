@@ -21,7 +21,7 @@ function finished(history, agents, before, after, now) {
     const record = after[id] || {}
     const failed = overdue(record, now) || record.limitsStale || record.limitsFetchedAt === before[id].limitsFetchedAt
     const delay = history[id] ? history[id].delay : maxAge
-    next[id] = { at: now, delay: failed ? Math.min(900000, delay * 2) : maxAge }
+    next[id] = { at: now, failed: !!failed, delay: failed ? Math.min(900000, delay * 2) : maxAge }
   }
   return next
 }
@@ -30,11 +30,26 @@ function finished(history, agents, before, after, now) {
 // at most one update runs per shell and the history and backoff are shared.
 function claim(state, records, now, force) {
   const next = command(records, state.history, now, force, state.running)
+  if (!next.length && !force) return next
+  const feedback = state.running ? Object.assign({}, state.feedback) : {}
+  for (const id of Object.keys(records)) {
+    if (next.includes(id)) feedback[id] = 'running'
+    else if (force && state.running && feedback[id] !== 'running') feedback[id] = 'busy'
+    else if (force && !state.running) {
+      const record = records[id]
+      feedback[id] = state.history[id].failed || record.limitsStale || overdue(record, now) ? 'failed' : 'skipped'
+    }
+  }
+  state.feedback = feedback
   if (next.length) state.running = true
   return next
 }
 
 function release(state, started, before, after, now) {
   state.history = finished(state.history, started.slice(2), before, after, now)
+  state.feedback = {}
+  for (const id of started.slice(2)) {
+    state.feedback[id] = state.history[id].failed ? 'failed' : 'updated'
+  }
   state.running = false
 }

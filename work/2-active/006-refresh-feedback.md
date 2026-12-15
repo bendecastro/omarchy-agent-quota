@@ -11,7 +11,7 @@ Dependencies: none new
 
 ## Steps
 
-- [ ] Expose refresh state from the shared updater (`Refresh.js`/`RefreshState.js`): which agents are in flight, and for a request refused by the 180-second floor, a "skipped, fresh" result. Pure JS with node:test tests, watched failing first. Done when the tests cover running, finished, skipped-by-floor and failed runs across monitors (shared state).
+- [x] Expose refresh state from the shared updater (`Refresh.js`/`RefreshState.js`): which agents are in flight, and for a request refused by the 180-second floor, a "skipped, fresh" result. Pure JS with node:test tests, watched failing first. Done when the tests cover running, finished, skipped-by-floor and failed runs across monitors (shared state).
 - [ ] While a run is in flight, the panel's refresh button spins and the affected pills dim slightly; a skipped request shows "Updated just now" briefly in the hover card/Overview instead of nothing. Reuse existing controls and shell tokens per `docs/design/controls.md`; English strings in `i18n/en.json`. Done when checked live: middle-click on a stale provider dims then restores it, the refresh button spins, and a second middle-click within 3 minutes shows "Updated just now".
 - [ ] Show "Updated <age>" per provider in the hover card and Overview, from `limitsFetchedAt` (words consistent with existing countdown formatting; never shows the account or raw payload). Done when visible live and covered by a formatting test.
 
