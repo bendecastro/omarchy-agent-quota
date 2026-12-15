@@ -1,0 +1,68 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>BC Agent Quota: architecture review 2026-12-15</title>
+<style>
+:root{color-scheme:dark;--bg:#16161e;--card:#1f2030;--fg:#c0caf5;--mut:#8a90b0;--acc:#7aa2f7;--ok:#9ece6a;--warn:#e0af68;--line:#33364a}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,sans-serif;max-width:980px;margin:2rem auto;padding:0 1rem}
+h1{font-size:1.5rem}h2{font-size:1.15rem;margin:0 0 .4rem}code{font:13px ui-monospace,monospace;background:#2a2c3f;padding:0 .25em;border-radius:3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.2rem;margin:1.2rem 0}
+.tag{font-size:12px;padding:.1em .6em;border-radius:99px;border:1px solid;margin-left:.5em;vertical-align:middle}
+.strong{color:var(--ok)}.explore{color:var(--warn)}.mut{color:var(--mut)}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:.6rem 0}.ba div{border:1px dashed var(--line);border-radius:8px;padding:.5rem .7rem;font:13px ui-monospace,monospace;white-space:pre;overflow:auto}
+.ba b{display:block;font-family:system-ui;color:var(--mut);margin-bottom:.2rem}
+dt{font-weight:600;margin-top:.4rem}dd{margin-left:1rem}
+</style>
+<h1>BC Agent Quota: architecture review</h1>
+<p class="mut">2026-12-15 · scope: every QML and JS module · two read-only scouts, claims spot-checked by the parent against the tree at the review commit. Vocabulary: module, interface, depth, seam, adapter, leverage, locality.</p>
+<p><b>Short answer.</b> The pure JS modules (<code>Refresh.js</code>, <code>PanelCursor.move</code>, <code>Shortcut.js</code>) are deep and well tested. The friction sits in the QML files: product rules, settings handling and display helpers live there, partly duplicated, and tests reach them by regex-slicing QML source. That is why keyboard bugs passed the gate.</p>
+
+<div class="card"><h2>1. Cursor rows from the model, not from the widget tree<span class="tag strong">Strong</span></h2>
+<dl><dt>Files</dt><dd><code>PanelCursor.js:22-36</code>, <code>SettingsPopup.qml:200-254</code>, <code>PanelCursor.test.mjs</code></dd>
+<dt>Problem</dt><dd><code>PanelCursor.rows</code> discovers targets by walking <code>children</code> and duck-typing <code>'cursorRow' in item</code>. Order is creation order, and the <code>cursorRows</code> binding has no dependency on delegate creation, so rebuilt rows go stale or move (today's skipped-row bug; the fix keeps delegates stable and documents the trap in a comment). Panel policy leaks into the generic module: <code>item.action !== "up" && item.action !== "down"</code>. Cursor state and goal logic live in QML, tested by regex-extracting the handler.</dd>
+<dt>Direction</dt><dd>A pure <code>PanelCursor.layout(state)</code> returns rows from the same data that drives the Repeaters, and a reducer <code>next(state, key)</code> owns row/action/goal. QML only maps (row, action) to an Item for the focus ring.</dd>
+<dt>Benefits</dt><dd>Locality: one place decides navigation. Testability: nested rows, rebuilds and column goals become node tests on real data, plus the new offscreen panel test as the adapter check.</dd></dl>
+<div class="ba"><div><b>Before</b>Repeaters → widget tree
+   ↓ walk children (duck-typed)
+cursorRows (stale binding)
+   ↓
+QML key handler + goal state</div><div><b>After</b>panel data ─→ PanelCursor.layout
+                  ↓
+           next(state, key)
+                  ↓
+QML: (row, action) → Item ring</div></div></div>
+
+<div class="card"><h2>2. One snapshot adapter in Usage.js<span class="tag strong">Strong</span></h2>
+<dl><dt>Files</dt><dd><code>ProviderItem.qml:278-445</code>, <code>Usage.js</code>, consumers in <code>HoverCard.qml</code>, <code>SettingsPopup.qml</code>, <code>BarWidget.qml</code></dd>
+<dt>Problem</dt><dd><code>parsePayload(JSON.stringify(Usage.payload(...)))</code> (ProviderItem:436) serialises pure output and re-validates it. <code>parsePace</code> keeps a dead path from the old private script: <code>lower === "#cba6f7" ? 2 : (pace.segments === 6 ...)</code>. ProviderItem holds 13 mirror properties, rebuilds them into a snapshot, and hover/overview re-derive fields such as "is weekly" from label text.</dd>
+<dt>Direction</dt><dd><code>Usage.snapshot(provider, record, now)</code> returns the final safe shape, with window <code>kind</code> and numeric <code>resetsInMs</code>. QML assigns one property. Deletion test: removing the QML re-parse moves nothing to callers, so it is a pass-through layer.</dd>
+<dt>Benefits</dt><dd>About 140 lines leave ProviderItem; one tested shape for pill, hover and Overview.</dd></dl></div>
+
+<div class="card"><h2>3. Auto and visibility rules in one JS module<span class="tag strong">Strong</span></h2>
+<dl><dt>Files</dt><dd><code>ProviderItem.qml:151-252</code>, <code>ProviderItem.test.mjs:11-13</code></dd>
+<dt>Problem</dt><dd>The rules of decision 0002 (attention, urgency, number/countdown, Auto) live in QML and key on display text: "weekly resets within a day" is decided by regex on the formatted countdown; windows are classified three ways (<code>=== "5-hour"</code>, <code>indexOf("hour")</code>, <code>indexOf("week")</code>); the idle Muse case matches a tooltip sentence. Two open ideas (5-hour Off still showing an Auto provider; Bar only with pace off empty) are bugs in these interactions.</dd>
+<dt>Direction</dt><dd><code>Visibility.layout(snapshot, settings, now)</code> returns shown, autoNeeded and per-window flags from <code>kind</code> and numbers. Builds on card 2.</dd>
+<dt>Benefits</dt><dd>Product rules testable through a real interface; label wording can change safely.</dd></dl></div>
+
+<div class="card"><h2>4. Settings schema module<span class="tag strong">Strong</span></h2>
+<dl><dt>Files</dt><dd><code>BarWidget.qml:17-29, 75-273</code>, <code>SettingsPopup.qml:13-36</code>, <code>manifest.json</code></dd>
+<dt>Problem</dt><dd>8 local copies, 4 near-identical <code>resolve*</code> functions, 6 <code>handleSet*</code> handlers each re-validating the enum, defaults repeated in three places (ProviderItem's differ: <code>numberMode: "on"</code>, <code>iconPosition: "left"</code>), legacy keys <code>showCountdowns</code>/<code>showSession</code>, and 9 props + 8 signals between bar and panel. Each monitor keeps its own save queue, so two monitors can race writes.</dd>
+<dt>Direction</dt><dd>Table-driven <code>Settings.js</code>: <code>read(settings)</code> and <code>apply(current, change) → {next, writes}</code>, checked against the manifest; the panel emits one <code>change(key, value)</code>.</dd>
+<dt>Benefits</dt><dd>Adding a setting becomes one table row; one test surface for defaults and On/Auto/Off.</dd></dl></div>
+
+<div class="card"><h2>5. Shared card parts: gauge, provider header, helpers, strings<span class="tag strong">Strong</span></h2>
+<dl><dt>Files</dt><dd><code>SettingsPopup.qml</code>, <code>HoverCard.qml</code>, <code>ProviderItem.qml:47-72</code>, <code>Design.test.mjs:19-23</code></dd>
+<dt>Problem</dt><dd>The pace gauge exists three times with the same fill rule (the design baseline currently allows the copies). <code>statusSummary</code>, <code>paceForWindow</code>, <code>t()</code> and icon sizing are copied between Overview and hover card; reset credits render two different ways. Hover strings bypass i18n: <code>"Resets in "</code>, <code>" available"</code>, <code>" · expires in "</code>.</dd>
+<dt>Direction</dt><dd>One <code>PaceGauge.qml</code> with a size property, a shared <code>ProviderHeader.qml</code>, a <code>Card.js</code> of helpers, strings moved to <code>en.json</code>, and a design rule that flags QML text literals. Baselines drop to 0.</dd>
+<dt>Benefits</dt><dd>Overview and hover stay consistent by construction.</dd></dl></div>
+
+<div class="card"><h2>6. Read records outside the pills<span class="tag explore">Worth exploring</span></h2>
+<dl><dt>Files</dt><dd><code>ProviderItem.qml:616-626</code>, <code>BarWidget.qml:338, 507-515</code></dd>
+<dt>Problem</dt><dd>Each pill owns its record reader, so Off providers have no data and refresh reaches into Repeater items. The visible-provider count is maintained by hand from six call sites.</dd>
+<dt>Direction</dt><dd>A non-visual records module produces snapshots; pills become views. Worth doing after cards 2 and 3.</dd></dl></div>
+
+<div class="card"><h2>Risk to check: refresh owner destroyed mid-run<span class="tag explore">Check</span></h2>
+<p>If the monitor whose widget started a refresh disappears during the run, its destruction only unregisters the widget (<code>BarWidget.qml:316</code>) and nothing clears <code>running</code>, so the shared state may stay busy until restart. A small item: release on destruction, with a test.</p></div>
+
+<div class="card"><h2>Kept as they are</h2><p><code>Refresh.js</code>, <code>RefreshState.js</code>, <code>Shortcut.js</code>, <code>BarClickTarget.qml</code>, <code>UpdateLabel.qml</code>, <code>PanelCursor.move</code>: deletion would spread their logic back into callers.</p></div>
+
+<div class="card"><h2>Top recommendation</h2><p>Order: <b>1</b> (keyboard model, fixes the bug class you saw) → <b>2 + 3</b> (one snapshot and rules module, which also fixes two open ideas) → <b>4</b> → <b>5</b>. Card 6 and the refresh-owner risk follow.</p>
+<p><b>Which of these would you like to explore?</b></p></div>
+</html>
