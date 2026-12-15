@@ -1,2 +1,1 @@
-1. 004-keyboard-panel
-2. 005-settings-file-access
+1. 006-refresh-feedback

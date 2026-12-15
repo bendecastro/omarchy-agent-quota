@@ -27,6 +27,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [006-refresh-feedback](1-ready/006-refresh-feedback.md) | ready | — | — | middle-click and the panel's refresh button give no visible response, so the owner could not tell whether a refresh ran; a refresh inside the 180-second floor… | 0/3 |
 
 - [Ideas](0-ideas.md): 7, last reviewed 2026-12-15
 - [Done](3-done/): 5
