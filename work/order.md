@@ -1,2 +1,9 @@
 1. 006-refresh-feedback
-2. 007-shortcut-row
+2. 008-cursor-rows-from-panel-data
+3. 007-shortcut-row
+4. 009-usage-snapshot
+5. 010-visibility-rules-module
+6. 011-settings-schema
+7. 012-shared-card-parts
+8. 013-records-reader
+9. 014-release-refresh-on-destroy
