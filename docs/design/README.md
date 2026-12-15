@@ -56,3 +56,5 @@ Each count must match its recorded baseline; unlisted files start at zero.
 Lower the count in the test when a hit disappears, removing zero entries; never raise it.
 Mark an exception on the same line with `// design-allow <rule>: <reason>`.
 These are single-line text searches, not a QML parser or a visual review.
+
+[SettingsLabels.test.mjs](../../SettingsLabels.test.mjs) checks [setting names](controls.md#setting-names): each `manifest.json` setting label and enum option label equals the Settings panel string in `i18n/en.json`.

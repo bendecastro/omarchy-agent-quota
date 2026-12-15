@@ -120,9 +120,18 @@
         "description": "When to show inline percentages on the bar (Auto: exhausted, far behind pace, weekly reset in < 24h, or 5-hour surplus in the last hour with weekly quota available and on pace or better)",
         "defaultValue": "auto",
         "options": [
-          "auto",
-          "off",
-          "on"
+          {
+            "value": "auto",
+            "label": "Auto"
+          },
+          {
+            "value": "off",
+            "label": "Off"
+          },
+          {
+            "value": "on",
+            "label": "On"
+          }
         ]
       },
       {
@@ -132,9 +141,18 @@
         "description": "When to show inline reset countdowns on the bar (Auto: exhausted, far behind pace, weekly reset in < 24h, or 5-hour surplus in the last hour with weekly quota available and on pace or better)",
         "defaultValue": "auto",
         "options": [
-          "auto",
-          "off",
-          "on"
+          {
+            "value": "auto",
+            "label": "Auto"
+          },
+          {
+            "value": "off",
+            "label": "Off"
+          },
+          {
+            "value": "on",
+            "label": "On"
+          }
         ]
       },
       {
@@ -144,8 +162,14 @@
         "description": "Place provider icon at the start of each pill or centered between 5-hour and weekly",
         "defaultValue": "center",
         "options": [
-          "left",
-          "center"
+          {
+            "value": "left",
+            "label": "Start"
+          },
+          {
+            "value": "center",
+            "label": "Center"
+          }
         ]
       },
       {
@@ -155,9 +179,18 @@
         "description": "On uses Percentages and Reset countdowns for this window. Bar only shows pace. Off hides the window.",
         "defaultValue": "full",
         "options": [
-          "off",
-          "bar",
-          "full"
+          {
+            "value": "off",
+            "label": "Off"
+          },
+          {
+            "value": "bar",
+            "label": "Bar only"
+          },
+          {
+            "value": "full",
+            "label": "On"
+          }
         ]
       },
       {

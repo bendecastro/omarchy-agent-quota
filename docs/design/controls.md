@@ -47,3 +47,8 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 - Reuse `ChoiceRow` for a label plus `ChoiceButtons`: 5-hour window, percentages, reset countdowns, and provider logo.
 - The provider row dims disabled providers and shows reorder buttons only for enabled providers with peers; unavailable directions are disabled and dimmed.
 - The `optionRow` delegate pairs a non-interactive `ToggleSwitch` with one full-row click target for pace bars and banked reset credits.
+
+## Setting names
+
+- A setting and each of its values has one user-facing name: the English string in `i18n/en.json` that the Settings panel shows. `manifest.json` uses the same `label`, and enum options are `{ value, label }` pairs so Omarchy never shows a stored value such as `full` or `left`. `SettingsLabels.test.mjs` enforces this.
+- Docs and replies name values by that label; a stored value appears only next to it, as in "On (`full`)", where someone needs it for `shell.json` or `omarchy bar set`.
