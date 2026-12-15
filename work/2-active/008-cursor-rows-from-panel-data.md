@@ -12,7 +12,7 @@ Dependencies: none new
 ## Steps
 
 - [x] Pure `PanelCursor.layout(state)` returning rows `[[{row, action, enabled, keepWhenDisabled}]]` from header, provider order, display options and fixed setting rows; move the up/down disabled exception onto a control property. Done when node tests cover nested rows, disabled arrows and option changes, watched failing first.
-- [ ] Pure reducer `PanelCursor.next(state, key)` owning row, action and column goal; `SettingsPopup.qml` keeps only the (row, action) → Item lookup for the focus ring. Remove the regex-sliced handler tests that the reducer tests replace. Done when `scripts/qml-test` and the node tests pass and the Overview tab behaviour is unchanged.
+- [x] Pure reducer `PanelCursor.next(state, key)` owning row, action and column goal; `SettingsPopup.qml` keeps only the (row, action) → Item lookup for the focus ring. Remove the regex-sliced handler tests that the reducer tests replace. Done when `scripts/qml-test` and the node tests pass and the Overview tab behaviour is unchanged.
 - [ ] Update `docs/design/controls.md` keyboard section. Done when it describes the data-built rows.
 
 ## Outcome

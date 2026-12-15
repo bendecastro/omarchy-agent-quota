@@ -19,25 +19,9 @@ function move(rows, current, dx, dy, goal, centerX) {
   return nearest
 }
 
-function rows(groups) {
-  var result = []
-  function visit(item) {
-    if ('cursorRow' in item && 'action' in item) {
-      if (!item.visible || (!item.enabled && item.action !== "up" && item.action !== "down")) return
-      var last = result[result.length - 1]
-      if (!last || last[0].cursorRow !== item.cursorRow) result.push([item])
-      else last.push(item)
-      return
-    }
-    for (var i = 0; i < item.children.length; i++) visit(item.children[i])
-  }
-  groups.forEach(visit)
-  return result
-}
-
 function target(rows, row, action) {
   if (!rows.length) return null
-  var line = rows.find(items => items[0].cursorRow === row) || rows[0]
+  var line = rows.find(items => items[0].row === row) || rows[0]
   return line.find(item => item.action === action) || line[0]
 }
 
@@ -56,7 +40,7 @@ function layout(state) {
   var result = [navigable([
     control('header', 'overview'), control('header', 'settings'), control('header', 'refresh', enabled.length > 0)
   ])]
-  if (state.activeTab !== "settings") return result
+  if (state.activeTab !== 'settings') return result
   for (var id of state.orderedProviders) {
     var index = enabled.indexOf(id)
     var arrows = index >= 0 && enabled.length > 1 ? [
@@ -68,4 +52,13 @@ function layout(state) {
   for (var setting of state.settings) result.push(choices(setting.row, setting.choices))
   result.push([control('editSettingsFile', 'edit')])
   return result
+}
+
+function next(state, key) {
+  if (key.row !== undefined) return { row: key.row, action: key.action, goal: null }
+  var cursor = state.cursor
+  var current = target(state.rows, cursor.row, cursor.action)
+  var goal = key.dy ? cursor.goal || { action: current.action, x: state.centerX && state.centerX(current) } : null
+  var item = move(state.rows, current, key.dx, key.dy, goal, state.centerX)
+  return { row: item.row, action: item.action, goal }
 }
