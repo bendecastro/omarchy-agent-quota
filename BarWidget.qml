@@ -170,16 +170,15 @@ BarWidget {
     if (RefreshState.shared.running) showRefresh(RefreshState.shared.feedback, true)
   }
   Component.onDestruction: {
-    RefreshState.widgets = RefreshState.widgets.filter(widget => widget !== root)
-    if (saveQueue.length && RefreshState.widgets.length) {
-      const writer = RefreshState.widgets[0]
-      writer.saveQueue = saveQueue
-      writer.flushSaveQueue()
+    const next = Refresh.detach(RefreshState.widgets, root, RefreshState.shared, refreshProcess.command, Date.now())
+    RefreshState.widgets = next.widgets
+    if (next.writer) {
+      next.writer.saveQueue = root.saveQueue
+      next.writer.flushSaveQueue()
     }
-    if (root.ownsRefresh) {
-      // Destroying the Process skips its stop handler. Treat the interrupted batch as failed.
+    if (next.released) {
       root.ownsRefresh = false
-      Refresh.release(RefreshState.shared, refreshProcess.command, root.beforeRefresh, {}, Date.now())
+      Object.assign(RefreshState.shared, next.released)
       RefreshState.publish()
     }
   }

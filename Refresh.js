@@ -56,3 +56,12 @@ function release(state, started, before, after, now) {
   }
   state.running = false
 }
+
+function detach(widgets, root, shared, started, now) {
+  const survivors = widgets.filter(widget => widget !== root)
+  const writer = root.saveQueue.length ? survivors[0] : undefined
+  // Destroying the Process skips its stop handler. Treat the interrupted batch as failed.
+  const released = root.ownsRefresh ? Object.assign({}, shared) : undefined
+  if (released) release(released, started, root.beforeRefresh, {}, now)
+  return { widgets: survivors, writer, released }
+}

@@ -22,7 +22,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `Shortcut.js` | panel shortcut discovery and free binding suggestion from Omarchy keybinding records |
 | `Usage.js` | schema 1 record to display payload, including freshness, window colours and balance steps |
 | `Visibility.js` | provider Auto rules, window details and pace gauge visibility |
-| `Refresh.js` | batch selection and per-agent retry delays for the shared updater |
+| `Refresh.js` | batch selection, retry delays and monitor removal hand-offs |
 | `RefreshState.js` | `.pragma library` state shared by the widget on every monitor: one update at a time, shared backoff |
 | `Pace.js` | pace label helper shared by QML and tests |
 | `Card.js` | shared card status, window pace, logo sizing and reset credit text |

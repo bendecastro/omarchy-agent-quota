@@ -95,18 +95,21 @@ test('only successful floor skips report fresh, including partial batches', () =
 })
 
 test('only destroying the refresh owner releases the batch and notifies surviving monitors', () => {
-  const qml = readFileSync(new URL('../../BarWidget.qml', import.meta.url), 'utf8')
-  const handler = qml.match(/^  Component\.onDestruction: (\{[\s\S]*?^  \}|.*)$/m)[1]
   const state = vm.createContext({})
   vm.runInContext(readFileSync(new URL('../../RefreshState.js', import.meta.url), 'utf8').replace('.pragma library', ''), state)
-  const owner = { ownsRefresh: true, beforeRefresh: missing }
-  const other = { ownsRefresh: false }
+  const owner = { ownsRefresh: true, saveQueue: [], beforeRefresh: missing }
+  const other = { ownsRefresh: false, saveQueue: [] }
   const survivor = { showRefresh(feedback, running) { this.feedback = feedback; this.running = running } }
   state.widgets.push(owner, other, survivor)
   const command = refresh.claim(state.shared, missing, now, false)
-  const destroy = root => vm.runInNewContext(handler, {
-    root, saveQueue: [], Refresh: refresh, RefreshState: state, refreshProcess: { command }, Date: { now: () => now }
-  })
+  const destroy = root => {
+    const next = refresh.detach(state.widgets, root, state.shared, command, now)
+    state.widgets = next.widgets
+    if (next.released) {
+      Object.assign(state.shared, next.released)
+      state.publish()
+    }
+  }
   destroy(other)
   assert.equal(state.shared.running, true)
   destroy(owner)
@@ -116,4 +119,16 @@ test('only destroying the refresh owner releases the batch and notifies survivin
   assert.equal(refresh.claim(state.shared, missing, now + 179999, true).length, 0)
   assert.equal(refresh.claim(state.shared, missing, now + 599999, false).length, 0)
   assert.ok(refresh.claim(state.shared, missing, now + 600000, false).includes('codex'))
+})
+
+test('only a pending save with a surviving monitor needs a new writer', () => {
+  const first = {}, second = {}
+  for (const survivors of [[], [first], [first, second]]) {
+    for (const saveQueue of [[], [{ key: 'providers' }]]) {
+      const root = { saveQueue, ownsRefresh: false }
+      const next = refresh.detach([root, ...survivors], root)
+      assert.deepEqual(next.widgets, survivors)
+      assert.equal(next.writer, saveQueue.length ? survivors[0] : undefined)
+    }
+  }
 })
