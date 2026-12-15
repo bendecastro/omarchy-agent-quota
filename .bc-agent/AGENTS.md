@@ -18,7 +18,7 @@ assuming a path, so change a path here when the project keeps something elsewher
 | ideas | `work/0-ideas.md` | undecided ideas and observations, one line each |
 | decisions | `docs/decisions/` | one numbered decision record per file |
 | research | `docs/research/` | one `<date>-<slug>/` folder per investigation |
-| glossary | `glossary.md` | canonical names for the project's domain concepts |
+| glossary | `docs/glossary.md` | canonical names for the project's domain concepts |
 | requirements | `docs/PRD.md` | product-level spec, created on first need; a feature's requirements live in its work item |
 | architecture | `ARCHITECTURE.md` | created on first need |
 | project-skills | `.agents/skills/` | created on first need; one `local-<name>/` folder per skill, with a README naming shared copies and how to refresh them |
@@ -282,7 +282,7 @@ Kind order: security, bug, build, tests, architecture, performance, *, docs, cho
 | Drop an item | Record why it was dropped and what remains in `## Outcome`, remove the `Held by:` line, then `git mv` it into the closing `YYYY-MM/` folder under `4-dropped/` and run `python3 .bc-agent/scripts/work_index.py`. Passing checks are not required. A worker in a worktree never moves an item. |
 | Make an architectural or hard-to-reverse choice | Add a numbered record under `docs/decisions/` from [templates/adr.md](templates/adr.md). |
 | Investigate something at length | Write it up in a dated folder under `docs/research/`. |
-| Sharpen domain vocabulary | Update `glossary.md`. |
+| Sharpen domain vocabulary | Update `docs/glossary.md`. |
 | Learn a recurring command | Add it to [references/commands.md](references/commands.md). |
 | Learn a durable fact with no better home | Append one to three lines to [log.md](log.md). |
 | Find a page that is wrong | Fix it in the same commit. Never leave a stale claim. |

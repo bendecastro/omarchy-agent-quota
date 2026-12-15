@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const cursor = vm.createContext({})
-vm.runInContext(readFileSync(new URL('./PanelCursor.js', import.meta.url), 'utf8'), cursor)
+vm.runInContext(readFileSync(new URL('../../PanelCursor.js', import.meta.url), 'utf8'), cursor)
 
 test('navigation wraps within a row and clamps the column on changing rows', () => {
   for (let width = 1; width <= 5; width++) {

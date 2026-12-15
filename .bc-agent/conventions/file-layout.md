@@ -26,7 +26,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `Card.js` | shared card status, window pace, logo sizing and reset credit text |
 | `i18n/en.json` | English strings |
 | `assets/*.svg` | provider logos |
-| `*.test.mjs` | `node:test` unit tests beside the file they cover |
+| `tests/unit/*.test.mjs` | `node:test` unit tests, one per covered file |
 | `scripts/check-privacy.mjs` | gate check for personal data and secrets in tracked files |
 | `scripts/gate` | full gate; `.github/workflows/gate.yml` runs it in CI |
 

@@ -35,13 +35,13 @@ const rules = [
   },
 ]
 
-const files = globSync('**/*.qml', { cwd: import.meta.dirname })
+const files = globSync('**/*.qml', { cwd: new URL('../../', import.meta.url) })
 for (const { name, pattern, reuse, baseline } of rules) {
   test(`QML design: ${name}`, () => {
     const hits = {}
     const exception = new RegExp(`//\\s*design-allow ${name}:\\s*\\S`)
     for (const file of files) {
-      const lines = readFileSync(new URL(file, import.meta.url), 'utf8').split('\n')
+      const lines = readFileSync(new URL('../../' + file, import.meta.url), 'utf8').split('\n')
       for (const line of lines) {
         if (exception.test(line)) continue
         const matches = line.split('//', 1)[0].match(pattern)

@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 // Run the QML JavaScript without starting Quickshell or polling live providers.
-const source = readFileSync(new URL('./ProviderItem.qml', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../../ProviderItem.qml', import.meta.url), 'utf8')
 function provider() {
   const root = vm.createContext({ provider: 'codex', shown: true, snapshotChanged() {} })
   root.root = root
   root.Usage = vm.createContext({})
-  vm.runInContext(readFileSync(new URL('./Usage.js', import.meta.url), 'utf8'), root.Usage)
+  vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8'), root.Usage)
   const methods = source.match(/^  function \w+\(.*?\) \{[^]*?^  }/gm)
   vm.runInContext(methods.join('\n'), root)
   return root
@@ -29,7 +29,7 @@ test('pill reads limitsFetchedAt independently of updatedAt and clears it on rea
 
 test('forwarded pill presses toggle Overview, switch tabs and refresh without closing', () => {
   const item = provider()
-  const widget = readFileSync(new URL('./BarWidget.qml', import.meta.url), 'utf8')
+  const widget = readFileSync(new URL('../../BarWidget.qml', import.meta.url), 'utf8')
   const popup = vm.createContext({ popupOpen: true, popupTab: 'overview', closeHoverCard() {} })
   vm.runInContext(widget.match(/^  function handleOpenPopup[^]*?^  }/m)[0], popup)
   let refreshes = 0

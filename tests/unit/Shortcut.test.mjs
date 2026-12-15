@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const shortcut = vm.createContext({})
-vm.runInContext(readFileSync(new URL('./Shortcut.js', import.meta.url), 'utf8'), shortcut)
+vm.runInContext(readFileSync(new URL('../../Shortcut.js', import.meta.url), 'utf8'), shortcut)
 const command = 'omarchy-shell shell toggle bc.agent-quota'
 const row = (keys, arg) => `${keys}     → Sample action\texec\t${arg}\n`
 

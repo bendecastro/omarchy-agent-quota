@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 // The plugin's own Settings panel and Omarchy's generic widget settings (built
 // from manifest.json) must name every setting and value the same way, so a
 // user never sees "full" in one place and "On" in the other.
-const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'))
-const en = JSON.parse(readFileSync(new URL('./i18n/en.json', import.meta.url), 'utf8'))
+const manifest = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url), 'utf8'))
+const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
 const valueKey = { numberMode: 'mode', countdownMode: 'mode', sessionMode: 'session', iconPosition: 'iconPosition' }
 
 for (const entry of manifest.barWidget.schema) {

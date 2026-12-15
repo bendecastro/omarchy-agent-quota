@@ -16,4 +16,4 @@ Pace is the percentage of quota left minus the percentage of time left in the wi
 - Fixed low-quota alerts (25% left). Rejected: they ignore the time remaining.
 
 ## Consequences
-Pace needs a known reset time and fresh data; without them no step is shown. Colours carry meaning (see [glossary](../../glossary.md)), so remaining-quota colour must not be confused with pace colour.
+Pace needs a known reset time and fresh data; without them no step is shown. Colours carry meaning (see [glossary](../glossary.md)), so remaining-quota colour must not be confused with pace colour.

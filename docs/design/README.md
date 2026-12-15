@@ -44,8 +44,8 @@ or any case listed under **Stricter ask-cases**; never for taste calls.
 
 ## Checks
 
-Run `node --test Design.test.mjs` (also in the gate's unit stage).
-[Design.test.mjs](../../Design.test.mjs) counts these patterns per QML file:
+Run `node --test tests/unit/Design.test.mjs` (also in the gate's unit stage).
+[Design.test.mjs](../../tests/unit/Design.test.mjs) counts these patterns per QML file:
 
 - [shell-controls](controls.md#shell-controls): `QtQuick.Controls` imports.
 - [pointer-actions](controls.md#pointer-actions): `MouseArea {` declarations.
@@ -57,4 +57,4 @@ Lower the count in the test when a hit disappears, removing zero entries; never 
 Mark an exception on the same line with `// design-allow <rule>: <reason>`.
 These are single-line text searches, not a QML parser or a visual review.
 
-[SettingsLabels.test.mjs](../../SettingsLabels.test.mjs) checks [setting names](controls.md#setting-names): each `manifest.json` setting label and enum option label equals the Settings panel string in `i18n/en.json`.
+[SettingsLabels.test.mjs](../../tests/unit/SettingsLabels.test.mjs) checks [setting names](controls.md#setting-names): each `manifest.json` setting label and enum option label equals the Settings panel string in `i18n/en.json`.

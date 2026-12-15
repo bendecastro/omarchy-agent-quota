@@ -37,7 +37,7 @@ Write project-specific notes outside the markers; the script keeps them.
 | 8 | [011-settings-schema](1-ready/011-settings-schema.md) | ready | — | — | each setting is handled in several places: 8 local copies, 4 near-identical readers, 6 handlers, defaults in three places that disagree, legacy keys, and 9 pro… | 0/3 |
 | 9 | [013-records-reader](1-ready/013-records-reader.md) | ready | [009-usage-snapshot](2-active/009-usage-snapshot.md), [010-visibility-rules-module](2-active/010-visibility-rules-module.md) | — | each pill owns its record reader, so Off providers have no data, refresh reaches into Repeater items, and the visible-provider count is kept by hand from six c… | 0/2 |
 
-- [Ideas](0-ideas.md): 5, last reviewed 2026-12-15
+- [Ideas](0-ideas.md): 4, last reviewed 2026-12-15
 - [Done](3-done/): 5
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->

@@ -16,12 +16,12 @@ Why: each full run costs minutes and parallel workers multiply it; the full gate
 the integrated tree.
 
 ```sh
-node --test Refresh.test.mjs       # batch selection, retry delays and manual refresh floor
-node --test Usage.test.mjs         # made-up Omarchy records, balance thresholds and freshness
-node --test Privacy.test.mjs       # planted values in a disposable Git repository
+node --test tests/unit/Refresh.test.mjs       # batch selection, retry delays and manual refresh floor
+node --test tests/unit/Usage.test.mjs         # made-up Omarchy records, balance thresholds and freshness
+node --test tests/unit/Privacy.test.mjs       # planted values in a disposable Git repository
 node scripts/check-privacy.mjs    # tracked working-tree files; reports locations, not values
-node --test ProviderItem.test.mjs   # ProviderItem.qml: auto/visibility, pace, nudges
-node --test SettingsPopup.test.mjs  # SettingsPopup.qml, HoverCard.qml, Pace.js, i18n labels
+node --test tests/unit/ProviderItem.test.mjs   # ProviderItem.qml: auto/visibility, pace, nudges
+node --test tests/unit/SettingsPopup.test.mjs  # SettingsPopup.qml, HoverCard.qml, Pace.js, i18n labels
 scripts/qml-test                  # SettingsPopup keyboard navigation on Omarchy
 ```
 

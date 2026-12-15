@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const usage = vm.createContext({})
-vm.runInContext(readFileSync(new URL('./Usage.js', import.meta.url), 'utf8'), usage)
+vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8'), usage)
 const now = Date.UTC(2026, 0, 1, 12)
 const hour = 3600000
 const after = hours => new Date(now + hours * hour).toISOString()

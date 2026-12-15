@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const refresh = vm.createContext({})
-vm.runInContext(readFileSync(new URL("./Refresh.js", import.meta.url), "utf8"), refresh)
+vm.runInContext(readFileSync(new URL("../../Refresh.js", import.meta.url), "utf8"), refresh)
 const now = 10000000
 const missing = { codex: {} }
 const fresh = { codex: { limitsFetchedAt: now } }
@@ -95,10 +95,10 @@ test('only successful floor skips report fresh, including partial batches', () =
 })
 
 test('only destroying the refresh owner releases the batch and notifies surviving monitors', () => {
-  const qml = readFileSync(new URL('./BarWidget.qml', import.meta.url), 'utf8')
+  const qml = readFileSync(new URL('../../BarWidget.qml', import.meta.url), 'utf8')
   const handler = qml.match(/^  Component\.onDestruction: (\{[\s\S]*?^  \}|.*)$/m)[1]
   const state = vm.createContext({})
-  vm.runInContext(readFileSync(new URL('./RefreshState.js', import.meta.url), 'utf8').replace('.pragma library', ''), state)
+  vm.runInContext(readFileSync(new URL('../../RefreshState.js', import.meta.url), 'utf8').replace('.pragma library', ''), state)
   const owner = { ownsRefresh: true, beforeRefresh: missing }
   const other = { ownsRefresh: false }
   const survivor = { showRefresh(feedback, running) { this.feedback = feedback; this.running = running } }

@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const card = vm.createContext({})
-vm.runInContext(readFileSync(new URL('./Card.js', import.meta.url), 'utf8'), card)
-const english = JSON.parse(readFileSync(new URL('./i18n/en.json', import.meta.url), 'utf8'))
+vm.runInContext(readFileSync(new URL('../../Card.js', import.meta.url), 'utf8'), card)
+const english = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
 const t = key => english[key]
 
 test('empty cards use the final nonblank tooltip line or the empty message', () => {

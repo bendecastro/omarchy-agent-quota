@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
-const source = readFileSync(new URL('./SettingsPopup.qml', import.meta.url), 'utf8')
-const english = JSON.parse(readFileSync(new URL('./i18n/en.json', import.meta.url), 'utf8'))
+const source = readFileSync(new URL('../../SettingsPopup.qml', import.meta.url), 'utf8')
+const english = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
 
 const Pace = vm.createContext({})
-vm.runInContext(readFileSync(new URL('./Pace.js', import.meta.url), 'utf8'), Pace)
-const hover = readFileSync(new URL('./HoverCard.qml', import.meta.url), 'utf8')
+vm.runInContext(readFileSync(new URL('../../Pace.js', import.meta.url), 'utf8'), Pace)
+const hover = readFileSync(new URL('../../HoverCard.qml', import.meta.url), 'utf8')
 
 test('Overview and hover omit numeric pace and hourly rates', () => {
   assert.doesNotMatch(hover + source, /deltaPercent|affordablePerHour|fairSharePerHour|%\/h/)

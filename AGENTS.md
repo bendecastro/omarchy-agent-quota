@@ -7,7 +7,7 @@ and the work-item rules; pick further context with `.bc-agent/map.md`.
 
 - `work/` — what is planned, active, done and dropped. The folder an item sits in is its status.
 - `docs/decisions/`, `docs/research/` — decision records and investigations.
-- `glossary.md` — the project's vocabulary. Use its terms in code, issues and docs.
+- `docs/glossary.md` — the project's vocabulary. Use its terms in code, issues and docs.
 - `.bc-agent/` — agent mechanics only: instructions, conventions, references, templates, scripts, log.
 
 ## Planning loop trigger

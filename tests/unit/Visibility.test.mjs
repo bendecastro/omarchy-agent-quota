@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const Visibility = vm.createContext({})
-vm.runInContext(readFileSync(new URL('./Visibility.js', import.meta.url), 'utf8'), Visibility)
+vm.runInContext(readFileSync(new URL('../../Visibility.js', import.meta.url), 'utf8'), Visibility)
 const Usage = vm.createContext({})
-vm.runInContext(readFileSync(new URL('./Usage.js', import.meta.url), 'utf8'), Usage)
+vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8'), Usage)
 const now = Date.UTC(2026, 0, 1)
 const settings = { autoMode: true, sessionMode: 'full', showPace: true, numberMode: 'auto', countdownMode: 'auto' }
 const steps = [null, -2, -1, 0, 1, 2]

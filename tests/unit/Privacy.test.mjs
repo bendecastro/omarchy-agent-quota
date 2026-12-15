@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const check = fileURLToPath(new URL('./scripts/check-privacy.mjs', import.meta.url))
+const check = fileURLToPath(new URL('../../scripts/check-privacy.mjs', import.meta.url))
 
 test('privacy check rejects planted values in tracked files without printing them', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'quota-privacy-'))
