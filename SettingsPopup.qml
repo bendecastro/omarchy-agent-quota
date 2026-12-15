@@ -35,32 +35,6 @@ KeyboardPanel {
   signal setSessionMode(string mode)
   signal refreshAll()
 
-  component MiniPaceGauge: Column {
-    id: miniGauge
-    property var pace: null
-    width: 10
-    spacing: 1
-
-    Repeater {
-      model: 5
-      delegate: Rectangle {
-        required property int index
-        readonly property int step: miniGauge.pace ? miniGauge.pace.balanceStep : 0
-        readonly property bool filled: miniGauge.pace !== null && (
-          step > 0 ? (index <= 2 && index >= 2 - step)
-          : step < 0 ? (index >= 2 && index <= 2 - step)
-          : (index === 2)
-        )
-        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-        width: filled ? (6 + Math.abs(index - 2) * 2) : 3
-        height: 1.5
-        radius: 1
-        color: filled ? miniGauge.pace.color : Commons.Color.popups.text
-        opacity: filled ? 1 : 0.22
-      }
-    }
-  }
-
   readonly property var orderedProviders: {
     var list = []
     var enabled = Array.isArray(enabledProviders) ? enabledProviders : []
@@ -496,7 +470,9 @@ KeyboardPanel {
                   font.pixelSize: Style.font.caption
                 }
 
-                MiniPaceGauge {
+                PaceGauge {
+                  size: PaceGauge.Card
+                  fallbackColor: Commons.Color.popups.text
                   visible: winRow.winPace !== null
                   anchors.verticalCenter: parent.verticalCenter
                   pace: winRow.winPace

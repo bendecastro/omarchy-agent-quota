@@ -13,6 +13,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `BarWidget.qml` | entry point: reads settings, lays out provider pills, batches limits updates, saves settings via `omarchy-bar set` |
 | `ProviderItem.qml` | one provider pill: watches the Omarchy usage file, auto-show rules |
 | `HoverCard.qml` | hover details card |
+| `PaceGauge.qml` | five-segment pace indicator for pills and cards |
 | `SettingsPopup.qml` | keyboard and pointer panel: Overview and Settings tabs |
 | `PanelCursor.js` | panel control rows, cursor movement and target resolution |
 | `Shortcut.js` | panel shortcut discovery and free binding suggestion from Omarchy keybinding records |

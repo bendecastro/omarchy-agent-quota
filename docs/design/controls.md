@@ -54,8 +54,7 @@ Both show a secondary `UpdateLabel` per provider using `limitsFetchedAt` and cou
 
 ## Pace gauges
 
-Reuse `PaceGauge` in ProviderItem or the local `MiniPaceGauge` in each popup instead of defining another pace gauge.
-These are inline components, not exported controls: the two popup definitions are separate copies.
+Reuse [PaceGauge.qml](../../PaceGauge.qml) with the default `PaceGauge.Pill` size on the bar and `PaceGauge.Card` in both popups.
 Each draws five segments from the centre toward the top for surplus and bottom for deficit; the popup variant is smaller.
 
 ## Settings choices
