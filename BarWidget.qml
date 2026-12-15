@@ -9,7 +9,7 @@ import qs.Ui
 
 BarWidget {
   id: root
-  moduleName: "agent-quota"
+  moduleName: "bc.agent-quota"
 
   readonly property var supportedProviders: ["codex", "claude", "gemini", "grok", "muse"]
   readonly property var defaultProviders: ["codex", "claude", "gemini", "muse"]
@@ -236,7 +236,7 @@ BarWidget {
     var next = saveQueue.slice()
     var item = next.shift()
     saveQueue = next
-    saveProcess.command = ["omarchy-bar", "set", "agent-quota", item.key, JSON.stringify(item.value), "--json"]
+    saveProcess.command = ["omarchy-bar", "set", "bc.agent-quota", item.key, JSON.stringify(item.value), "--json"]
     saveProcess.running = true
   }
 

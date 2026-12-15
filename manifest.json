@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "id": "agent-quota",
-  "name": "Agent Quota",
+  "id": "bc.agent-quota",
+  "name": "BC Agent Quota",
   "version": "2.8.0",
   "author": "Agent Quota contributors",
   "description": "AI subscription quota, reset countdowns, and weekly pace",
@@ -12,7 +12,7 @@
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Agent Quota",
+    "displayName": "BC Agent Quota",
     "description": "AI subscription quota, reset countdowns, and weekly pace",
     "category": "Status",
     "allowMultiple": false,
