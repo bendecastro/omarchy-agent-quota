@@ -13,6 +13,7 @@ if the order has an error it cannot fix. With no order file it reports a no-op.
 After placement, run without flags to regenerate work/README.md before --check.
 --ideas-reminder prints a due reminder at most once a week and never affects --check.
 
+Shelved items are open dependencies, listed separately and never ranked or placed.
 Every open item needs `Blocked by:` with full item names (`012-search-ranking`,
 comma-separated) or `nothing`. A `Stage:` line is optional; an unknown stage
 is an error. `Kind:`, `Needs owner:` and `Changes UI:` are optional free text.
@@ -24,16 +25,16 @@ For a loose archived item, `--check` suggests the closing month from Git when av
 Unknown names, dropped blockers, self-blocks and cycles among open items
 are errors. A blocker in `3-done/` is satisfied.
 
-The optional work/order.md is the owner's ranking of open items, top first, as
+The optional work/order.md is the owner's ranking of unshelved open items, top first, as
 a numbered list (`1. 012-search-ranking`, ASCII digits); other lines are ignored.
 Lines end at \r\n, \r or \n; whitespace in a line is space or tab only.
 Names in 3-done/ or 4-dropped/ (or their month folders) are skipped unless an
 open item has the same name; an unknown or repeated name is an error.
 Without the file there is no owner order; the four tiers below still apply.
-Unlisted blockers do not inherit a listed item’s rank; dashboard-written orders list every open item, so this
+Unlisted blockers do not inherit a listed item’s rank; dashboard-written orders list every unshelved open item, so this
 only affects hand-written partial lists.
 
-The table is a topological order of the open items: an item never precedes an
+The table is a topological order of the open items with shelved rows omitted: an item never precedes an
 open item it is transitively blocked by. Among the items available at each
 point it picks by four hard tiers: active items, then items that an active item is (transitively)
 blocked by, then ready items without an open draft-tier transitive blocker,
@@ -89,7 +90,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-OPEN_FOLDERS = ("1-planned", "1-drafts", "1-ready", "2-active")
+OPEN_FOLDERS = ("1-planned", "1-shelved", "1-drafts", "1-ready", "2-active")
 READY_LINE = re.compile(r"^Ready for agent:[^\n]*$", re.M | re.I)
 LEGACY_READY = re.compile(r"^Ready for agent:[ \t]*yes[ \t]*$", re.M | re.I)
 DEFAULT_STAGES = ("now", "next", "later", "unscheduled")
@@ -470,7 +471,7 @@ def closed_names(work: Path) -> dict[str, str]:
     return names
 
 
-def read_owner_order(work: Path, open_items: dict | set, closed: dict[str, str]) -> tuple[dict[str, int], list[str]]:
+def read_owner_order(work: Path, open_items: dict, closed: dict[str, str]) -> tuple[dict[str, int], list[str]]:
     """Rank of each open item listed in work/order.md, plus errors for unknown or repeated names."""
     path = work / "order.md"
     if not path.is_file():
@@ -478,7 +479,7 @@ def read_owner_order(work: Path, open_items: dict | set, closed: dict[str, str])
     return parse_owner_order(read_text(path), open_items, closed)
 
 
-def parse_owner_order(text: str, open_items: dict | set, closed: dict[str, str]) -> tuple[dict[str, int], list[str]]:
+def parse_owner_order(text: str, open_items: dict, closed: dict[str, str]) -> tuple[dict[str, int], list[str]]:
     rank: dict[str, int] = {}
     seen: set[str] = set()
     errors = []
@@ -493,7 +494,9 @@ def parse_owner_order(text: str, open_items: dict | set, closed: dict[str, str])
             errors.append(f"order.md: names {name} more than once")
             continue
         seen.add(name)
-        if name in open_items:
+        if name in open_items and open_items[name]["folder"] == "shelved":
+            errors.append(f"order.md: lists shelved item {name}; reconcile its location before editing the order")
+        elif name in open_items:
             rank[name] = len(rank)
         elif name not in closed:
             errors.append(f"order.md: names unknown item {name}")
@@ -586,6 +589,9 @@ def order_items(work: Path, items: list[dict], stages: tuple[str, ...],
 
     def key(n: str) -> tuple:
         i = open_items[n]
+        # Visit hidden prerequisites immediately so they cannot delay a listed row behind its peers.
+        if i["folder"] == "shelved":
+            return (-1, item_sort_key(n))
         tier = tiers[n]
         replan_rank, k_rank, s_rank = placement_key(i, tier, stages, kind_bands)
         return (tier, rank.get(n, float("inf")), replan_rank, k_rank, bool(waits[n]), -len(reachable(dependents, n)), s_rank, item_sort_key(n))
@@ -638,7 +644,7 @@ def table_order(work: Path, stages: tuple[str, ...], kind_bands: tuple[frozenset
         except StageError as error:
             errors.append(str(error))
     if errors:
-        open_names = {n.removesuffix(".md") for f, n in open_item_locations(work)}
+        open_names = {n.removesuffix(".md"): {"folder": folder_label(f)} for f, n in open_item_locations(work)}
         errors += read_owner_order(work, open_names, closed_names(work))[1]
         raise WorkIndexError("\n".join(errors))
     return order_items(work, items, stages, kind_bands)
@@ -646,7 +652,11 @@ def table_order(work: Path, stages: tuple[str, ...], kind_bands: tuple[frozenset
 
 def build_block(work: Path, stages: tuple[str, ...],
                 kind_bands: tuple[frozenset[str], ...] = DEFAULT_KIND_BANDS) -> str:
-    items = table_order(work, stages, kind_bands)
+    rows = table_order(work, stages, kind_bands)
+    items = [i for i in rows if i["folder"] != "shelved"]
+    shelf = [i for i in rows if i["folder"] == "shelved"]
+    listing = [f"- [Shelved](1-shelved/): {len(shelf)}"] if shelf else []
+    listing.extend(f"  - [{i['name']}]({i['path']})" for i in shelf)
     done = sum(len(entries(work, f)) for f in archive_folders(work, "3-done"))
     dropped = sum(len(entries(work, f)) for f in archive_folders(work, "4-dropped"))
     ideas_path = work / "0-ideas.md"
@@ -665,6 +675,7 @@ def build_block(work: Path, stages: tuple[str, ...],
           for n, i in enumerate(items, 1)),
         "",
         f"- [Ideas](0-ideas.md): {count}, {review_fact}",
+        *listing,
         f"- [Done](3-done/): {done}",
         f"- [Dropped](4-dropped/): {dropped}",
         END,
@@ -727,7 +738,7 @@ def owner_order_plan(work: Path, text: str, stages: tuple[str, ...],
         return False
 
     listed = sorted(rank, key=rank.get)
-    missing = set(items) - set(rank)
+    missing = {n for n, item in items.items() if item["folder"] != "shelved"} - set(rank)
     wrong_tier = set(out_of_tier_items(listed, items, tiers, waits))
     placed = [m for m in listed if m not in wrong_tier]
     to_place = missing | wrong_tier
@@ -798,6 +809,8 @@ def place_owner_order(work: Path, stages: tuple[str, ...], kind_bands: tuple[fro
         return
     text = path.read_bytes().decode("utf-8")
     placements, errors = owner_order_plan(work, text, stages, kind_bands)
+    if entries(work, "1-shelved"):
+        errors += duplicate_item_number_errors(work)
     if errors:
         raise WorkIndexError("\n".join(errors))
     if not placements:
@@ -925,7 +938,7 @@ def step_record_warnings(steps_by_path: dict[str, list[dict]], closeout: bool) -
     return warnings
 
 
-LIFECYCLE = re.compile(r"(?:^|/)(1-(?:planned|drafts|ready)|2-active|3-done|4-dropped)/")
+LIFECYCLE = re.compile(r"(?:^|/)(1-(?:planned|shelved|drafts|ready)|2-active|3-done|4-dropped)/")
 
 
 def step_key(line: str) -> str | None:
@@ -1222,7 +1235,7 @@ def item_header_findings(work: Path) -> tuple[list[Finding], list[tuple[str, str
 
 def local_state(folder: str, text: str) -> str:
     label = folder_label(folder)
-    if label in ("done", "dropped"):
+    if label in ("shelved", "done", "dropped"):
         return label
     if re.search(r"^Waiting on owner:", text, re.M):
         return "waiting-on-owner"
@@ -1318,9 +1331,9 @@ def print_ideas_reminder(work: Path) -> None:
 
 def open_work_data(work: Path, items: list[dict], stages: tuple[str, ...]) -> tuple[str, str] | None:
     open_items = [item for item in items if item["folder"] not in ("done", "dropped")]
-    open_names = {item["name"] for item in open_items}
+    open_names = {item["name"]: item for item in open_items}
     closed = closed_names(work)
-    done_names = {name for name, folder in closed.items() if folder == "3-done"} - open_names
+    done_names = {name for name, folder in closed.items() if folder == "3-done"} - open_names.keys()
     try:
         order, _ = read_owner_order(work, open_names, closed)
     except (OSError, UnicodeDecodeError):
@@ -1333,6 +1346,7 @@ def open_work_data(work: Path, items: list[dict], stages: tuple[str, ...]) -> tu
         else:
             try:
                 rows = table_order(work, stages, read_kind_order(work.resolve().parent))
+                rows = [row for row in rows if row["folder"] != "shelved"]
                 ranks = {item["name"]: rank for rank, item in enumerate(rows, 1)}
             except (WorkIndexError, OSError, UnicodeDecodeError, RecursionError) as error:
                 ordering_error = ("README.md", str(error))
@@ -1370,13 +1384,18 @@ def work_data(work: Path, stages: tuple[str, ...], policy: CloseoutPolicy | None
     if ordering_error is not None:
         errors.append(ordering_error)
     steps_by_path = {item["path"]: item["steps"] for item in items}
+    version = JSON_FORMAT_VERSION if uses_new_layout(work) else 1
+    if any(item["folder"] == "shelved" or item["state"] == "shelved" or
+           any(event.get(key) == "shelved" for event in item["history"] for key in ("folder", "from", "to"))
+           for item in items):
+        version = 3
     warnings += held_by_warnings(work) + step_record_warnings(steps_by_path, closeout) + spent_warnings(work)
     if policy and not no_history:
         warnings += close_now_warnings(work, policy, steps_by_path)
     return {
         "warnings": ([{"path": w.path, "message": w.message, "severity": "warning"} for w in warnings]
                      + [{"path": path, "message": message, "severity": "error"} for path, message in errors]),
-        "format_version": JSON_FORMAT_VERSION if uses_new_layout(work) else 1,
+        "format_version": version,
         "stages": list(stages), "items": items,
         "ideas": {"count": len(ideas), "items": ideas, "last_reviewed": reviewed.isoformat() if reviewed else None,
                   "review_due": ideas_review_due(len(ideas), reviewed, reviewed_count, date.today())},
