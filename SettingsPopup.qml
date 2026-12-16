@@ -338,7 +338,6 @@ KeyboardPanel {
           }
 
           UpdateLabel {
-            id: updated
             strings: root.strings
             snapshot: overviewCard.snap
             feedback: root.refreshFeedback
@@ -352,20 +351,7 @@ KeyboardPanel {
               required property var modelData
               readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData)
               width: overviewCard.width
-              height: 18 + explanation.implicitHeight
-
-              Text {
-                id: explanation
-                y: 18
-                width: winRow.width
-                leftPadding: 23
-                textFormat: Text.PlainText
-                text: Card.why(overviewCard.snap, winRow.modelData, overviewCard.snap.authHelpText ? updated.age : "", root.t)
-                wrapMode: Text.WordWrap
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-              }
+              height: 18
 
               Text {
                 anchors.left: parent.left

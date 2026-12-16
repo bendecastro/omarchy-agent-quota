@@ -195,7 +195,6 @@ test('either Codex window can drive the gauge without changing the other row', (
       const urgent = window.left === 10
       assert.equal(showNumber, urgent)
       assert.equal(Card.paceForWindow(snap, window).balanceStep, urgent ? -2 : 0)
-      assert.equal(!!Card.why(snap, window, '', () => 'Slow down'), urgent)
     }
   }
 })

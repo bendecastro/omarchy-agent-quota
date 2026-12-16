@@ -42,22 +42,21 @@ test('reset credit text includes expiry only when supplied and translates both p
   assert.equal(card.resetCreditsText(credits, (_, fallback) => fallback).join(''), '⟳2 available · expires in 3d4h')
 })
 
-for (const [reason, expected] of Object.entries({
-  mild: 'On course to run out a little before the reset. Ease off.',
-  severe: 'On course to run out well before the reset. Slow down or switch.',
-  cooked: 'Used up. Back at 15:55.',
-  hoarding: 'Well ahead of even use. Spend more or it goes unused.',
-  nudge: 'Resets within the hour with quota left, and the week can take it.',
-  lastDay: 'Resets within a day with quota left. Use it before then.',
-  stale: 'No fresh reading for 42m. Last known: 37% left. Middle-click to refresh.',
-})) test(`why: ${reason}`, () => {
+test('healthy windows omit pace-advice lines while stale readings explain refresh', () => {
   const win = { label: 'Weekly', left: 37, resetAtText: '15:55' }
-  const snap = { windows: [win], stale: reason === 'stale', pillLayout: { reason, driver: win } }
-  assert.equal(card.why(snap, win, '42m', t), 'Weekly: ' + expected)
+  for (const reason of ['', 'mild', 'severe', 'cooked', 'hoarding', 'nudge', 'lastDay']) {
+    const snap = { windows: [win], pillLayout: { reason, driver: win } }
+    assert.equal(card.why(snap, win, '42m', t), '')
+  }
+  const staleSnap = { windows: [win], stale: true, pillLayout: { reason: 'stale', driver: win } }
+  assert.equal(card.why(staleSnap, win, '42m', t), 'Weekly: No fresh reading for 42m. Last known: 37% left. Middle-click to refresh.')
 })
 
-test('failed reading offers retry instead of a balance', () => {
+test('failed and stale summaries prefer collector advice over retry fallback', () => {
   assert.equal(card.statusSummary({ failed: true }, t), 'Could not read usage. Middle-click to retry.')
+  assert.equal(card.statusSummary({ stale: true }, t), 'Middle-click to refresh.')
+  assert.equal(card.statusSummary({ failed: true, authHelpText: 'Open the provider app.' }, t), 'Open the provider app.')
+  assert.equal(card.statusSummary({ stale: true, authHelpText: 'Open the provider app.' }, t), 'Open the provider app.')
 })
 
 test('failed refresh explains retry only under the first last-known window', () => {

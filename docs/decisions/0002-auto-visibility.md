@@ -26,4 +26,4 @@ Provider visibility and detail visibility are separate. Each provider is On, Aut
 - Two-row or auto-adaptive bar layouts for overflow. Rejected in favour of the compact bar plus click overview.
 
 ## Consequences
-Auto providers are still polled and still listed in the Overview. "Setup" means no cached data, not necessarily a missing login; stale and error states are distinct and must surface. Hover and Overview explain the reveal in plain words, prioritising exhaustion and deficits over reminders to spend. For stale or failed Auto readings, only hover shows last-known balances with their age. Invalid or unsupported records show their own diagnostic instead of a retry prompt.
+Auto providers are still polled and still listed in the Overview. "Setup" means no cached data, not necessarily a missing login; stale and error states are distinct and must surface. For stale or failed Auto readings, only hover shows last-known balances with their age and advice. Invalid or unsupported records show their own diagnostic instead of a retry prompt.

@@ -34,7 +34,7 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
   24 hours, an idle active subscription except Muse, or a 5-hour surplus in the last hour
   while the week is on pace). Rules in [ADR 0002](decisions/0002-auto-visibility.md).
   A mild deficit alone shows a compact gauge. Stale and failed readings show a warning-colour
-  question mark instead of balances. Hover and Overview explain the reason for the reveal.
+  question mark instead of balances; hover explains the stale or failed reading.
 - Hover card with details; click opens an Overview, right-click opens Settings.
 - Shows a setup indicator (On mode) for a provider with no cached data yet, and marks stale or
   unavailable data instead of showing old numbers as current. A failed refresh keeps the last

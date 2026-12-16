@@ -1,6 +1,6 @@
 function statusSummary(snap, t) {
-  if (snap?.failed) return t('why.failed', 'Could not read usage. Middle-click to retry.')
-  if (snap?.stale) return t('why.refresh', 'Middle-click to refresh.')
+  if (snap?.failed) return snap.authHelpText || t('why.failed', 'Could not read usage. Middle-click to retry.')
+  if (snap?.stale) return snap.authHelpText || t('why.refresh', 'Middle-click to refresh.')
   const tooltip = snap && snap.tooltip ? snap.tooltip.trim() : ''
   return tooltip ? tooltip.slice(tooltip.lastIndexOf('\n') + 1).trim() : t('overview.empty', 'No quota data yet')
 }
@@ -24,13 +24,11 @@ function resetCreditsText(credits, t) {
 }
 
 function why(snap, win, age, t) {
-  const layout = snap.pillLayout
-  const driver = snap.failed || snap.stale ? snap.windows[0] : layout?.driver
+  if (!snap || (!snap.failed && !snap.stale)) return ''
+  const driver = snap.windows[0]
   if (!driver || driver.kind !== win.kind || driver.index !== win.index) return ''
-  const reason = snap.failed ? 'failed' : snap.stale ? 'stale' : layout.reason
-  let line = t('why.' + reason, '')
-  if (reason === 'cooked') line = win.resetAtText ? line.replace('%1', win.resetAtText) : t('why.usedUp', 'Used up.')
-  if (reason === 'stale' || (reason === 'failed' && snap.authHelpText)) {
+  let line = snap.failed && !snap.authHelpText ? t('why.failed', 'Could not read usage. Middle-click to retry.') : ''
+  if (!line) {
     const advice = snap.authHelpText || t('why.refresh', 'Middle-click to refresh.')
     line = age ? t('why.stale', '').replace('%1', age).replace('%2', win.left + '%') + ' ' + advice : advice
   }
