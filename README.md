@@ -26,14 +26,17 @@ Vibecoding brings back the logo and gauge. A **?** means the reading is stale or
 
 Omarchy reads Claude limits with the access token that Claude Code keeps in `~/.claude/.credentials.json`. The token lasts about eight hours, and only Claude Code renews it, by making a request. If you mostly use another tool, the token lapses and Claude turns stale. The hover card then says *Start Claude Code to refresh it*. Do that: start `claude`, send any prompt and quit. The next refresh gets live numbers.
 
-To keep it fresh without thinking about it, you can schedule a tiny prompt yourself. Each run spends a little of your Claude quota, so this is opt-in and the plugin never does it for you. A script for an hourly systemd user timer, which renews only when less than two hours remain:
+To keep it fresh without thinking about it, you can schedule a tiny prompt yourself. Each run spends a little of your Claude quota, so this is opt-in and the plugin never does it for you. Claude Code refreshes its token only within five minutes of expiry, so run a 4-minute systemd user timer and check a 4-minute margin, exiting early if the sign-in itself has ended:
 
 ```sh
 #!/usr/bin/env bash
 set -euo pipefail
 creds="$HOME/.claude/.credentials.json"
-expires=$(jq -r '.claudeAiOauth.expiresAt // 0' "$creds")
-(( expires - $(date +%s) * 1000 > 2 * 3600 * 1000 )) && exit 0
+IFS=$'\t' read -r expires has_access has_refresh ended < <(
+  jq -r '[(.claudeAiOauth.expiresAt // 0), (((.claudeAiOauth.accessToken // "") | length) > 0), (((.claudeAiOauth.refreshToken // "") | length) > 0), (.claudeAiOauth.loginEnded // "")] | @tsv' "$creds"
+)
+[[ -n $ended || $has_access != "true" || $has_refresh != "true" ]] && exit 1
+(( expires - $(date +%s) * 1000 > 4 * 60 * 1000 )) && exit 0
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; cd "$work"
 timeout 120 claude -p "Reply with OK only." --model haiku >/dev/null
 ```
