@@ -1,8 +1,15 @@
 const maxAge = 300000
+const floorMs = 180000
+const collectorReuseMs = 15000
 
 function wakeUntil(lastTick, now, until, completed = 0) {
-  if (now - lastTick > 120000) until = now + 180000
-  return now >= until || completed >= until - 180000 ? 0 : until
+  if (now - lastTick > 120000) until = now + floorMs
+  return now >= until || completed >= until - floorMs ? 0 : until
+}
+
+function freshWithin(record, now, windowMs) {
+  const fetched = record.limitsFetchedAt
+  return !record.limitsStale && Number.isFinite(fetched) && fetched > 0 && fetched <= now && now - fetched < windowMs
 }
 
 function overdue(record, now) {
@@ -14,7 +21,8 @@ function command(records, history, now, force, running) {
   if (running) return []
   const agents = Object.keys(records).filter(id => {
     const last = history[id]
-    if (last && now - last.at < (force ? 180000 : last.delay)) return false
+    if (last && now - last.at < (force ? floorMs : last.delay)) return false
+    if (force && freshWithin(records[id], now, floorMs)) return false
     return force || overdue(records[id], now)
   })
   return agents.length ? ['omarchy-agent-usage-update', '--limits-only'].concat(agents) : []
@@ -24,7 +32,8 @@ function finished(history, agents, before, after, now) {
   const next = Object.assign({}, history)
   for (const id of agents) {
     const record = after[id] || {}
-    const failed = overdue(record, now) || record.limitsStale || record.limitsFetchedAt === before[id].limitsFetchedAt
+    const unchanged = record.limitsFetchedAt === before[id].limitsFetchedAt && !freshWithin(record, now, collectorReuseMs)
+    const failed = overdue(record, now) || record.limitsStale || unchanged
     const delay = history[id] ? history[id].delay : maxAge
     next[id] = { at: now, failed: !!failed, fetchedAt: record.limitsFetchedAt, delay: failed ? Math.min(900000, delay * 2) : maxAge }
   }
@@ -42,7 +51,7 @@ function claim(state, records, now, force) {
     else if (force && state.running && feedback[id] !== 'running') feedback[id] = 'busy'
     else if (force && !state.running) {
       const record = records[id]
-      feedback[id] = state.history[id].failed || record.limitsStale || overdue(record, now) ? 'failed' : 'skipped'
+      feedback[id] = state.history[id]?.failed || record.limitsStale || overdue(record, now) ? 'failed' : 'skipped'
     }
   }
   state.feedback = feedback

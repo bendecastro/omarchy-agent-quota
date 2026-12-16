@@ -16,17 +16,18 @@ test('batch only overdue or unknown agents and never overlap', () => {
   for (const force of [false, true]) {
     assert.equal(refresh.command(records, {}, now, force, true).length, 0)
     for (let age = 0; age <= 301; age++) {
-      assert.equal(refresh.command(fresh, {}, now + age * 1000, force, false).length > 0, force || age > 300)
+      assert.equal(refresh.command(fresh, {}, now + age * 1000, force, false).length > 0, (force && age >= 180) || age > 300)
     }
   }
 })
 
 test('stale or unchanged results double the delay up to 900s; forcing still waits 180s per agent', () => {
-  for (const result of [missing, fresh, { codex: { limitsFetchedAt: now - 400000 } },
+  const aged = { codex: { limitsFetchedAt: now - 180000 } }
+  for (const result of [missing, aged, { codex: { limitsFetchedAt: now - 400000 } },
     { codex: { limitsFetchedAt: now + 1, limitsStale: true } }]) {
     let history = {}
     for (const delay of [600, 900, 900]) {
-      history = refresh.finished(history, ['codex'], fresh, result, now)
+      history = refresh.finished(history, ['codex'], aged, result, now)
       for (let seconds = 0; seconds <= 901; seconds++) {
         for (const force of [true, false]) {
           const cmd = refresh.command(missing, history, now + seconds * 1000, force, false)
@@ -40,6 +41,20 @@ test('stale or unchanged results double the delay up to 900s; forcing still wait
     assert.equal(refresh.command(fresh, history, now + 179999, true, false).length, 0)
     assert.ok(refresh.command(fresh, history, now + 180000, true, false).includes('codex'))
   }
+})
+
+test('forced refresh skips fresh records without history and accepts 15s collector reuse', () => {
+  const recent = { codex: { limitsFetchedAt: now - 10000 } }
+  const state = { history: {}, running: false }
+  assert.deepEqual(Array.from(refresh.claim(state, recent, now, true)), [])
+  assert.equal(state.feedback.codex, 'skipped')
+
+  const staleRecent = { codex: { limitsFetchedAt: now - 10000, limitsStale: true } }
+  assert.deepEqual(Array.from(refresh.claim(state, staleRecent, now, true)), ['omarchy-agent-usage-update', '--limits-only', 'codex'])
+
+  const reuseHistory = refresh.finished({}, ['codex'], recent, recent, now)
+  assert.equal(reuseHistory.codex.failed, false)
+  assert.equal(reuseHistory.codex.delay, 300000)
 })
 
 test('widgets on several monitors share one reservation and one history', () => {
