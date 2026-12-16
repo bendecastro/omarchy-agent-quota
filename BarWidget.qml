@@ -231,6 +231,7 @@ BarWidget {
       function triggerPress(button) {
         if (root.bar) root.bar.hideTooltip(fallbackBox)
         if (button === Qt.RightButton) root.handleOpenPopup("settings")
+        else if (button === Qt.MiddleButton) root.refreshUsage(true, "")
         else if (button === Qt.LeftButton) root.handleOpenPopup(root.preferences.providers.length > 0 ? "overview" : "settings")
       }
 
@@ -263,7 +264,7 @@ BarWidget {
       MouseArea {
         id: fallbackMouse
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onEntered: if (root.bar) {
@@ -296,6 +297,7 @@ BarWidget {
           if (containsMouse) hoverHideTimer.stop()
           else if (root.hoverOpen && !(root.hoveredItem && root.hoveredItem.isHovered)) hoverHideTimer.restart()
         }
+        onRefreshRequested: root.refreshUsage(true, Usage.agentId(root.hoveredProvider))
       }
     }
   }
@@ -349,6 +351,7 @@ BarWidget {
         onSetActiveTab: function(tab) { root.popupTab = tab }
         onChange: (key, value) => RefreshState.widgets[0].changeSetting(key, value)
         onRefreshAll: root.refreshUsage(true, "")
+        onRefreshProvider: provider => root.refreshUsage(true, Usage.agentId(provider))
       }
     }
   }

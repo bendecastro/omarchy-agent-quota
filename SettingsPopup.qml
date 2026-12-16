@@ -55,6 +55,7 @@ KeyboardPanel {
   signal setActiveTab(string tab)
   signal change(string key, var value)
   signal refreshAll()
+  signal refreshProvider(string provider)
 
   readonly property var enabledProviders: preferences.providers
   readonly property var orderedProviders: enabledProviders.concat(
@@ -327,6 +328,11 @@ KeyboardPanel {
           readonly property var cardWindows: snap && !snap.stale && !snap.failed && !snap.error && Array.isArray(snap.windows) ? snap.windows : []
           width: overviewTab.width
           spacing: Style.space(4)
+
+          TapHandler {
+            acceptedButtons: Qt.MiddleButton
+            onTapped: root.refreshProvider(overviewCard.modelData)
+          }
 
           ProviderHeader {
             width: overviewCard.width

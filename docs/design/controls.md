@@ -36,7 +36,7 @@ The two existing hit areas belong to the pill and the empty strip.
 [BarWidget.qml](../../BarWidget.qml) repeats the plugin's [ProviderItem.qml](../../ProviderItem.qml) for enabled providers, including Auto pills that may be hidden.
 Left-click opens Overview, right-click opens Settings and middle-click requests a refresh for that provider.
 When no pill is visible, the one-off `fallbackBox` draws a shape and uses the bar tooltip to explain the left-click destination: Overview for Auto-hidden providers, Settings if none are enabled.
-Right-click on the fallback always opens Settings.
+Right-click on the fallback always opens Settings, and middle-click refreshes all enabled providers.
 
 - Reuse the pill's inline `ProviderIcon` for left or centre placement and `WindowLabel` for percentages and parenthesised countdowns on either side.
 - With no displayed windows the pill shows a dim dash for Idle and a question mark otherwise.
@@ -45,10 +45,10 @@ Right-click on the fallback always opens Settings.
 ## Hover card and overview
 
 [HoverCard.qml](../../HoverCard.qml) follows the hovered pill; the bar timers delay opening by 260 ms and closing by 180 ms, with a 350 ms warm period for quick return.
-The card shows one snapshot with plan, Auto and Stale indicators, windows, reset details, banked reset credits, extra lines and a click hint as applicable.
+The card shows one snapshot with plan, Auto and Stale indicators, windows, reset details, banked reset credits, extra lines and a click hint as applicable; middle-clicking it refreshes that provider.
 [SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings with selected buttons beside Refresh.
-Overview repeats enabled providers, including hidden Auto providers, with compact window rows rather than embedding HoverCard.
-Both views explain the reveal under the driving window in wrapped caption text. Settings places the Auto promise below the provider choices.
+Overview repeats enabled providers, including hidden Auto providers, with compact window rows rather than embedding HoverCard; middle-clicking a provider card refreshes that provider.
+Hover explains stale or failed readings under the first window in wrapped caption text. Settings places the Auto promise below the provider choices.
 Both views use [ProviderHeader.qml](../../ProviderHeader.qml) for the logo, provider name, Auto and Stale indicators, with the plan on hover and reset credits in Overview.
 [Card.js](../../Card.js) supplies the status when windows are absent, logo size, window pace and shared reset credit wording; [Pace.js](../../Pace.js) supplies pace labels.
 Use “⟳2 available · expires in 3d4h” on both cards, omitting the expiry when absent (agent choice).

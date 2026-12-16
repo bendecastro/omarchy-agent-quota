@@ -8,7 +8,38 @@ SettingsPopup {
   activeTab: "settings"
   preferences: Settings.read({ providers: ["codex", "claude", "gemini"] })
   onChange: (key, value) => preferences = Settings.apply(preferences, { key, value }).next
+  property string refreshedProvider: ""
+  onRefreshProvider: provider => refreshedProvider = provider
   readonly property TestEvent events: TestEvent {}
+  readonly property Timer overviewClickTimer: Timer {
+    interval: 30
+    repeat: false
+    onTriggered: {
+      try {
+        function findOverviewCard(item) {
+          if (!item) return null
+          if (item.snap !== undefined && typeof item.modelData === "string" && item.width > 0 && item.height > 0) return item
+          const kids = item.children || item
+          for (let i = 0; i < (kids && kids.length ? kids.length : 0); i++) {
+            const found = findOverviewCard(kids[i])
+            if (found) return found
+          }
+          return null
+        }
+        const card = findOverviewCard(panel.contentItem)
+        if (!card) throw new Error("missing Overview card")
+        events.mouseClick(card, card.width / 2, card.height / 2, Qt.MiddleButton, 0, 0)
+        if (refreshedProvider !== card.modelData) throw new Error("middle-click did not refresh " + card.modelData + ": " + refreshedProvider)
+        preferences = Settings.read({ providers: [] })
+        events.keyClickChar("h", 0, 0)
+        expect("header", "settings")
+        console.log("PASS SettingsPopup keyboard navigation")
+      } catch (error) {
+        console.error(error, error.stack)
+      }
+      Qt.quit()
+    }
+  }
 
   readonly property UpdateLabel failedUpdate: UpdateLabel {
     parent: panel.focusTarget
@@ -192,10 +223,8 @@ SettingsPopup {
       expect("header", "overview")
       events.keyClickChar("j", 0, 0)
       expect("header", "overview")
-      preferences = Settings.read({ providers: [] })
-      events.keyClickChar("h", 0, 0)
-      expect("header", "settings")
-      console.log("PASS SettingsPopup keyboard navigation")
+      overviewClickTimer.start()
+      return
     } catch (error) {
       console.error(error, error.stack)
     }

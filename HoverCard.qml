@@ -16,6 +16,8 @@ PopupCard {
   property var snapshot: null
   property bool isAuto: false
 
+  signal refreshRequested()
+
   triggerMode: "hover"
 
   readonly property var cardWindows: snapshot && Array.isArray(snapshot.windows) ? snapshot.windows : []
@@ -42,6 +44,11 @@ PopupCard {
     id: column
     width: parent.width
     spacing: Style.space(6)
+
+    TapHandler {
+      acceptedButtons: Qt.MiddleButton
+      onTapped: if (root.provider) root.refreshRequested()
+    }
 
     ProviderHeader {
       width: parent.width
