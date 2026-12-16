@@ -237,7 +237,7 @@ KeyboardPanel {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: root.t("title", "BC Agent Quota")
+        text: root.t("title", "Agent Quota")
         color: Commons.Color.popups.text
         font.family: Style.font.family
         font.pixelSize: Style.font.subtitle
