@@ -23,6 +23,6 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 - Reset countdowns and clock times always use plain text.
 - Plain text uses the pill's `labelColor` on the bar and `Commons.Color.popups.text` in hover and overview.
 - Pace gauges and labels use `warning` for a deficit (-1) and `urgent` for a severe deficit or exhausted quota (-2).
-- `onPace` (on-pace and non-nudge 5-hour surplus) uses the active theme’s `green` (`color2`), falling back to plain text if missing.
-- `surplus` (weekly surplus and the 5-hour nudge) uses the active theme’s `magenta` (`color5`), falling back to `Commons.Color.accent` if absent or identical to `Commons.Color.urgent`.
+- `onPace` (on-pace, non-urgent weekly `+1` 24h or more before reset, and non-nudge 5-hour surplus displayed as `On pace`) uses the active theme’s `green` (`color2`), falling back to plain text if missing.
+- `surplus` (weekly `Hoarding`, weekly surplus in the last 24 hours, and the 5-hour last-hour nudge) uses the active theme’s `magenta` (`color5`), falling back to `Commons.Color.accent` if absent or identical to `Commons.Color.urgent`.
 - Unfilled segments use the pill label or popup text colour at 0.22 opacity.

@@ -92,6 +92,7 @@ test('only actionable session surplus turns mauve; missing or exhausted weekly q
     const result = Visibility.layout(snapshot, settings, now)
     const nudge = percent !== null && percent <= .5
     assert.equal(snapshot.sessionPace.color, nudge ? 'surplus' : 'onPace')
+    assert.equal(snapshot.sessionPace.balanceStep, nudge ? 2 : 0)
     assert.equal(result.sessions[0].showNumber, nudge)
     assert.equal(result.sessions[0].showCountdown, nudge)
     // Half the week gone with 40% left or less: at least a mild deficit.

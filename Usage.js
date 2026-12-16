@@ -27,7 +27,7 @@ function pace(used, remaining, duration, recent = 0, previous = 0) {
   return {
     balanceStep: step,
     color: step === -2 ? 'urgent' : step === -1 ? 'warning'
-      : step > 0 && duration === 7 * day ? 'surplus' : 'onPace',
+      : step === 2 && duration === 7 * day ? 'surplus' : 'onPace',
   }
 }
 
@@ -188,10 +188,21 @@ function snapshot(provider, record, now, history = {}, monitorSession = true) {
   for (const win of data.windows) {
     if (data.stale) win.pace = null
     win.nudge = sessionNudge(win, data)
-    if (win.nudge) {
-      const nudged = Object.assign({}, win.pace, { color: 'surplus' })
-      if (data.sessionPace === win.pace) data.sessionPace = nudged
-      win.pace = nudged
+  }
+  if (!data.stale) {
+    data.sessionPace = null
+    data.weeklyPace = null
+    for (const win of data.windows) {
+      if (!win.pace) continue
+      if (win.nudge) {
+        win.pace = Object.assign({}, win.pace, { color: 'surplus' })
+      } else if (win.kind === 'session' && win.pace.balanceStep > 0) {
+        win.pace = { balanceStep: 0, color: 'onPace' }
+      } else if (win.kind === 'weekly' && win.pace.balanceStep > 0 && win.resetsInMs > 0 && win.resetsInMs < day) {
+        win.pace = Object.assign({}, win.pace, { color: 'surplus' })
+      }
+      const gauge = win.kind === 'weekly' ? 'weeklyPace' : 'sessionPace'
+      if (!data[gauge] || win.pace.balanceStep < data[gauge].balanceStep) data[gauge] = win.pace
     }
   }
   return data

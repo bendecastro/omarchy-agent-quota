@@ -31,8 +31,9 @@ test('active limits only, ordered shortest first with model limits separate and 
   assert.equal(week.resetColor, '')
   assert.match(week.resetAtText, /\w{3}.*\d\d:\d\d/)
   assert.match(data.extraLines[0], /Fable Weekly.*65%/)
+  assert.equal(data.sessionPace.balanceStep, 0)
   assert.equal(data.sessionPace.color, 'onPace')
-  assert.equal(data.weeklyPace.color, 'surplus')
+  assert.equal(data.weeklyPace.color, 'onPace')
 })
 
 test('reset countdowns stay plain even at the start of a window', () => {
@@ -52,7 +53,7 @@ test('every whole percent left at half time maps to its balance step, colour and
     assert.equal(data.windows[0].color, left >= 20 ? '' : left >= 10 ? 'warning' : 'urgent')
     assert.equal(data.status, left <= 10 ? 'critical' : left <= 25 ? 'warning' : 'normal')
     assert.equal(data.weeklyPace.balanceStep, step)
-    assert.equal(data.weeklyPace.color, ['urgent','warning','onPace','surplus','surplus'][step + 2])
+    assert.equal(data.weeklyPace.color, ['urgent','warning','onPace','onPace','surplus'][step + 2])
     assert.equal(data.sessionPace, null)
   }
   const exhausted = read({ limits: [{ ...session, label: '5h window', percent: 1, resetsAt: after(.25) }] })
@@ -238,7 +239,7 @@ test('a session sprint after idle warns until two fresh unchanged samples', () =
   assert.ok(sample(30, .4).sessionPace.balanceStep < 0)
   sample(30, .4)
   sample(35, .4)
-  assert.equal(sample(40, .4).sessionPace.balanceStep, 2)
+  assert.equal(sample(40, .4).sessionPace.balanceStep, 0)
 })
 
 test('weekly sprint needs ten minutes, clears on reset or restart', () => {
@@ -275,7 +276,12 @@ test('a countdown nudge does not recolour cached pace when weekly headroom disap
   const poll = limits => usage.snapshot('codex', { ...record, limits }, now, history)
   const nearlyReset = { ...session, resetsAt: after(.5) }
   assert.equal(poll([nearlyReset, weekly]).sessionPace.color, 'surplus')
-  assert.equal(poll([nearlyReset]).sessionPace.color, 'onPace')
+  const withoutWeekly = poll([nearlyReset])
+  assert.equal(withoutWeekly.sessionPace.color, 'onPace')
+  assert.equal(withoutWeekly.sessionPace.balanceStep, 0)
+  const restored = poll([nearlyReset, weekly])
+  assert.equal(restored.sessionPace.color, 'surplus')
+  assert.equal(restored.sessionPace.balanceStep, 2)
 })
 
 test('one session gauge shows the worse of every pair of whole-percent readings', () => {
@@ -301,4 +307,21 @@ test('limits retain trimmed auth help for stale readings and later refresh failu
       assert.equal(snapshot('a'.repeat(length)).authHelpText, 'a'.repeat(Math.min(length, 240)))
     }
   }
+})
+
+test('surplus colour marks actionable surpluses and calms early 5-hour surplus', () => {
+  for (const [hours, percent, expectedStep, expectedColor] of [
+    [84, .35, 1, 'onPace'],
+    [24, .72, 1, 'onPace'],
+    [23, .72, 1, 'surplus'],
+    [1, .86, 1, 'surplus'],
+    [120, .05, 2, 'surplus'],
+    [12, .92, 0, 'onPace'],
+  ]) {
+    const data = read({ limits: [{ ...weekly, percent, resetsAt: after(hours) }] })
+    assert.equal(data.weeklyPace.balanceStep, expectedStep)
+    assert.equal(data.weeklyPace.color, expectedColor)
+  }
+  const earlySession = read({ limits: [{ ...session, percent: 0, resetsAt: after(3.5) }] })
+  assert.deepEqual({ ...earlySession.sessionPace }, { balanceStep: 0, color: 'onPace' })
 })
