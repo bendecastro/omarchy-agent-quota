@@ -31,7 +31,6 @@
   "why.stale": "No fresh reading for %1. Last known: %2 left.",
   "why.refresh": "Middle-click to refresh.",
   "why.failed": "Could not read usage. Middle-click to retry.",
-  "setting.autoPromise": "Hidden on Auto means the latest reading is fresh and, at the pace you have been working, your quota lasts to the reset. A sudden burst can outrun it until the next check.",
   "mode.auto": "Auto",
   "mode.off": "Off",
   "setting.sessionMode": "5-hour window",

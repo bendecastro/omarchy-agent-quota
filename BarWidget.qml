@@ -46,6 +46,10 @@ BarWidget {
     usageDir: root.usageDir
   }
 
+  ThemeColors {
+    id: themeColors
+  }
+
   QtObject {
     id: hoverOwner
     function close() {
@@ -216,6 +220,7 @@ BarWidget {
           opacity: root.refreshFeedback[agentId] === "running" ? 0.65 : 1
           baseFontSize: root.baseFontSize
           preferences: root.preferences
+          palette: themeColors.palette
           onRefreshRequested: root.refreshUsage(true, agentId)
           onOverviewRequested: root.handleOpenPopup("overview")
           onSettingsRequested: root.handleOpenPopup("settings")
@@ -293,6 +298,7 @@ BarWidget {
         provider: root.hoveredProvider
         snapshot: root.providerSnapshots[root.hoveredProvider] || null
         isAuto: root.preferences.autoProviders.indexOf(root.hoveredProvider) !== -1
+        palette: themeColors.palette
         onContainsMouseChanged: {
           if (containsMouse) hoverHideTimer.stop()
           else if (root.hoverOpen && !(root.hoveredItem && root.hoveredItem.isHovered)) hoverHideTimer.restart()
@@ -348,6 +354,7 @@ BarWidget {
         activeTab: root.popupTab
         providerSnapshots: root.providerSnapshots
         preferences: root.preferences
+        palette: themeColors.palette
         onSetActiveTab: function(tab) { root.popupTab = tab }
         onChange: (key, value) => RefreshState.widgets[0].changeSetting(key, value)
         onRefreshAll: root.refreshUsage(true, "")

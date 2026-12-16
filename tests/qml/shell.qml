@@ -1,12 +1,15 @@
 import "Settings.js" as Settings
 import QtQuick
 import QtTest
+import Quickshell
 
 SettingsPopup {
   id: panel
   open: false
   activeTab: "settings"
   preferences: Settings.read({ providers: ["codex", "claude", "gemini"] })
+  palette: themeColors.palette
+  readonly property ThemeColors themeColors: ThemeColors {}
   onChange: (key, value) => preferences = Settings.apply(preferences, { key, value }).next
   property string refreshedProvider: ""
   onRefreshProvider: provider => refreshedProvider = provider
@@ -30,6 +33,8 @@ SettingsPopup {
         if (!card) throw new Error("missing Overview card")
         events.mouseClick(card, card.width / 2, card.height / 2, Qt.MiddleButton, 0, 0)
         if (refreshedProvider !== card.modelData) throw new Error("middle-click did not refresh " + card.modelData + ": " + refreshedProvider)
+        if (themeColors.palette.green !== Quickshell.env("EXPECTED_GREEN")) throw new Error("wrong theme green: " + themeColors.palette.green)
+        if (themeColors.palette.magenta !== Quickshell.env("EXPECTED_MAGENTA")) throw new Error("wrong theme magenta: " + themeColors.palette.magenta)
         preferences = Settings.read({ providers: [] })
         events.keyClickChar("h", 0, 0)
         expect("header", "settings")

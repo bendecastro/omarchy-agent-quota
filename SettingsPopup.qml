@@ -20,6 +20,7 @@ KeyboardPanel {
   property var refreshFeedback: ({})
   property var providerSnapshots: ({})
   property var preferences: Settings.read()
+  property var palette: null
 
   property string shortcutRecords: ""
   readonly property var shortcut: Shortcut.parse(shortcutRecords)
@@ -403,6 +404,7 @@ KeyboardPanel {
                   visible: winRow.winPace !== null
                   anchors.verticalCenter: parent.verticalCenter
                   pace: winRow.winPace
+                  palette: root.palette
                 }
 
                 Text {
@@ -411,7 +413,7 @@ KeyboardPanel {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: Pace.label(winRow.modelData.left, winRow.winPace, root.t)
-                  color: Pace.color(winRow.winPace ? winRow.winPace.color : winRow.modelData.color, Commons.Color)
+                  color: Pace.color(winRow.winPace ? winRow.winPace.color : winRow.modelData.color, Commons.Color, Commons.Color.popups.text, root.palette)
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -542,17 +544,6 @@ KeyboardPanel {
           }
         }
       }
-    }
-
-    Text {
-      width: settingsTab.width
-      textFormat: Text.PlainText
-      text: root.t("setting.autoPromise", "Hidden on Auto means the latest reading is fresh and, at the pace you have been working, your quota lasts to the reset. A sudden burst can outrun it until the next check.")
-      wrapMode: Text.WordWrap
-      color: Commons.Color.popups.text
-      opacity: 0.78
-      font.family: Style.font.family
-      font.pixelSize: Style.font.caption
     }
 
     PanelSeparator {}

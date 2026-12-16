@@ -27,7 +27,7 @@ function pace(used, remaining, duration, recent = 0, previous = 0) {
   return {
     balanceStep: step,
     color: step === -2 ? 'urgent' : step === -1 ? 'warning'
-      : step > 0 && duration === 7 * day ? '#cba6f7' : '#a6e3a1',
+      : step > 0 && duration === 7 * day ? 'surplus' : 'onPace',
   }
 }
 
@@ -189,7 +189,7 @@ function snapshot(provider, record, now, history = {}, monitorSession = true) {
     if (data.stale) win.pace = null
     win.nudge = sessionNudge(win, data)
     if (win.nudge) {
-      const nudged = Object.assign({}, win.pace, { color: '#cba6f7' })
+      const nudged = Object.assign({}, win.pace, { color: 'surplus' })
       if (data.sessionPace === win.pace) data.sessionPace = nudged
       win.pace = nudged
     }

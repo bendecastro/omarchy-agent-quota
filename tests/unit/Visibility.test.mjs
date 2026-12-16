@@ -10,7 +10,7 @@ vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8')
 const now = Date.UTC(2026, 0, 1)
 const settings = { autoMode: true, sessionMode: 'full', showPace: true, numberMode: 'auto', countdownMode: 'auto' }
 const steps = [null, -2, -1, 0, 1, 2]
-const pace = balanceStep => balanceStep === null ? null : { balanceStep, color: '#a6e3a1' }
+const pace = balanceStep => balanceStep === null ? null : { balanceStep, color: 'onPace' }
 
 test('Auto details follow deficit and reset rules; weekly surplus independently shows the provider', () => {
   for (const session of steps) for (const week of steps)
@@ -91,7 +91,7 @@ test('only actionable session surplus turns mauve; missing or exhausted weekly q
     ] }, now)
     const result = Visibility.layout(snapshot, settings, now)
     const nudge = percent !== null && percent <= .5
-    assert.equal(snapshot.sessionPace.color, nudge ? '#cba6f7' : '#a6e3a1')
+    assert.equal(snapshot.sessionPace.color, nudge ? 'surplus' : 'onPace')
     assert.equal(result.sessions[0].showNumber, nudge)
     assert.equal(result.sessions[0].showCountdown, nudge)
     // Half the week gone with 40% left or less: at least a mild deficit.
@@ -101,7 +101,7 @@ test('only actionable session surplus turns mauve; missing or exhausted weekly q
 
 test('purple alone does not reveal a provider below significant weekly surplus', () => {
   for (const balanceStep of [1, 2]) {
-    const snapshot = { windows: [weekly], sessionPace: null, weeklyPace: { balanceStep, color: '#cba6f7' } }
+    const snapshot = { windows: [weekly], sessionPace: null, weeklyPace: { balanceStep, color: 'surplus' } }
     const result = Visibility.layout(snapshot, settings, now)
     assert.equal(result.autoNeeded, balanceStep === 2)
     assert.equal(result.weekly[0].showNumber, false)

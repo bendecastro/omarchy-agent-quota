@@ -19,7 +19,7 @@ Judge each window at `limitsFetchedAt`. Keep the countdown and expiry on the cur
 
 On 2026-12-15 the Claude 5-hour label went straight from On pace to Cooked. Points alone cannot warn in the final 21 minutes or show severe in the last hour. An interim projection measured how early the quota ran out, then also the share of remaining time lost. Switching projections on at a tenth of the window could jump two steps in one tick. Smoothing removes that boundary while retaining the late warning: 1% left with 20 minutes to go is severe.
 
-The owner chose to reserve theme alerts for values that need attention (2026-12-15). A deficit uses `warning` at -1 and `urgent` at -2. Green for on pace and purple for weekly surplus or a session nudge stay fixed because the theme has no equivalents. Other session surpluses stay green.
+The owner chose to reserve theme alerts for values that need attention (2026-12-15), updated on 2026-12-16 to follow the active Omarchy theme for positive pace states too: a deficit uses `warning` at -1 and `urgent` at -2; `onPace` (balance step 0 and non-nudge session surpluses) reads `green` (`color2`) from the theme’s `colors.toml` (falling back to plain text when absent); `surplus` (weekly surplus and a session nudge) reads `magenta` (`color5`) from `colors.toml` (falling back to `Commons.Color.accent` when absent or identical to `urgent`). Other session surpluses keep `onPace`.
 
 Quota and reset-credit lifetime use those same alerts below 20% and 10% left respectively, and plain text otherwise. Reset times stay plain. These colour thresholds do not change the balance steps.
 

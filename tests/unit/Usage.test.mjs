@@ -31,8 +31,8 @@ test('active limits only, ordered shortest first with model limits separate and 
   assert.equal(week.resetColor, '')
   assert.match(week.resetAtText, /\w{3}.*\d\d:\d\d/)
   assert.match(data.extraLines[0], /Fable Weekly.*65%/)
-  assert.equal(data.sessionPace.color, '#a6e3a1')
-  assert.equal(data.weeklyPace.color, '#cba6f7')
+  assert.equal(data.sessionPace.color, 'onPace')
+  assert.equal(data.weeklyPace.color, 'surplus')
 })
 
 test('reset countdowns stay plain even at the start of a window', () => {
@@ -52,7 +52,7 @@ test('every whole percent left at half time maps to its balance step, colour and
     assert.equal(data.windows[0].color, left >= 20 ? '' : left >= 10 ? 'warning' : 'urgent')
     assert.equal(data.status, left <= 10 ? 'critical' : left <= 25 ? 'warning' : 'normal')
     assert.equal(data.weeklyPace.balanceStep, step)
-    assert.equal(data.weeklyPace.color, ['urgent','warning','#a6e3a1','#cba6f7','#cba6f7'][step + 2])
+    assert.equal(data.weeklyPace.color, ['urgent','warning','onPace','surplus','surplus'][step + 2])
     assert.equal(data.sessionPace, null)
   }
   const exhausted = read({ limits: [{ ...session, label: '5h window', percent: 1, resetsAt: after(.25) }] })
@@ -221,7 +221,7 @@ test('window kinds and numeric resets drive only eligible last-hour nudges', () 
     }
     const nudge = !limitsStale && minutes > 0 && minutes < 60 && label === '5-hour' && used !== null && used <= .5
     assert.equal(short.nudge, nudge)
-    assert.equal(data.sessionPace?.color === '#cba6f7', nudge)
+    assert.equal(data.sessionPace?.color === 'surplus', nudge)
   }
 })
 
@@ -274,8 +274,8 @@ test('a countdown nudge does not recolour cached pace when weekly headroom disap
   const history = {}
   const poll = limits => usage.snapshot('codex', { ...record, limits }, now, history)
   const nearlyReset = { ...session, resetsAt: after(.5) }
-  assert.equal(poll([nearlyReset, weekly]).sessionPace.color, '#cba6f7')
-  assert.equal(poll([nearlyReset]).sessionPace.color, '#a6e3a1')
+  assert.equal(poll([nearlyReset, weekly]).sessionPace.color, 'surplus')
+  assert.equal(poll([nearlyReset]).sessionPace.color, 'onPace')
 })
 
 test('one session gauge shows the worse of every pair of whole-percent readings', () => {

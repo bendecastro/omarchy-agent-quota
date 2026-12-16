@@ -17,11 +17,12 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 
 ## Quota colours
 
-[Usage.js](../../Usage.js) supplies roles. QML passes `Commons.Color` to [Pace.color](../../Pace.js) to resolve them.
+[Usage.js](../../Usage.js) supplies semantic roles (`warning`, `urgent`, `onPace`, `surplus`). [ThemeColors.qml](../../ThemeColors.qml) reads `green` (`color2`) and `magenta` (`color5`) from the active theme’s `colors.toml` and reloads when `Commons.Color` swaps themes. QML passes `Commons.Color` and `ThemeColors.palette` to [Pace.color](../../Pace.js) to resolve them.
 
 - Quota left and reset-credit lifetime left use plain text at 20% or more, `warning` below 20% and `urgent` below 10%.
 - Reset countdowns and clock times always use plain text.
 - Plain text uses the pill's `labelColor` on the bar and `Commons.Color.popups.text` in hover and overview.
 - Pace gauges and labels use `warning` for a deficit (-1) and `urgent` for a severe deficit or exhausted quota (-2).
-- Weekly surplus and the 5-hour nudge stay violet; other non-negative steps stay green. The theme has no matching roles.
+- `onPace` (on-pace and non-nudge 5-hour surplus) uses the active theme’s `green` (`color2`), falling back to plain text if missing.
+- `surplus` (weekly surplus and the 5-hour nudge) uses the active theme’s `magenta` (`color5`), falling back to `Commons.Color.accent` if absent or identical to `Commons.Color.urgent`.
 - Unfilled segments use the pill label or popup text colour at 0.22 opacity.

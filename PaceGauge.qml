@@ -6,6 +6,7 @@ import "Pace.js" as Pace
 Column {
   id: gauge
   property var pace: null
+  property var palette: null
   required property color fallbackColor
   enum Size { Pill, Card }
   property int size: PaceGauge.Pill
@@ -27,7 +28,7 @@ Column {
       width: filled ? (gauge.compact ? 6 : 7) + Math.abs(index - 2) * 2 : (gauge.compact ? 3 : 4)
       height: gauge.compact ? 1.5 : 2
       radius: 1
-      color: filled ? Pace.color(gauge.pace.color, Commons.Color, gauge.fallbackColor) : gauge.fallbackColor
+      color: filled ? Pace.color(gauge.pace.color, Commons.Color, gauge.fallbackColor, gauge.palette) : gauge.fallbackColor
       opacity: filled ? 1 : 0.22
     }
   }

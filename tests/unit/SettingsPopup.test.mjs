@@ -60,10 +60,37 @@ test('Settings ends with a cursor button that opens shell.json and closes the pa
   assert.deepEqual(calls, [['omarchy-launch-editor', '/home/example user/.config/omarchy/shell.json'], 'close'])
 })
 
-test('quota roles use theme alerts, surface text or the retained pace colour', () => {
-  const theme = { warning: 'caution', urgent: 'danger', popups: { text: 'popup' } }
-  for (const [role, expected] of [['warning', 'caution'], ['urgent', 'danger'], ['#a6e3a1', '#a6e3a1'], ['#cba6f7', '#cba6f7'], ['', '']]) {
-    assert.equal(Pace.color(role, theme), expected || 'popup')
-    assert.equal(Pace.color(role, theme, 'pill'), expected || 'pill')
+test('quota roles use theme alerts, theme palette or surface fallbacks', () => {
+  const theme = { warning: 'caution', urgent: '#d35f5f', accent: '#e68e0d', popups: { text: 'popup' } }
+  const palette = { green: '#a6e3a1', magenta: '#f5c2e7' }
+  for (const [role, expected] of [
+    ['warning', 'caution'],
+    ['urgent', '#d35f5f'],
+    ['onPace', '#a6e3a1'],
+    ['surplus', '#f5c2e7'],
+    ['', ''],
+  ]) {
+    assert.equal(Pace.color(role, theme, undefined, palette), expected || 'popup')
+    assert.equal(Pace.color(role, theme, 'pill', palette), expected || 'pill')
   }
+  assert.equal(Pace.color('onPace', theme, 'popup', null), 'popup')
+  assert.equal(Pace.color('surplus', theme, 'popup', { green: '', magenta: '' }), '#e68e0d')
+  assert.equal(Pace.color('surplus', theme, 'popup', { green: '', magenta: '#D35F5F' }), '#e68e0d')
+})
+
+test('parsePalette extracts green/color2 and magenta/color5 from colors.toml', () => {
+  assert.deepEqual({ ...Pace.parsePalette('green = "#40a02b"\nmagenta = \'#ea76cb\' # comment\n') }, {
+    green: '#40a02b',
+    magenta: '#ea76cb',
+  })
+  assert.deepEqual({ ...Pace.parsePalette('color2 = #8fa67a\ncolor5 = "#8f8fc4"\n') }, {
+    green: '#8fa67a',
+    magenta: '#8f8fc4',
+  })
+  assert.deepEqual({ ...Pace.parsePalette('') }, { green: '', magenta: '' })
+})
+
+test('Settings tab omits the Auto promise prose paragraph', () => {
+  assert.equal(english['setting.autoPromise'], undefined)
+  assert.doesNotMatch(source, /setting\.autoPromise/)
 })

@@ -11,10 +11,17 @@ mkdir -p "$cache"
 tmp=$(mktemp -d "$cache/quota-qml.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 ln -s "$shell"/{Commons,Ui,services} "$PWD/assets" "$tmp/"
-cp Shortcut.js Settings.js RecordsReader.qml Visibility.js Card.js ProviderHeader.qml PanelCursor.js Pace.js PaceGauge.qml Usage.js UpdateLabel.qml ProviderItem.qml BarClickTarget.qml PillPress.js tests/qml/*.qml "$tmp/"
+cp Shortcut.js Settings.js RecordsReader.qml Visibility.js Card.js ProviderHeader.qml PanelCursor.js Pace.js PaceGauge.qml ThemeColors.qml Usage.js UpdateLabel.qml ProviderItem.qml BarClickTarget.qml PillPress.js tests/qml/*.qml "$tmp/"
 sed 's/^KeyboardPanel {/OffscreenPanel {/' SettingsPopup.qml > "$tmp/SettingsPopup.qml"
 grep -q '^OffscreenPanel {' "$tmp/SettingsPopup.qml" || { echo 'Cannot replace KeyboardPanel surface' >&2; exit 1; }
+mkdir -p "$tmp/.local/state/omarchy/current/theme"
+cat > "$tmp/.local/state/omarchy/current/theme/colors.toml" <<'EOF'
+green = "#40a02b"
+magenta = "#ea76cb"
+EOF
 # Keep shell singletons and the Quickshell instance away from the desktop.
-timeout 6 env -i LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+timeout 6 env -i LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
+  EXPECTED_GREEN="#40a02b" EXPECTED_MAGENTA="#ea76cb" \
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   "$qs" -p "$tmp/shell.qml" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
 grep -F 'PASS SettingsPopup' "$tmp/log" || { cat "$tmp/log"; exit 1; }

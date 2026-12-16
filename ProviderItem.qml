@@ -13,6 +13,7 @@ BarClickTarget {
   readonly property string agentId: Usage.agentId(provider)
   property real baseFontSize: 11
   property var preferences: Settings.read()
+  property var palette: null
   signal refreshRequested()
 
   readonly property int horizontalPadding: 6
@@ -152,6 +153,7 @@ BarClickTarget {
       y: Math.round((content.height - height) / 2)
       visible: root.pillLayout.showSessionPace
       pace: root.usage.sessionPace
+      palette: root.palette
       fallbackColor: root.labelColor
     }
 
@@ -195,6 +197,7 @@ BarClickTarget {
       y: Math.round((content.height - height) / 2)
       visible: root.pillLayout.showWeeklyPace
       pace: root.usage.weeklyPace
+      palette: root.palette
       fallbackColor: root.labelColor
     }
 

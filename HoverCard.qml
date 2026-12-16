@@ -15,6 +15,7 @@ PopupCard {
   property var refreshFeedback: ({})
   property var snapshot: null
   property bool isAuto: false
+  property var palette: null
 
   signal refreshRequested()
 
@@ -115,6 +116,7 @@ PopupCard {
               visible: winCard.winPace !== null
               anchors.verticalCenter: parent.verticalCenter
               pace: winCard.winPace
+              palette: root.palette
             }
 
             Text {
@@ -122,7 +124,7 @@ PopupCard {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: Pace.label(winCard.modelData.left, winCard.winPace, root.t)
-              color: Pace.color(winCard.winPace?.color, Commons.Color)
+              color: Pace.color(winCard.winPace?.color, Commons.Color, Commons.Color.popups.text, root.palette)
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
