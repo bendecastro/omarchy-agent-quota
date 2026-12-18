@@ -11,6 +11,8 @@ The widget started as a private plugin under the owner's personal id prefix in t
 ## Decision
 Display name BC Agent Quota, id `bc.agent-quota`, repository `omarchy-agent-quota`. `bc.` is the namespace for the owner's future plugins. This repository starts clean; the private copy stays untouched until a deliberate migration.
 
+Amended 2026-12-18: display name simplified to Agent Quota to match the panel title while keeping id `bc.agent-quota` and repository `omarchy-agent-quota`.
+
 ## Alternatives considered
 - Keep the personal id prefix: personal, and not a namespace for more plugins.
 - An unprefixed name: risks collisions with similar plugins such as "Agent Quota Bar". The library had no `bc.` ids at the time.

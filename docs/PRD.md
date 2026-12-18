@@ -1,4 +1,4 @@
-# BC Agent Quota: product requirements
+# Agent Quota: product requirements
 
 Status: describes the plugin as built at v2.8.0 (2026-12-15). Feature-level requirements
 live in work items under `work/`; change this page when the product's scope changes.

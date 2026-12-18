@@ -1,63 +1,66 @@
+# Agent Quota
+
+Quiet AI quota bar for Codex, Claude, Gemini, Grok and Muse. On Auto, nothing on the bar means don’t worry: a pace gauge appears when you risk wasting or outrunning quota, and numbers join in when it’s time to act. Hover or click anytime.
+
+![Agent Quota preview](preview.png)
+
+## How it works
+
+Auto mode keeps your bar quiet unless something needs attention:
+
+- **Hidden:** Your latest reading is fresh and your pace lasts to the reset. When every provider is hidden, a single brain icon remains so you can still open the Overview.
+- **Pace gauge only:** A compact pill (logo and five-bar gauge, no numbers) appears when you start drifting off pace—either burning ahead of schedule or risking wasted quota before reset.
+- **Numbers and countdowns:** Percentages and reset timers join in only when action is due: quota is empty or burning fast, a weekly reset is under 24 hours away, or a 5-hour window has an expiring surplus while your weekly quota is on pace or better.
+- **`?`:** The reading is stale or a refresh failed. Hover for the reason (including any sign-in prompt from Omarchy’s collector), or middle-click to refresh.
+
+Each five-bar gauge is anchored at the center: **purple growing up** shows surplus quota to spend before reset, **green in the middle** means on pace, and **peach or red growing down** means spending too fast. All colors follow your active Omarchy theme.
+
+Hover any pill for reset times and banked reset credits, click for the full Overview (including hidden Auto providers), middle-click to refresh, or right-click for Settings. See the [settings reference](docs/settings.md) and [Auto visibility rules](docs/decisions/0002-auto-visibility.md) for details.
+
+## Requirements
+
+- Omarchy 4.6 or newer with its built-in agent usage collector (`$XDG_STATE_HOME/omarchy/agents/usage/`). No extra binaries, background daemons, or separate sign-ins are needed.
+- Optional: `wl-copy` if you use the shortcut copy helper in Settings.
+
 ## Install
 
 ```sh
 omarchy plugin add https://github.com/bendecastro/omarchy-agent-quota.git
 ```
 
-When prompted, enable the widget and accept the preselected **left** section.
-Omarchy puts it just after `omarchy.workspaces`, or at the end of that section if Workspaces is absent.
-If you used `--yes` to skip the prompts, run `omarchy plugin enable bc.agent-quota` to put it on the bar.
+When prompted, enable the widget and accept the preselected **left** section (Omarchy places it right after `omarchy.workspaces`). If you pass `--yes`, enable it afterwards:
 
-To move it, for example to the start of the right section, run:
+```sh
+omarchy plugin enable bc.agent-quota
+```
+
+To move it, for example to the start of the right section:
 
 ```sh
 omarchy bar move bc.agent-quota --section right --index 0
 ```
 
-Right-click the widget to open Settings. See the [settings reference](docs/settings.md) for keys, values and defaults.
-
-## Auto
-
-Hidden on Auto means the latest reading is fresh and, at the pace you have been working, your quota lasts to the reset. A sudden burst can outrun it until the next check.
-
-Vibecoding brings back the logo and gauge. A **?** means the reading is stale or failed. Hover for the reason or middle-click to refresh. [Auto rules](docs/decisions/0002-auto-visibility.md) cover setup, disabled windows and the short grace period after wake.
-
-## Claude shows ? after a few hours
-
-Omarchy reads Claude limits with the access token that Claude Code keeps in `~/.claude/.credentials.json`. The token lasts about eight hours, and only Claude Code renews it, by making a request. If you mostly use another tool, the token lapses and Claude turns stale. The hover card then says *Start Claude Code to refresh it*. Do that: start `claude`, send any prompt and quit. The next refresh gets live numbers.
-
-To keep it fresh without thinking about it, you can schedule a tiny prompt yourself. Each run spends a little of your Claude quota, so this is opt-in and the plugin never does it for you. Claude Code refreshes its token only within five minutes of expiry, so run a 4-minute systemd user timer and check a 4-minute margin, exiting early if the sign-in itself has ended:
-
-```sh
-#!/usr/bin/env bash
-set -euo pipefail
-creds="$HOME/.claude/.credentials.json"
-IFS=$'\t' read -r expires has_access has_refresh ended < <(
-  jq -r '[(.claudeAiOauth.expiresAt // 0), (((.claudeAiOauth.accessToken // "") | length) > 0), (((.claudeAiOauth.refreshToken // "") | length) > 0), (.claudeAiOauth.loginEnded // "")] | @tsv' "$creds"
-)
-[[ -n $ended || $has_access != "true" || $has_refresh != "true" ]] && exit 1
-(( expires - $(date +%s) * 1000 > 4 * 60 * 1000 )) && exit 0
-work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; cd "$work"
-timeout 120 claude -p "Reply with OK only." --model haiku >/dev/null
-```
-
-Renewing does not extend the sign-in itself. When Claude Code says it has ended, run `claude auth login`.
-
 ## Keyboard
 
-Open **Settings → Keyboard shortcut** to see which keys toggle the panel. Select the chord to edit `~/.config/hypr/bindings.lua`. After you open the panel, the hover hint also shows the chord.
-
-If the row says **Not set**, choose **Set up…**. The plugin copies a suggested `o.bind` line with a free shortcut and opens `bindings.lua` in your editor. Paste the line and save. If `wl-copy` is missing or fails, copy the line from the notification instead. Reopen the panel to check the binding.
-
-The plugin never writes your bindings. If it can’t read the shortcuts or none of its suggestions are free, it hides the row. You can add a binding yourself with a free shortcut, for example:
+Open **Settings → Keyboard shortcut** to see your current binding or copy a suggested `o.bind` line for `~/.config/hypr/bindings.lua` (the plugin never edits your config), or add one yourself:
 
 ```lua
 o.bind("SUPER + CTRL + Q", "Agent quota", "omarchy-shell shell toggle bc.agent-quota")
 ```
 
-The panel opens on the focused monitor.
+The panel opens on the focused monitor:
 
-- **Tab** or **Shift+Tab** switches between Overview and Settings.
-- **Left/Right** or **h/l** moves within a row. **Up/Down** or **k/j** moves between rows.
-- **Enter** or **Space** activates the highlighted control.
-- **Esc** closes the panel.
+- **Tab** / **Shift+Tab**: switch between Overview and Settings
+- **Arrows** or **h / j / k / l**: move within or between rows
+- **Enter** / **Space**: activate the highlighted control
+- **Esc**: close the panel
+
+## Remove
+
+```sh
+omarchy plugin remove bc.agent-quota
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE). Provider logos (Codex/OpenAI, Claude/Anthropic, Gemini/Google, Grok/xAI, Muse/Meta) are trademarks of their respective owners and are included solely to identify those services.
