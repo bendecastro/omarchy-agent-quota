@@ -1,5 +1,11 @@
 # Agent Quota
 
+[![Built with Agent Concepts](https://img.shields.io/badge/built%20with-Agent%20Concepts-cba6f7?style=flat-square&labelColor=1e1e2e)](https://github.com/bendecastro/agent-concepts)
+[![Omarchy 4.6+](https://img.shields.io/badge/omarchy-4.6%2B-313244?style=flat-square&labelColor=1e1e2e)](https://omarchy.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-313244?style=flat-square&labelColor=1e1e2e)](LICENSE)
+
+<sub>Built with <a href="https://github.com/bendecastro/agent-concepts"><strong>Agent Concepts</strong></a> — pressure-tested skills for coding agents.</sub>
+
 Quiet AI quota bar for Codex, Claude, Gemini, Grok and Muse. On Auto, nothing on the bar means don’t worry: a pace gauge appears when you risk wasting or outrunning quota, and numbers join in when it’s time to act. Hover or click anytime.
 
 ![Agent Quota preview](preview.png)
