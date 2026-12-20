@@ -28,6 +28,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [022-bar-look-live-check-script](1-drafts/022-bar-look-live-check-script.md) | draft | — | — | the validation convention asks for a live check after a full Omarchy shell restart, and nothing does it. | 0/3 |
 
 - [Ideas](0-ideas.md): 11, last reviewed 2026-12-15
 - [Done](3-done/): 21
