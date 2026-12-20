@@ -22,6 +22,7 @@ PopupCard {
   triggerMode: "hover"
 
   readonly property var cardWindows: snapshot && Array.isArray(snapshot.windows) ? snapshot.windows : []
+  readonly property bool hasDriver: cardWindows.some(win => Card.isDriver(snapshot, win, isAuto))
   readonly property var cardExtraLines: snapshot && Array.isArray(snapshot.extraLines) ? snapshot.extraLines : []
 
   function t(key, fallback) {
@@ -89,6 +90,8 @@ PopupCard {
         required property int index
         required property var modelData
         readonly property var winPace: Card.paceForWindow(root.snapshot, modelData)
+        // With a driver, only the other labels step back; danger colours keep full strength.
+        readonly property bool quiet: root.hasDriver && !Card.isDriver(root.snapshot, modelData, root.isAuto)
         width: column.width
         spacing: 2
         opacity: root.snapshot && (root.snapshot.stale || root.snapshot.failed) ? 0.6 : 1.0
@@ -103,9 +106,10 @@ PopupCard {
             textFormat: Text.PlainText
             text: winCard.modelData.label
             color: Commons.Color.popups.text
+            opacity: winCard.quiet ? 0.65 : 1.0
             font.family: Style.font.family
             font.pixelSize: Style.font.body
-            font.bold: true
+            font.bold: !winCard.quiet
           }
 
           Row {

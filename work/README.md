@@ -28,7 +28,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [020-pill-explains-itself-and-fewer-settings](2-active/020-pill-explains-itself-and-fewer-settings.md) | active | — | — | the 2026-12-20 design critique (`~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/design.md`) found that nothing says why a pill is visible, that a stale b… | 0/4 |
+| 1 | [020-pill-explains-itself-and-fewer-settings](2-active/020-pill-explains-itself-and-fewer-settings.md) | active | — | — | the 2026-12-20 design critique (`~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/design.md`) found that nothing says why a pill is visible, that a stale b… | 1/4 |
 
 - [Ideas](0-ideas.md): 11, last reviewed 2026-12-15
 - [Done](3-done/): 20

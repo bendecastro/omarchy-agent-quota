@@ -384,6 +384,7 @@ KeyboardPanel {
               id: winRow
               required property var modelData
               readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData)
+              readonly property bool driver: Card.isDriver(overviewCard.snap, modelData, root.providerMode(overviewCard.modelData) === "auto")
               width: overviewCard.width
               height: 18
 
@@ -394,9 +395,10 @@ KeyboardPanel {
                 textFormat: Text.PlainText
                 text: winRow.modelData.label
                 color: Commons.Color.popups.text
-                opacity: 0.72
+                opacity: winRow.driver ? 1.0 : 0.72
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
+                font.bold: winRow.driver
               }
 
               Row {

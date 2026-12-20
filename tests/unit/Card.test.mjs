@@ -98,3 +98,29 @@ test('blocker returns empty for healthy readings, driver why with windows, and s
   assert.equal(card.blocker({ windows: [], failed: true }, '12m', t), 'Could not read usage. Refresh to retry.')
   assert.equal(card.blocker({ windows: [], stale: true, authHelpText: 'Sign in again.' }, '12m', t), 'Sign in again.')
 })
+
+test('isDriver marks only the Auto window whose reason made the pill appear', () => {
+  const driverReasons = ['hoarding', 'nudge', 'mild', 'severe', 'cooked']
+  const reasons = ['', ...driverReasons, 'stale', 'failed', 'error']
+  const driver = { kind: 'session', index: 0 }
+  const windows = [
+    { win: { kind: 'session', index: 0 }, matches: true },
+    { win: { kind: 'weekly', index: 0 }, matches: false },
+    { win: { kind: 'session', index: 1 }, matches: false },
+  ]
+  for (const reason of reasons) {
+    for (const isAuto of [true, false]) {
+      for (const shown of [true, false]) {
+        for (const { win, matches } of windows) {
+          const snap = { pillLayout: { reason, driver, shown } }
+          const expected = driverReasons.includes(reason) && isAuto && shown && matches
+          assert.equal(card.isDriver(snap, win, isAuto), expected, JSON.stringify({ reason, isAuto, shown, win }))
+        }
+      }
+    }
+  }
+  const win = { kind: 'session', index: 0 }
+  assert.equal(card.isDriver(null, win, true), false)
+  assert.equal(card.isDriver({}, win, true), false)
+  assert.equal(card.isDriver({ pillLayout: { reason: 'cooked', driver: null, shown: true } }, win, true), false)
+})

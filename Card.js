@@ -11,6 +11,16 @@ function paceForWindow(snap, win) {
   return win === 'weekly' ? snap.weeklyPace : snap.sessionPace
 }
 
+// Auto pills show because of one window; pinned pills show because the user chose On.
+const driverReasons = ['hoarding', 'nudge', 'mild', 'severe', 'cooked']
+
+function isDriver(snap, win, isAuto) {
+  const layout = snap && snap.pillLayout
+  const reasonWindow = layout && layout.driver
+  return !!(isAuto && reasonWindow && layout.shown && driverReasons.includes(layout.reason)
+    && reasonWindow.kind === win.kind && reasonWindow.index === win.index)
+}
+
 function iconSize(provider) {
   return provider === 'gemini' ? 17 : provider === 'muse' ? 16 : 14
 }

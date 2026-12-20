@@ -51,6 +51,7 @@ SettingsPopup {
       numberMode: "auto",
       countdownMode: "auto"
     }, now)
+    snap.shownOnBar = snap.pillLayout.shown
     return snap
   }
 

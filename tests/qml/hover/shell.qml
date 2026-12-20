@@ -9,7 +9,12 @@ FloatingWindow {
   visible: true
   Item { id: target }
   property int index: 0
-  readonly property var cases: ["shortcut", "credits", "stale", "nudge"]
+  readonly property var cases: ["shortcut", "credits", "stale", "nudge", "hoarding", "mild", "severe", "cooked", "pinned"]
+  // Session and weekly percent used and minutes to reset that give each case its reason.
+  readonly property var usedAndReset: ({
+    nudge: [0.42, 35, 0.35, 5760], hoarding: [0.1, 180, 0.05, 5760], mild: [0.45, 180, 0.35, 5760],
+    severe: [0.6, 180, 0.35, 5760], cooked: [1, 180, 0.35, 5760], pinned: [0.6, 180, 0.35, 5760]
+  })
   readonly property string scenario: cases[index]
 
   function t(key) { return Labels.labels[key] }
@@ -17,16 +22,17 @@ FloatingWindow {
   function sample(name) {
     const now = Date.now()
     const after = minutes => new Date(now + minutes * 60000).toISOString()
+    const usage = usedAndReset[name] || [0.42, 180, 0.35, 4 * 1440]
     const snap = Usage.snapshot("codex", {
       schemaVersion: 1, ready: true, tierLabel: "Plus",
       limitsFetchedAt: now - (name === "stale" ? 90 : 3) * 60000,
       resetCredits: name === "credits" ? {available: 2, nextExpiresAt: after(720)} : null,
       limits: [
-        {label: "5-hour", percent: 0.42, resetsAt: after(name === "nudge" ? 35 : 180)},
-        {label: "Weekly", percent: 0.35, resetsAt: after(4 * 1440)}
+        {label: "5-hour", percent: usage[0], resetsAt: after(usage[1])},
+        {label: "Weekly", percent: usage[2], resetsAt: after(usage[3])}
       ]
     }, now)
-    snap.pillLayout = Visibility.layout(snap, { autoMode: true, sessionMode: "full", showPace: true, numberMode: "auto", countdownMode: "auto" }, now)
+    snap.pillLayout = Visibility.layout(snap, { autoMode: name !== "pinned", sessionMode: "full", showPace: true, numberMode: "auto", countdownMode: "auto" }, now)
     return snap
   }
 
@@ -36,6 +42,7 @@ FloatingWindow {
     bar: null
     open: true
     provider: "codex"
+    isAuto: host.scenario !== "pinned"
     strings: host
     shortcutChord: host.scenario === "shortcut" ? "Super + Shift + Q" : ""
     snapshot: host.sample(host.scenario)
