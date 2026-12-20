@@ -85,6 +85,7 @@ test('a weekly share deficit needs 8 hours of projected lockout for Vibecoding a
   const week = 168 * hour
   // Exactly on budget with 09-17 workdays: the run-out share alarmed before the week completed.
   assert.equal(usage.pace(.965, 10 * hour, week).balanceStep, 0)
+  for (const previous of [0, -1, -2])
   for (let remaining = 1; remaining <= 167; remaining++) for (let used = 0; used <= 99; used++) {
     const t = remaining / 168
     const adjusted = Math.max(0, used / 100 - .005)
@@ -92,24 +93,50 @@ test('a weekly share deficit needs 8 hours of projected lockout for Vibecoding a
     const lockout = share * remaining
     const delta = 100 - used - 100 * t
     const points = delta <= -20 ? -2 : delta <= -7 ? -1 : 0
-    const shared = share >= .33 && lockout >= 24 ? -2 : share >= .15 && lockout >= 8 ? -1 : 0
-    const actual = usage.pace(used / 100, remaining * hour, week).balanceStep
-    if (Math.abs(lockout - 8) < 1e-6 || Math.abs(lockout - 24) < 1e-6) continue
-    assert.equal(Math.min(0, actual), Math.min(points, shared), `used ${used}%, ${remaining}h left`)
+    // Exit levels: severe stays from 20 hours, mild from 6, once the previous step is at that level.
+    const severeHours = previous === -2 ? 20 : 24
+    const mildHours = previous < 0 ? 6 : 8
+    const tokenmaxxing = previous === -2 ? .28 : .33
+    const vibecoding = previous < 0 ? .10 : .15
+    const shared = share >= tokenmaxxing && lockout >= severeHours ? -2
+      : share >= vibecoding && lockout >= mildHours ? -1 : 0
+    const actual = usage.pace(used / 100, remaining * hour, week, 0, previous).balanceStep
+    if ([6, 8, 20, 24].some(edge => Math.abs(lockout - edge) < 1e-6)) continue
+    assert.equal(Math.min(0, actual), Math.min(points, shared), `used ${used}%, ${remaining}h left, previous ${previous}`)
   }
 })
 
-test('a weekly sprint counts by its own lockout before reset against 8 and 24 hours', () => {
+test('weekly lockout steps enter at 24 and 8 hours and leave below 20 and 6', () => {
+  const week = 168 * hour
+  const step = (used, remaining, previous) => usage.pace(used, remaining * hour, week, 0, previous).balanceStep
+  // 30 hours left: 3% left projects 24.8 hours out, 4% 23.3, 6% 20.1, 13% 8.2, 14% 6.4.
+  assert.equal(step(.97, 30, 0), -2)
+  assert.equal(step(.96, 30, 0), -1)
+  assert.equal(step(.96, 30, -2), -2)
+  assert.equal(step(.94, 30, -2), -2)
+  assert.equal(step(.94, 30, -1), -1)
+  // 40 hours left, 13% left: 19.4 hours out leaves severe.
+  assert.equal(step(.87, 40, -2), -1)
+  assert.equal(step(.87, 30, 0), -1)
+  assert.equal(step(.86, 30, 0), 0)
+  assert.equal(step(.86, 30, -1), -1)
+  assert.equal(step(.86, 30, -2), -1)
+  // 36 hours left, 18% left: 5.8 hours out leaves mild.
+  assert.equal(step(.82, 36, -1), 0)
+})
+
+test('a weekly sprint that exhausts quota within two hours and before reset is severe however close the reset', () => {
   const week = 168 * hour
   // 4.5% left, the recent rate exhausts it in one hour.
   const recent = .045 * 168
-  assert.equal(usage.pace(.955, 7 * hour, week, recent).balanceStep, 0)
-  assert.equal(usage.pace(.955, 8.5 * hour, week, recent).balanceStep, 0)
-  assert.equal(usage.pace(.955, 9.5 * hour, week, recent).balanceStep, -1)
+  for (const remaining of [1.5, 3, 7, 8.5, 9.5, 30, 100]) {
+    assert.equal(usage.pace(.955, remaining * hour, week, recent).balanceStep, -2, `${remaining}h left`)
+  }
+  // The same sprint after the reset, or taking longer than two hours, is not a sprint.
+  assert.equal(usage.pace(.955, .9 * hour, week, recent).balanceStep, 0)
+  assert.equal(usage.pace(.955, 7 * hour, week, recent / 2.5).balanceStep, 0)
   assert.equal(usage.pace(.5, 84 * hour, week, .5 * 168).balanceStep, -2)
-  // 20% left gone in about an hour: 23.5 hours locked out is Vibecoding, 24.5 is Tokenmaxxing.
-  assert.equal(usage.pace(.8, 24.5 * hour, week, .2 * 168).balanceStep, -1)
-  assert.equal(usage.pace(.8, 25.5 * hour, week, .2 * 168).balanceStep, -2)
+  assert.equal(usage.pace(.8, 24.5 * hour, week, .2 * 168).balanceStep, -2)
   assert.equal(usage.pace(.8, 25.5 * hour, week).balanceStep, 0)
 })
 

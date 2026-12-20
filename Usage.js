@@ -23,12 +23,16 @@ function pace(used, remaining, duration, recent = 0, previous = 0) {
   const delta = Number(((1 - used - t) * 100).toFixed(10))
   const vibecodingShare = short ? (previous < 0 ? .05 : .10) : (previous < 0 ? .10 : .15)
   const tokenmaxxingShare = previous === -2 ? .28 : .33
-  // Weekly: running out a few hours before reset wastes nothing, so a projected
-  // lockout needs 8 hours (Vibecoding) or 24 hours (Tokenmaxxing) to count (ADR 0001).
-  const lockoutStep = lockout => short ? -2 : lockout >= 24 * hour ? -2 : lockout >= 8 * hour ? -1 : 0
+  // Weekly: running out a few hours before reset wastes nothing, so a projected lockout
+  // needs 8 hours (Vibecoding) or 24 hours (Tokenmaxxing) to start, and stays from 6 or
+  // 20 hours once shown (ADR 0001).
+  const severeHours = previous === -2 ? 20 : 24
+  const mildHours = previous < 0 ? 6 : 8
+  const lockoutStep = lockout => short ? -2 : lockout >= severeHours * hour ? -2 : lockout >= mildHours * hour ? -1 : 0
   const shareStep = share >= tokenmaxxingShare ? lockoutStep(share * t * duration)
     : share >= vibecodingShare ? Math.max(-1, lockoutStep(share * t * duration)) : 0
-  const imminentStep = imminent ? lockoutStep(remaining - exhaustIn) : 0
+  // A sprint stops agents within two hours however close the reset is: no lockout gate.
+  const imminentStep = imminent ? -2 : 0
   // Weekly Hoarding: the lag is at least half the time left (quota left >= 1.5 times time left).
   const hoarding = short ? delta >= 20 : delta >= Number((t * 50).toFixed(10))
   let step = delta >= 7 ? (hoarding ? 2 : 1) : 0

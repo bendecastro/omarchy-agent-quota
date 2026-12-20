@@ -12,15 +12,15 @@ const settings = { autoMode: true, sessionMode: 'full', showPace: true, numberMo
 const steps = [null, -2, -1, 0, 1, 2]
 const pace = balanceStep => balanceStep === null ? null : { balanceStep, color: 'onPace' }
 
-test('Auto details and reveals follow exhaustion, severe deficits, nudges and weekly Hoarding', () => {
+test('Auto details and reveals follow exhaustion, severe deficits, 5-hour mild deficits, nudges and weekly Hoarding', () => {
   for (const session of steps) for (const week of steps)
   for (const left of [0, 1, 25, 26, 80]) for (const resetsInMs of [0, 1, 3599999, 3600000, 86399999, 86400000]) {
     const short = { kind: 'session', durationMs: 18000000, left, resetsInMs }
     const weekly = { kind: 'weekly', left, resetsInMs }
     const snapshot = { windows: [short, weekly], sessionPace: pace(session), weeklyPace: pace(week) }
     short.nudge = Usage.sessionNudge(short, snapshot)
-    // A 5-hour severe deficit counts only while the week is not behind.
-    const sessionSevere = session === -2 && (week === null || week <= 0)
+    // A 5-hour deficit counts whatever the weekly pace: agents stopping is its own harm.
+    const sessionSevere = session === -2
     const nudge = [1, 3599999].includes(resetsInMs) && session > 0 && [1, 2].includes(week)
     const sessionDetails = !left || sessionSevere || nudge
     const weekDetails = !left || week === -2 || (week === 2 && resetsInMs > 0 && resetsInMs < 86400000)
@@ -29,7 +29,7 @@ test('Auto details and reveals follow exhaustion, severe deficits, nudges and we
       assert.equal(win.showNumber, details)
       assert.equal(win.showCountdown, !!resetsInMs && details)
     }
-    assert.equal(result.autoNeeded, sessionDetails || weekDetails || week === 2)
+    assert.equal(result.autoNeeded, sessionDetails || weekDetails || week === 2 || session === -1)
     assert.equal(result.shown, result.autoNeeded)
   }
 })
@@ -66,16 +66,18 @@ test('manual detail controls gate a nudge but leave weekly controls independent'
 const deficit = { ...nudged, windows: [{ ...short, nudge: false }, weekly], sessionPace: pace(-2), weeklyPace: pace(0) }
 
 test('a disabled session deficit cannot reveal an Auto provider or hide weekly alerts', () => {
-  for (const showPace of [true, false]) for (const week of steps) {
-    const result = Visibility.layout({ ...deficit, weeklyPace: pace(week) }, { ...settings, sessionMode: 'off', showPace }, now)
+  for (const session of [-2, -1]) for (const showPace of [true, false]) for (const week of steps) {
+    const snapshot = { ...deficit, sessionPace: pace(session), weeklyPace: pace(week) }
+    const result = Visibility.layout(snapshot, { ...settings, sessionMode: 'off', showPace }, now)
     assert.equal(result.shown, week === -2 || week === 2)
     assert.equal(result.sessions.length, 0)
   }
 })
 
 test('Bar only omits the session when Pace bars are off', () => {
-  for (const showPace of [false, true]) {
-    const result = Visibility.layout(deficit, { ...settings, sessionMode: 'bar', showPace }, now)
+  for (const session of [-2, -1]) for (const showPace of [false, true]) {
+    const snapshot = { ...deficit, sessionPace: pace(session) }
+    const result = Visibility.layout(snapshot, { ...settings, sessionMode: 'bar', showPace }, now)
     assert.equal(result.shown, showPace)
     assert.equal(result.sessions.length, showPace ? 1 : 0)
     assert.equal(result.showSessionPace, showPace)
@@ -132,14 +134,14 @@ test('Auto replaces stale and failed details with a question mark except during 
   }
 })
 
-test('a lone fresh window shows on Auto exactly when cooked, severe or weekly Hoarding', () => {
+test('a lone fresh window shows on Auto exactly when cooked, severe, a 5-hour mild deficit or weekly Hoarding', () => {
   for (const [label, hours] of [['5-hour', 5], ['Weekly', 168]]) {
     for (let elapsed = 0; elapsed < 100; elapsed++) for (let used = 0; used <= 100; used++) {
       const resetsAt = new Date(now + (100 - elapsed) * hours * 36000).toISOString()
       const snapshot = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limitsFetchedAt: now,
         limits: [{ label, percent: used / 100, resetsAt }] }, now)
       const step = (snapshot.sessionPace || snapshot.weeklyPace).balanceStep
-      const due = used === 100 || step === -2 || (hours === 168 && step === 2)
+      const due = used === 100 || step === -2 || (hours === 5 && step === -1) || (hours === 168 && step === 2)
       assert.equal(Visibility.layout(snapshot, settings, now).shown, due, `${label}, used ${used}, elapsed ${elapsed}`)
     }
   }
@@ -177,16 +179,22 @@ test('the 2026-12-20 readings show Claude for Hoarding and hide Gemini and Codex
   assert.ok(at('2026-12-20T19:06:33Z') - readings.gemini.limitsFetchedAt < 3600000)
 })
 
-test('one monitored window explains the reveal, preferring exhaustion and deficits', () => {
-  for (const [session, week, left, expected, driver] of [[-1, 2, 20, 'hoarding', 1], [-1, -2, 20, 'severe', 1],
+test('one monitored window explains the reveal: cooked, severe, mild, nudge, then Hoarding', () => {
+  for (const [session, week, left, expected, driver] of [[-1, 2, 20, 'mild', 0], [-1, -2, 20, 'severe', 1],
     [-2, 2, 0, 'cooked', 0], [0, 2, 20, 'hoarding', 1], [-2, 0, 20, 'severe', 0], [-2, null, 20, 'severe', 0],
-    [-2, 1, 20, '', null], [-2, 2, 20, 'hoarding', 1], [-1, -1, 20, '', null], [0, 0, 20, '', null]]) {
+    [-2, 1, 20, 'severe', 0], [-2, 2, 20, 'severe', 0], [-1, -1, 20, 'mild', 0], [-1, 1, 20, 'mild', 0],
+    [0, -1, 20, '', null], [0, 0, 20, '', null]]) {
     const windows = [{ ...short, nudge: false, left }, { ...weekly, resetsInMs: 1000 }]
     const result = Visibility.layout({ windows, sessionPace: pace(session), weeklyPace: pace(week) }, settings, now)
     assert.equal(result.reason, expected, `session ${session}, week ${week}`)
     assert.equal(result.driver, driver === null ? null : windows[driver])
   }
   assert.equal(Visibility.layout(nudged, settings, now).reason, 'nudge')
+  // A mild 5-hour window outranks a nudging one.
+  const windows = [{ ...short, index: 0, pace: pace(2) }, { ...short, index: 1, nudge: false, pace: pace(-1) }, weekly]
+  const result = Visibility.layout({ ...nudged, windows, sessionPace: pace(-1) }, settings, now)
+  assert.equal(result.reason, 'mild')
+  assert.equal(result.driver, windows[1])
 })
 
 test('Hoarding needs the worst weekly window at +2 too', () => {
@@ -195,13 +203,28 @@ test('Hoarding needs the worst weekly window at +2 too', () => {
   assert.equal(Visibility.layout({ windows, sessionPace: null, weeklyPace: pace(2) }, settings, now).reason, 'hoarding')
 })
 
-test('Vibecoding stays hidden on Auto and shows both gauges when On', () => {
-  for (const isWeek of [true, false]) {
-    const snapshot = { ...deficit, sessionPace: pace(isWeek ? 0 : -1), weeklyPace: pace(isWeek ? -1 : 0) }
-    assert.equal(Visibility.layout(snapshot, settings, now).shown, false)
+test('5-hour Vibecoding reveals gauges without Auto details; weekly Vibecoding stays hidden on Auto', () => {
+  for (const isWeek of [true, false]) for (const week of isWeek ? [-1] : steps) {
+    const snapshot = { ...deficit, sessionPace: pace(isWeek ? 0 : -1), weeklyPace: pace(isWeek ? -1 : week) }
+    const auto = Visibility.layout(snapshot, settings, now)
+    if (isWeek || (week !== -2 && week !== 2)) {
+      assert.equal(auto.shown, !isWeek, `week ${week}`)
+      assert.equal(auto.reason, isWeek ? '' : 'mild')
+    }
+    assert.equal(auto.sessions[0].showNumber, false)
+    assert.equal(auto.sessions[0].showCountdown, false)
+    if (!isWeek) {
+      assert.equal(auto.showSessionPace, true)
+      assert.equal(auto.showWeeklyPace, week !== null)
+    }
     const result = Visibility.layout(snapshot, { ...settings, autoMode: false }, now)
     assert.equal(result.shown, true)
     assert.equal(result.showSessionPace, true)
-    assert.equal(result.showWeeklyPace, true)
+    assert.equal(result.showWeeklyPace, week !== null)
   }
+})
+
+test('Auto has no compact layout', () => {
+  assert.doesNotMatch(readFileSync(new URL('../../Visibility.js', import.meta.url), 'utf8'), /compact/)
+  assert.doesNotMatch(readFileSync(new URL('../../ProviderItem.qml', import.meta.url), 'utf8'), /compact/)
 })

@@ -1,4 +1,4 @@
-const priority = ['', 'hoarding', 'nudge', 'severe', 'cooked']
+const priority = ['', 'hoarding', 'nudge', 'mild', 'severe', 'cooked']
 
 function monitorsSession(settings) {
   return settings.sessionMode !== 'off' && (settings.sessionMode !== 'bar' || settings.showPace)
@@ -17,21 +17,21 @@ function layout(snapshot, settings, now, graceUntil = 0) {
   const weekly = []
   let reason = ''
   let driver = null
-  // With the week behind, hitting the 5-hour cap is the goal, not a deficit (ADR 0002).
   const weekStep = snapshot.weeklyPace?.balanceStep
-  const weekNotBehind = weekStep === undefined || weekStep <= 0
   for (const win of snapshot.windows) {
     const isWeek = win.kind === 'weekly'
     if (!isWeek && !monitorsSession(settings)) continue
     const pace = win.pace === undefined ? (isWeek ? snapshot.weeklyPace : snapshot.sessionPace) : win.pace
-    const severe = pace?.balanceStep === -2 && (isWeek || weekNotBehind)
+    // Any monitored deficit about to stop agents reveals, whatever the week's pace (ADR 0002).
+    const severe = pace?.balanceStep === -2
+    const mild = !isWeek && pace?.balanceStep === -1
     const hoarding = isWeek && pace?.balanceStep === 2 && weekStep === 2
     const hoardingLastDay = hoarding && win.resetsInMs > 0 && win.resetsInMs < 86400000
     const urgent = win.left === 0 || severe || win.nudge === true || hoardingLastDay
     const details = isWeek || settings.sessionMode === 'full'
     const showNumber = details && enabled(settings.numberMode, urgent)
     const showCountdown = details && win.resetsInMs > 0 && enabled(settings.countdownMode, urgent)
-    const cause = win.left === 0 ? 'cooked' : severe ? 'severe'
+    const cause = win.left === 0 ? 'cooked' : severe ? 'severe' : mild ? 'mild'
       : win.nudge && (showNumber || showCountdown) ? 'nudge' : hoarding ? 'hoarding' : ''
     if (priority.indexOf(cause) > priority.indexOf(reason)) {
       reason = cause
