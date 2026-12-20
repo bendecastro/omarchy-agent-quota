@@ -29,11 +29,11 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
   and [ADR 0003](decisions/0003-words-not-numbers.md). When several windows share a gauge,
   it shows the lowest balance step. Hover and Overview show each window’s own pace.
 - Shows reset countdowns and banked reset credits.
-- Auto mode: a provider appears only when action is due (exhausted quota, a severe weekly deficit,
-  a severe 5-hour deficit while the week is not behind, a 5-hour surplus in its last hour while
-  the week is behind, weekly Hoarding, a stale or failed reading, or an idle active subscription
-  except Muse). Percentages and countdowns appear for the same causes, weekly Hoarding only with
-  its reset under 24 hours away. Rules in [ADR 0002](decisions/0002-auto-visibility.md).
+- Auto mode: a provider appears only when action is due (exhausted quota, a severe deficit in
+  any window, a 5-hour Vibecoding deficit, a 5-hour surplus in its last hour while the week is
+  behind, weekly Hoarding, a stale or failed reading, or an idle active subscription except Muse).
+  Percentages and countdowns appear for the same causes except 5-hour Vibecoding, weekly Hoarding
+  only with its reset under 24 hours away. Rules in [ADR 0002](decisions/0002-auto-visibility.md).
   Stale and failed readings show a warning-colour
   question mark instead of balances; hover explains the stale or failed reading.
 - Hover card with details; click opens an Overview, right-click opens Settings.

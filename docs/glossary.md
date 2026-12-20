@@ -16,7 +16,7 @@ detail. Use these terms in code, issues and docs.
 - **Cooked**: no quota left in a window; overrides any balance step.
 - **Deficit**: negative pace, spending faster than the window allows; severe at -20 points or by projected run-out.
 - **Projected run-out**: the share of remaining time expected to pass without quota at the estimated rate.
-- **Projected lockout**: the hours a weekly window is expected to spend without quota before reset; a weekly run-out counts as a deficit only from 8 hours (Vibecoding) or 24 hours (Tokenmaxxing).
+- **Projected lockout**: the hours a weekly window is expected to spend without quota before reset; a weekly run-out share counts as a deficit from 8 hours (Vibecoding) or 24 hours (Tokenmaxxing), and once shown stays from 6 or 20 hours. A weekly sprint that runs out within two hours is Tokenmaxxing whatever its lockout.
 - **Surplus**: positive pace, quota that will go to waste unless spent before reset; for weekly windows see Slacking and Hoarding, for sub-day windows large at +20 points.
 - **Nudge**: a 5-hour surplus shown in the window's last hour, only when the week is behind (Slacking or Hoarding).
 - **On / Auto / Off**: the mode of a provider or a detail; Auto shows it only when action is due.

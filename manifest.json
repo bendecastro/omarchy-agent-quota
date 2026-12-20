@@ -77,7 +77,7 @@
         "key": "autoProviders",
         "type": "multiselect",
         "label": "Auto-show providers",
-        "description": "Show for exhausted quota, a major weekly pace deficit (or a major 5-hour deficit while the week is not behind), weekly Hoarding (quota left at least 1.5 times time left), or an idle active subscription (except Muse). With 5-hour details enabled, also show a purple surplus in the last hour of a 5-hour window while the week is behind.",
+        "description": "Show for exhausted quota, a major pace deficit in any window, any 5-hour pace deficit, weekly Hoarding (quota left at least 1.5 times time left), or an idle active subscription (except Muse). With 5-hour details enabled, also show a purple surplus in the last hour of a 5-hour window while the week is behind.",
         "defaultValue": [
           "codex",
           "claude",
