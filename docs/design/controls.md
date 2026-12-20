@@ -82,8 +82,8 @@ This is a Hyprland binding, not a stored plugin setting. Open the editor and nev
 
 ## Setting names
 
-- A setting and each of its values has one user-facing name: the English string in `i18n/en.json` that the Settings panel shows. `manifest.json` uses the same `label`, and enum options are `{ value, label }` pairs so Omarchy never shows a stored value such as `full` or `left`. `SettingsLabels.test.mjs` enforces this.
-- Docs and replies name values by that label; a stored value appears only next to it, as in "On (`full`)", where someone needs it for `shell.json` or `omarchy bar set`.
+- A setting and each of its values has one user-facing name: the English string in `i18n/en.json` that the Settings panel shows. `manifest.json` uses the same `label`, and enum options are `{ value, label }` pairs so Omarchy never shows a stored value such as `full` or `bar`. `SettingsLabels.test.mjs` enforces this.
+- Docs and replies name values by that label; a stored value appears only next to it, as in "Full (`full`)", where someone needs it for `shell.json` or `omarchy bar set`.
 
 ## Refresh feedback (agent choice)
 
