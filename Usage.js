@@ -18,16 +18,29 @@ function pace(used, remaining, duration, recent = 0, previous = 0) {
   const short = duration < day
   const rate = short ? Math.max(average, recent) : average
   const share = t > 0 ? Math.max(0, 1 - (1 - adjusted) / rate / t) : 0
-  const imminent = !short && recent > 0 && (1 - adjusted) / recent * duration < Math.min(remaining, 2 * hour)
+  const exhaustIn = recent > 0 ? (1 - adjusted) / recent * duration : Infinity
+  const imminent = !short && exhaustIn < Math.min(remaining, 2 * hour)
   const delta = Number(((1 - used - t) * 100).toFixed(10))
-  const mild = short ? (previous < 0 ? .05 : .10) : (previous < 0 ? .10 : .15)
-  let step = delta >= 20 ? 2 : delta >= 7 ? 1 : 0
-  if (Math.round((1 - used) * 100) === 0 || imminent || delta <= -20 || share >= (previous === -2 ? .28 : .33)) step = -2
-  else if (delta <= -7 || share >= mild) step = -1
+  const vibecodingShare = short ? (previous < 0 ? .05 : .10) : (previous < 0 ? .10 : .15)
+  const tokenmaxxingShare = previous === -2 ? .28 : .33
+  // Weekly: running out a few hours before reset wastes nothing, so a projected
+  // lockout needs 8 hours (Vibecoding) or 24 hours (Tokenmaxxing) to count (ADR 0001).
+  const lockoutStep = lockout => short ? -2 : lockout >= 24 * hour ? -2 : lockout >= 8 * hour ? -1 : 0
+  const shareStep = share >= tokenmaxxingShare ? lockoutStep(share * t * duration)
+    : share >= vibecodingShare ? Math.max(-1, lockoutStep(share * t * duration)) : 0
+  const imminentStep = imminent ? lockoutStep(remaining - exhaustIn) : 0
+  // Weekly Hoarding: the lag is at least half the time left (quota left >= 1.5 times time left).
+  const hoarding = short ? delta >= 20 : delta >= Number((t * 50).toFixed(10))
+  let step = delta >= 7 ? (hoarding ? 2 : 1) : 0
+  if (Math.round((1 - used) * 100) === 0 || delta <= -20) step = -2
+  else {
+    const deficit = Math.min(delta <= -7 ? -1 : 0, shareStep, imminentStep)
+    if (deficit < 0) step = deficit
+  }
   return {
     balanceStep: step,
     color: step === -2 ? 'urgent' : step === -1 ? 'warning'
-      : step === 2 && duration === 7 * day ? 'surplus' : 'onPace',
+      : step === 2 && !short ? 'surplus' : step === 1 && !short ? '' : 'onPace',
   }
 }
 
@@ -198,8 +211,6 @@ function snapshot(provider, record, now, history = {}, monitorSession = true) {
         win.pace = Object.assign({}, win.pace, { color: 'surplus' })
       } else if (win.kind === 'session' && win.pace.balanceStep > 0) {
         win.pace = { balanceStep: 0, color: 'onPace' }
-      } else if (win.kind === 'weekly' && win.pace.balanceStep > 0 && win.resetsInMs > 0 && win.resetsInMs < day) {
-        win.pace = Object.assign({}, win.pace, { color: 'surplus' })
       }
       const gauge = win.kind === 'weekly' ? 'weeklyPace' : 'sessionPace'
       if (!data[gauge] || win.pace.balanceStep < data[gauge].balanceStep) data[gauge] = win.pace
@@ -212,7 +223,7 @@ function sessionNudge(win, data) {
   const pace = win.pace === undefined ? data.sessionPace : win.pace
   return win.durationMs === 5 * hour && win.left > 0 && win.resetsInMs > 0 && win.resetsInMs < hour
     && pace !== null && pace.balanceStep > 0
-    && data.weeklyPace !== null && data.weeklyPace.balanceStep >= 0
+    && data.weeklyPace !== null && data.weeklyPace.balanceStep >= 1
     && data.windows.some(w => w.kind === 'weekly' && w.left > 0)
 }
 

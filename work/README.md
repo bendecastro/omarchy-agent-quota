@@ -28,7 +28,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [019-pill-shows-only-when-action-is-due](2-active/019-pill-shows-only-when-action-is-due.md) | active | — | 020-pill-explains-itself-and-fewer-settings | on 2026-12-20 Gemini sat on the bar because a 5-hour window was expiring unused while its week was on pace with six days left, and Codex sat there for a mild d… | 0/5 |
+| 1 | [019-pill-shows-only-when-action-is-due](2-active/019-pill-shows-only-when-action-is-due.md) | active | — | 020-pill-explains-itself-and-fewer-settings | on 2026-12-20 Gemini sat on the bar because a 5-hour window was expiring unused while its week was on pace with six days left, and Codex sat there for a mild d… | 4/5 |
 | 2 | [020-pill-explains-itself-and-fewer-settings](1-drafts/020-pill-explains-itself-and-fewer-settings.md) | draft | [019-pill-shows-only-when-action-is-due](2-active/019-pill-shows-only-when-action-is-due.md) | — | the 2026-12-20 design critique (`~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/design.md`) found that nothing says why a pill is visible, that quota-lef… | 0/5 |
 
 - [Ideas](0-ideas.md): 11, last reviewed 2026-12-15

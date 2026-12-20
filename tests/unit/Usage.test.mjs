@@ -33,7 +33,9 @@ test('active limits only, ordered shortest first with model limits separate and 
   assert.match(data.extraLines[0], /Fable Weekly.*65%/)
   assert.equal(data.sessionPace.balanceStep, 0)
   assert.equal(data.sessionPace.color, 'onPace')
-  assert.equal(data.weeklyPace.color, 'onPace')
+  // 65% left with half the week to go: Slacking, plain rather than on-pace green.
+  assert.equal(data.weeklyPace.balanceStep, 1)
+  assert.equal(data.weeklyPace.color, '')
 })
 
 test('reset countdowns stay plain even at the start of a window', () => {
@@ -47,13 +49,14 @@ test('every whole percent left at half time maps to its balance step, colour and
   for (let used = 0; used <= 100; used++) {
     const data = read({ limits: [{ ...weekly, percent: used / 100 }] })
     const left = 100 - used
-    // Half the week gone: smoothed share crosses 33% at 62% used and 15% at 56%.
-    const step = left <= 38 ? -2 : left <= 44 ? -1 : left < 57 ? 0 : left < 70 ? 1 : 2
+    // Half the week gone: smoothed share crosses 33% at 62% used and 15% at 56%, both with
+    // more than a day of projected lockout. Slacking from 7 points, Hoarding from 1.5 times time left.
+    const step = left <= 38 ? -2 : left <= 44 ? -1 : left < 57 ? 0 : left < 75 ? 1 : 2
     assert.equal(data.windows[0].left, left)
     assert.equal(data.windows[0].color, left >= 20 ? '' : left >= 10 ? 'warning' : 'urgent')
     assert.equal(data.status, left <= 10 ? 'critical' : left <= 25 ? 'warning' : 'normal')
     assert.equal(data.weeklyPace.balanceStep, step)
-    assert.equal(data.weeklyPace.color, ['urgent','warning','onPace','onPace','surplus'][step + 2])
+    assert.equal(data.weeklyPace.color, ['urgent', 'warning', 'onPace', '', 'surplus'][step + 2])
     assert.equal(data.sessionPace, null)
   }
   const exhausted = read({ limits: [{ ...session, label: '5h window', percent: 1, resetsAt: after(.25) }] })
@@ -71,10 +74,39 @@ test('the last minutes of a window still warn when the quota will not last', () 
   // 1% left with 10 minutes to go: out for about 7 of those minutes at the average rate.
   const fiveHour = read({ limits: [{ ...session, percent: .99, resetsAt: after(1 / 6) }] })
   assert.equal(fiveHour.sessionPace.balanceStep, -2)
-  // 10% left with a day to go: smoothed share about 29%.
+  // 10% left with a day to go: smoothed share about 29%, so about 7 hours without quota.
   const week = read({ limits: [{ ...weekly, percent: .9, resetsAt: after(24) }] })
-  assert.equal(week.weeklyPace.balanceStep, -1)
-  assert.equal(usage.pace(.91, 24 * hour, 168 * hour).balanceStep, -2)
+  assert.equal(week.weeklyPace.balanceStep, 0)
+  // 9% left: share about 36% would be Tokenmaxxing, but under 24 hours of lockout is Vibecoding.
+  assert.equal(usage.pace(.91, 24 * hour, 168 * hour).balanceStep, -1)
+})
+
+test('a weekly share deficit needs 8 hours of projected lockout for Vibecoding and 24 for Tokenmaxxing', () => {
+  const week = 168 * hour
+  // Exactly on budget with 09-17 workdays: the run-out share alarmed before the week completed.
+  assert.equal(usage.pace(.965, 10 * hour, week).balanceStep, 0)
+  for (let remaining = 1; remaining <= 167; remaining++) for (let used = 0; used <= 99; used++) {
+    const t = remaining / 168
+    const adjusted = Math.max(0, used / 100 - .005)
+    const share = Math.max(0, 1 - (1 - adjusted) / ((adjusted + .25) / (1 - t + .25)) / t)
+    const lockout = share * remaining
+    const delta = 100 - used - 100 * t
+    const points = delta <= -20 ? -2 : delta <= -7 ? -1 : 0
+    const shared = share >= .33 && lockout >= 24 ? -2 : share >= .15 && lockout >= 8 ? -1 : 0
+    const actual = usage.pace(used / 100, remaining * hour, week).balanceStep
+    if (Math.abs(lockout - 8) < 1e-6 || Math.abs(lockout - 24) < 1e-6) continue
+    assert.equal(Math.min(0, actual), Math.min(points, shared), `used ${used}%, ${remaining}h left`)
+  }
+})
+
+test('a weekly sprint counts by its own lockout before reset against 8 and 24 hours', () => {
+  const week = 168 * hour
+  // 4.5% left, the recent rate exhausts it in one hour.
+  const recent = .045 * 168
+  assert.equal(usage.pace(.955, 7 * hour, week, recent).balanceStep, 0)
+  assert.equal(usage.pace(.955, 8.5 * hour, week, recent).balanceStep, 0)
+  assert.equal(usage.pace(.955, 9.5 * hour, week, recent).balanceStep, -1)
+  assert.equal(usage.pace(.5, 84 * hour, week, .5 * 168).balanceStep, -2)
 })
 
 test('whole percent rounding and smoothing avoid false alarms near reset and at a tenth', () => {
@@ -90,7 +122,9 @@ for (const duration of [5 * hour, 168 * hour]) {
       for (let used = 0; used <= 100; used++) {
         const actual = step(used, elapsed)
         const d = elapsed - used
-        const points = d <= -20 ? -2 : d <= -7 ? -1 : d >= 20 ? 2 : d >= 7 ? 1 : 0
+        // Weekly Hoarding: at least 7 points and quota left at least 1.5 times time left.
+        const hoarding = duration === 5 * hour ? d >= 20 : 2 * (100 - used) >= 3 * (100 - elapsed)
+        const points = d <= -20 ? -2 : d <= -7 ? -1 : d >= 7 ? (hoarding ? 2 : 1) : 0
         const where = `elapsed ${elapsed}%, used ${used}%`
         assert.ok(actual <= previous, `improved: ${where}`)
         assert.ok(actual <= points, `behind points: ${where}`)
@@ -100,20 +134,26 @@ for (const duration of [5 * hour, 168 * hour]) {
         const adjusted = Math.max(0, 2 * used - 1)
         const supply = (200 - adjusted) * (elapsed + 25)
         const demand = (adjusted + 50) * (100 - elapsed)
-        const mild = duration === 5 * hour ? 90 : 85
-        const projected = used === 100 || 100 * supply <= 67 * demand ? -2
-          : 100 * supply <= mild * demand ? -1 : points
+        const short = duration === 5 * hour
+        // Weekly lockout hours = (1 - supply / demand) * (100 - elapsed) / 100 * 168.
+        const lockout = hours => short || 168 * (demand - supply) * (100 - elapsed) >= 100 * hours * demand
+        const vibecoding = short ? 90 : 85
+        const projected = used === 100 ? -2
+          : 100 * supply <= 67 * demand ? (lockout(24) ? -2 : lockout(8) ? -1 : points)
+          : 100 * supply <= vibecoding * demand && lockout(8) ? -1 : points
         assert.equal(actual, Math.min(points, projected), where)
         previous = actual
       }
     }
   })
-  test(`pace at ${duration / hour}h crosses at most one step per tenth of a point elapsed`, () => {
+  // Weekly Hoarding can start straight from On pace: late in the week 7 points is already 1.5 times time left.
+  test(`pace at ${duration / hour}h crosses at most one step per tenth of a point elapsed, except into weekly Hoarding`, () => {
     for (let used = 0; used <= 100; used++) {
       let previous = step(used, 0)
       for (let i = 1; i <= 1000; i++) {
         const actual = step(used, i / 10)
-        assert.ok(Math.abs(actual - previous) <= 1, `used ${used}, elapsed ${i / 10}`)
+        const hoardingJump = duration > 5 * hour && previous === 0 && actual === 2
+        assert.ok(Math.abs(actual - previous) <= 1 || hoardingJump, `used ${used}, elapsed ${i / 10}`)
         previous = actual
       }
     }
@@ -210,7 +250,7 @@ test('snapshot distinguishes absent quota from zero and supplies status flags', 
 
 test('window kinds and numeric resets drive only eligible last-hour nudges', () => {
   for (const minutes of [0, 1, 59, 60, 61]) for (const label of ['5-hour', '30m window'])
-  for (const used of [0, .5, .6, 1, null]) for (const limitsStale of [true, false]) {
+  for (const used of [0, .43, .44, .5, .6, 1, null]) for (const limitsStale of [true, false]) {
     const limits = [{ ...session, label, resetsAt: after(minutes / 60) }, { ...weekly, percent: used }]
     const data = read({ limits, limitsStale })
     const [short, week] = data.windows
@@ -220,7 +260,8 @@ test('window kinds and numeric resets drive only eligible last-hour nudges', () 
       assert.equal(week.kind, 'weekly')
       assert.equal(week.resetsInMs, 84 * hour)
     }
-    const nudge = !limitsStale && minutes > 0 && minutes < 60 && label === '5-hour' && used !== null && used <= .5
+    // Half the week gone: the week is behind (Slacking, +1) from 7 points, so at most 43% used.
+    const nudge = !limitsStale && minutes > 0 && minutes < 60 && label === '5-hour' && used !== null && used <= .43
     assert.equal(short.nudge, nudge)
     assert.equal(data.sessionPace?.color === 'surplus', nudge)
   }
@@ -309,18 +350,26 @@ test('limits retain trimmed auth help for stale readings and later refresh failu
   }
 })
 
-test('surplus colour marks actionable surpluses and calms early 5-hour surplus', () => {
+test('weekly Hoarding needs 7 points and 1.5 times time left; Slacking is plain', () => {
   for (const [hours, percent, expectedStep, expectedColor] of [
-    [84, .35, 1, 'onPace'],
-    [24, .72, 1, 'onPace'],
-    [23, .72, 1, 'surplus'],
-    [1, .86, 1, 'surplus'],
-    [120, .05, 2, 'surplus'],
+    [84, .35, 1, ''],
+    [84, .25, 2, 'surplus'],
+    [84, .26, 1, ''],
+    [24, .72, 2, 'surplus'],
+    [23, .72, 2, 'surplus'],
+    [1, .86, 2, 'surplus'],
+    [120, .05, 1, ''],
+    [16.8, .83, 2, 'surplus'],
+    [16.8, .84, 0, 'onPace'],
     [12, .92, 0, 'onPace'],
   ]) {
     const data = read({ limits: [{ ...weekly, percent, resetsAt: after(hours) }] })
     assert.equal(data.weeklyPace.balanceStep, expectedStep)
     assert.equal(data.weeklyPace.color, expectedColor)
+  }
+  // Zero use reaches 1.5 times time left only once a third of the week (about 2.33 days) has gone.
+  for (const [elapsed, expectedStep] of [[11, 0], [12, 1], [55, 1], [56, 2]]) {
+    assert.equal(read({ limits: [{ ...weekly, percent: 0, resetsAt: after(168 - elapsed) }] }).weeklyPace.balanceStep, expectedStep)
   }
   const earlySession = read({ limits: [{ ...session, percent: 0, resetsAt: after(3.5) }] })
   assert.deepEqual({ ...earlySession.sessionPace }, { balanceStep: 0, color: 'onPace' })

@@ -103,7 +103,7 @@ SettingsPopup {
     usage: ({ setup: false, error: false, stale: false, idle: false, shownOnBar: true,
       windows: [{}], resetCredits: null, sessionPace: null, weeklyPace: null,
       pillLayout: { sessions: [], weekly: [], showSessionPace: false, showWeeklyPace: false,
-        question: false, compact: false, hasLeftSection: true, hasRightSection: false } })
+        question: false, hasLeftSection: true, hasRightSection: false } })
   }
 
   function testSessionSeparators() {

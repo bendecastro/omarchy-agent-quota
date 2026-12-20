@@ -212,7 +212,7 @@ BarClickTarget {
     }
 
     Row {
-      visible: !root.pillLayout.question && !root.pillLayout.compact && root.preferences.showResetCredits && root.usage.resetCredits !== null
+      visible: !root.pillLayout.question && root.preferences.showResetCredits && root.usage.resetCredits !== null
       y: (content.height - height) / 2
       spacing: 0
 

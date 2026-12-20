@@ -44,7 +44,7 @@ test('reset credit text includes expiry only when supplied and translates both p
 
 test('healthy windows omit pace-advice lines while stale readings explain refresh', () => {
   const win = { label: 'Weekly', left: 37, resetAtText: '15:55' }
-  for (const reason of ['', 'mild', 'severe', 'cooked', 'hoarding', 'nudge', 'lastDay']) {
+  for (const reason of ['', 'severe', 'cooked', 'hoarding', 'nudge']) {
     const snap = { windows: [win], pillLayout: { reason, driver: win } }
     assert.equal(card.why(snap, win, '42m', t), '')
   }

@@ -12,21 +12,24 @@ const settings = { autoMode: true, sessionMode: 'full', showPace: true, numberMo
 const steps = [null, -2, -1, 0, 1, 2]
 const pace = balanceStep => balanceStep === null ? null : { balanceStep, color: 'onPace' }
 
-test('Auto details follow deficit and reset rules; weekly surplus independently shows the provider', () => {
+test('Auto details and reveals follow exhaustion, severe deficits, nudges and weekly Hoarding', () => {
   for (const session of steps) for (const week of steps)
   for (const left of [0, 1, 25, 26, 80]) for (const resetsInMs of [0, 1, 3599999, 3600000, 86399999, 86400000]) {
     const short = { kind: 'session', durationMs: 18000000, left, resetsInMs }
     const weekly = { kind: 'weekly', left, resetsInMs }
     const snapshot = { windows: [short, weekly], sessionPace: pace(session), weeklyPace: pace(week) }
     short.nudge = Usage.sessionNudge(short, snapshot)
-    const sessionDetails = !left || session === -2 || ([1, 3599999].includes(resetsInMs) && session > 0 && [0, 1, 2].includes(week))
-    const weekDetails = !left || week === -2 || ![0, 86400000].includes(resetsInMs)
+    // A 5-hour severe deficit counts only while the week is not behind.
+    const sessionSevere = session === -2 && (week === null || week <= 0)
+    const nudge = [1, 3599999].includes(resetsInMs) && session > 0 && [1, 2].includes(week)
+    const sessionDetails = !left || sessionSevere || nudge
+    const weekDetails = !left || week === -2 || (week === 2 && resetsInMs > 0 && resetsInMs < 86400000)
     const result = Visibility.layout(snapshot, settings, now)
     for (const [win, details] of [[result.sessions[0], sessionDetails], [result.weekly[0], weekDetails]]) {
       assert.equal(win.showNumber, details)
       assert.equal(win.showCountdown, !!resetsInMs && details)
     }
-    assert.equal(result.autoNeeded, sessionDetails || weekDetails || week === 2 || session === -1 || week === -1)
+    assert.equal(result.autoNeeded, sessionDetails || weekDetails || week === 2)
     assert.equal(result.shown, result.autoNeeded)
   }
 })
@@ -48,7 +51,7 @@ test('idle subscriptions appear on Auto except Muse', () => {
 
 const short = { kind: 'session', nudge: true, left: 40, resetsInMs: 3540000 }
 const weekly = { kind: 'weekly', left: 50, resetsInMs: 172800000 }
-const nudged = { windows: [short, weekly], sessionPace: pace(2), weeklyPace: pace(0) }
+const nudged = { windows: [short, weekly], sessionPace: pace(2), weeklyPace: pace(1) }
 
 test('manual detail controls gate a nudge but leave weekly controls independent', () => {
   const modes = ['on', 'auto', 'off']
@@ -60,12 +63,12 @@ test('manual detail controls gate a nudge but leave weekly controls independent'
   }
 })
 
-const deficit = { ...nudged, windows: [{ ...short, nudge: false }, weekly], sessionPace: pace(-2) }
+const deficit = { ...nudged, windows: [{ ...short, nudge: false }, weekly], sessionPace: pace(-2), weeklyPace: pace(0) }
 
 test('a disabled session deficit cannot reveal an Auto provider or hide weekly alerts', () => {
   for (const showPace of [true, false]) for (const week of steps) {
     const result = Visibility.layout({ ...deficit, weeklyPace: pace(week) }, { ...settings, sessionMode: 'off', showPace }, now)
-    assert.equal(result.shown, week === -2 || week === -1 || week === 2)
+    assert.equal(result.shown, week === -2 || week === 2)
     assert.equal(result.sessions.length, 0)
   }
 })
@@ -84,25 +87,25 @@ test('Bar only omits the session when Pace bars are off', () => {
 
 test('only actionable session surplus turns mauve; missing or exhausted weekly quota vetoes it', () => {
   const after = minutes => new Date(now + minutes * 60000).toISOString()
-  for (const percent of [0, .4, .5, .6, .8, 1, null]) {
+  for (const percent of [0, .4, .43, .44, .5, .6, .8, 1, null]) {
     const snapshot = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limitsFetchedAt: now, limits: [
       { label: '5-hour', percent: .6, resetsAt: after(59) },
       { label: 'Weekly', percent, resetsAt: after(84 * 60) },
     ] }, now)
     const result = Visibility.layout(snapshot, settings, now)
-    const nudge = percent !== null && percent <= .5
+    // Half the week gone: the week is behind from 57% left; severe from 38% left.
+    const nudge = percent !== null && percent <= .43
     assert.equal(snapshot.sessionPace.color, nudge ? 'surplus' : 'onPace')
     assert.equal(snapshot.sessionPace.balanceStep, nudge ? 2 : 0)
     assert.equal(result.sessions[0].showNumber, nudge)
     assert.equal(result.sessions[0].showCountdown, nudge)
-    // Half the week gone with 40% left or less: at least a mild deficit.
-    assert.equal(result.autoNeeded, nudge || percent >= .6)
+    assert.equal(result.autoNeeded, nudge || percent >= .62)
   }
 })
 
-test('purple alone does not reveal a provider below significant weekly surplus', () => {
+test('weekly Slacking stays hidden; Hoarding reveals without details more than a day out', () => {
   for (const balanceStep of [1, 2]) {
-    const snapshot = { windows: [weekly], sessionPace: null, weeklyPace: { balanceStep, color: 'surplus' } }
+    const snapshot = { windows: [weekly], sessionPace: null, weeklyPace: { balanceStep, color: balanceStep === 2 ? 'surplus' : '' } }
     const result = Visibility.layout(snapshot, settings, now)
     assert.equal(result.autoNeeded, balanceStep === 2)
     assert.equal(result.weekly[0].showNumber, false)
@@ -129,37 +132,76 @@ test('Auto replaces stale and failed details with a question mark except during 
   }
 })
 
-test('hidden Auto readings are fresh with quota and no deficit', () => {
+test('a lone fresh window shows on Auto exactly when cooked, severe or weekly Hoarding', () => {
   for (const [label, hours] of [['5-hour', 5], ['Weekly', 168]]) {
-    for (let elapsed = 0; elapsed <= 100; elapsed++) for (let used = 0; used <= 100; used++) {
+    for (let elapsed = 0; elapsed < 100; elapsed++) for (let used = 0; used <= 100; used++) {
       const resetsAt = new Date(now + (100 - elapsed) * hours * 36000).toISOString()
       const snapshot = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limitsFetchedAt: now,
         limits: [{ label, percent: used / 100, resetsAt }] }, now)
-      if (!Visibility.layout(snapshot, settings, now).shown) {
-        assert.ok(!snapshot.stale && used < 100 && (snapshot.sessionPace || snapshot.weeklyPace).balanceStep >= 0,
-          `${label}, used ${used}, elapsed ${elapsed}`)
-      }
+      const step = (snapshot.sessionPace || snapshot.weeklyPace).balanceStep
+      const due = used === 100 || step === -2 || (hours === 168 && step === 2)
+      assert.equal(Visibility.layout(snapshot, settings, now).shown, due, `${label}, used ${used}, elapsed ${elapsed}`)
     }
   }
 })
 
+test('the 2026-12-20 readings show Claude for Hoarding and hide Gemini and Codex', () => {
+  const at = iso => Date.parse(iso)
+  const readings = {
+    gemini: { limitsFetchedAt: 1797790542234, limits: [
+      { label: '5-hour', percent: .0179, resetsAt: '2026-12-20T19:06:33Z' },
+      { label: 'Weekly', percent: .0807, resetsAt: '2026-12-27T03:10:30Z' }] },
+    claude: { limitsFetchedAt: 1797790604294, limits: [
+      { label: '5-hour', percent: .21, resetsAt: '2026-12-20T22:10:00Z' },
+      { label: 'Weekly', percent: .04, resetsAt: '2026-12-22T03:00:00Z' }] },
+    codex: { limitsFetchedAt: 1797790622635, limits: [
+      { label: 'Weekly', percent: .18, resetsAt: '2026-12-26T22:01:04Z' }] },
+  }
+  const live = { autoMode: true, sessionMode: 'full', showPace: true, numberMode: 'auto', countdownMode: 'auto' }
+  const result = {}
+  for (const [provider, reading] of Object.entries(readings)) {
+    const nowLive = reading.limitsFetchedAt
+    const snapshot = Usage.snapshot(provider, { schemaVersion: 1, ready: true, ...reading }, nowLive)
+    result[provider] = { snapshot, layout: Visibility.layout(snapshot, live, nowLive) }
+  }
+  // Gemini: the 5-hour window expires unused within the hour, but the week is on pace.
+  assert.equal(result.gemini.snapshot.weeklyPace.balanceStep, 0)
+  assert.equal(result.gemini.snapshot.windows[0].nudge, false)
+  assert.equal(result.gemini.layout.shown, false)
+  assert.equal(result.claude.snapshot.weeklyPace.balanceStep, 2)
+  assert.equal(result.claude.layout.reason, 'hoarding')
+  assert.equal(result.claude.layout.shown, true)
+  // Codex: Vibecoding (-1) on day one.
+  assert.equal(result.codex.snapshot.weeklyPace.balanceStep, -1)
+  assert.equal(result.codex.layout.shown, false)
+  assert.ok(at('2026-12-20T19:06:33Z') - readings.gemini.limitsFetchedAt < 3600000)
+})
+
 test('one monitored window explains the reveal, preferring exhaustion and deficits', () => {
-  for (const [session, week, left, expected] of [[-1, 2, 20, 'mild'], [-1, -2, 20, 'severe'],
-    [-2, 2, 0, 'cooked'], [0, 2, 20, 'hoarding'], [0, 0, 20, 'lastDay']]) {
-    const windows = [{ ...short, nudge: false, left }, { ...weekly, resetsInMs: week === 0 ? 1000 : weekly.resetsInMs }]
+  for (const [session, week, left, expected, driver] of [[-1, 2, 20, 'hoarding', 1], [-1, -2, 20, 'severe', 1],
+    [-2, 2, 0, 'cooked', 0], [0, 2, 20, 'hoarding', 1], [-2, 0, 20, 'severe', 0], [-2, null, 20, 'severe', 0],
+    [-2, 1, 20, '', null], [-2, 2, 20, 'hoarding', 1], [-1, -1, 20, '', null], [0, 0, 20, '', null]]) {
+    const windows = [{ ...short, nudge: false, left }, { ...weekly, resetsInMs: 1000 }]
     const result = Visibility.layout({ windows, sessionPace: pace(session), weeklyPace: pace(week) }, settings, now)
-    assert.equal(result.reason, expected)
-    assert.equal(result.driver, windows[expected === 'mild' || expected === 'cooked' ? 0 : 1])
+    assert.equal(result.reason, expected, `session ${session}, week ${week}`)
+    assert.equal(result.driver, driver === null ? null : windows[driver])
   }
   assert.equal(Visibility.layout(nudged, settings, now).reason, 'nudge')
 })
 
-test('a lone mild reveal shows only its gauge beside the logo', () => {
+test('Hoarding needs the worst weekly window at +2 too', () => {
+  const windows = [{ ...weekly, pace: pace(2) }, { ...weekly, index: 1, pace: pace(0) }]
+  assert.equal(Visibility.layout({ windows, sessionPace: null, weeklyPace: pace(0) }, settings, now).shown, false)
+  assert.equal(Visibility.layout({ windows, sessionPace: null, weeklyPace: pace(2) }, settings, now).reason, 'hoarding')
+})
+
+test('Vibecoding stays hidden on Auto and shows both gauges when On', () => {
   for (const isWeek of [true, false]) {
-    const result = Visibility.layout({ ...deficit, sessionPace: pace(isWeek ? 0 : -1), weeklyPace: pace(isWeek ? -1 : 0) }, settings, now)
+    const snapshot = { ...deficit, sessionPace: pace(isWeek ? 0 : -1), weeklyPace: pace(isWeek ? -1 : 0) }
+    assert.equal(Visibility.layout(snapshot, settings, now).shown, false)
+    const result = Visibility.layout(snapshot, { ...settings, autoMode: false }, now)
     assert.equal(result.shown, true)
-    assert.equal(result.showSessionPace, !isWeek)
-    assert.equal(result.showWeeklyPace, isWeek)
-    assert.ok([...result.sessions, ...result.weekly].every(w => !w.showNumber && !w.showCountdown))
+    assert.equal(result.showSessionPace, true)
+    assert.equal(result.showWeeklyPace, true)
   }
 })

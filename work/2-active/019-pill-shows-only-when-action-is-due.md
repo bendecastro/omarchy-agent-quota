@@ -37,10 +37,10 @@ Auto details (numbers and countdown): exhausted, severe deficit, a nudge, and we
 
 ## Steps
 
-- [ ] Failing tests first: the live case (Gemini fetched 1797790542234: 5-hour used 0.0179 resets 2026-12-20T19:06:33Z, weekly used 0.0807 resets 2026-12-27T03:10:30Z, hidden; Claude fetched 1797790604294: 5-hour 0.21 resets 2026-12-20T22:10:00Z, weekly 0.04 resets 2026-12-22T03:00:00Z, shown as `hoarding`; Codex fetched 1797790622635: weekly 0.18 resets 2026-12-26T22:01:04Z, hidden), each rule above, and the boundaries (ratio 1.5, 7 points, 8 and 24 hours)
-- [ ] Pace rules 1 to 3 and the nudge gate in `Usage.js`
-- [ ] Reveal rules 4 to 8, removal of `mild`, `lastDay` and `compact`, and Auto details in `Visibility.js` and the QML that reads `compact`
-- [ ] Offscreen fixtures (`tests/qml/`) still show a valid nudge (week behind) and no removed state
+- [x] Failing tests first: the live case (Gemini fetched 1797790542234: 5-hour used 0.0179 resets 2026-12-20T19:06:33Z, weekly used 0.0807 resets 2026-12-27T03:10:30Z, hidden; Claude fetched 1797790604294: 5-hour 0.21 resets 2026-12-20T22:10:00Z, weekly 0.04 resets 2026-12-22T03:00:00Z, shown as `hoarding`; Codex fetched 1797790622635: weekly 0.18 resets 2026-12-26T22:01:04Z, hidden), each rule above, and the boundaries (ratio 1.5, 7 points, 8 and 24 hours)
+- [x] Pace rules 1 to 3 and the nudge gate in `Usage.js`
+- [x] Reveal rules 4 to 8, removal of `mild`, `lastDay` and `compact`, and Auto details in `Visibility.js` and the QML that reads `compact`
+- [x] Offscreen fixtures (`tests/qml/`) still show a valid nudge (week behind) and no removed state
 - [ ] ADR 0001 and ADR 0002 amended (dated 2026-12-20, reversing "waste is an amount, not a time" for Hoarding and "always in its final 24 hours"), glossary (Surplus, Hoarding, Slacking meaning, Nudge), PRD, README, `manifest.json` descriptions, `docs/settings.md`, `i18n/en.json` where a string names a removed rule
 
 ## Outcome
