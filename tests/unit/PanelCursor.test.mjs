@@ -55,7 +55,7 @@ test('without a matching action, vertical moves minimize distance to the preferr
 const panel = {
   activeTab: 'settings', orderedProviders: ['b', 'a', 'c'], enabledProviders: ['b', 'a'],
   modeChoices: ['on', 'auto', 'off'].map(value => ({ value })),
-  displayOptions: [{ key: 'showPace' }, { key: 'showResetCredits' }],
+  displayOptions: [{ key: 'firstOption' }, { key: 'showResetCredits' }],
   settings: [{ row: 'sessionMode', choices: [{ value: 'full' }, { value: 'bar' }] }],
 }
 
@@ -106,7 +106,7 @@ test('vertical moves remember action and centre across toggles until a horizonta
     position = cursor.next({ rows, cursor: position, centerX }, { dx, dy })
     return [position.row, position.action]
   }
-  assert.deepEqual(step(0, 1), ['showPace', 'toggle'])
+  assert.deepEqual(step(0, 1), ['firstOption', 'toggle'])
   step(0, 1)
   assert.deepEqual(step(0, 1), ['sessionMode', 'bar'])
   step(0, -1)

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 // user never sees "full" in one place and "On" in the other.
 const manifest = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url), 'utf8'))
 const en = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
-const valueKey = { numberMode: 'mode', countdownMode: 'mode', sessionMode: 'session', iconPosition: 'iconPosition' }
+const valueKey = { numberMode: 'mode', countdownMode: 'mode', sessionMode: 'session' }
 
 for (const entry of manifest.barWidget.schema) {
   test(`manifest setting "${entry.key}" uses the Settings panel wording`, () => {
@@ -20,3 +20,7 @@ for (const entry of manifest.barWidget.schema) {
     }
   })
 }
+
+test('the 5-hour window options read Full, Gauge and Off', () => {
+  assert.deepEqual(['full', 'bar', 'off'].map(value => en[`session.${value}`]), ['Full', 'Gauge', 'Off'])
+})

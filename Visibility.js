@@ -1,7 +1,7 @@
 const priority = ['', 'hoarding', 'nudge', 'mild', 'severe', 'cooked']
 
 function monitorsSession(settings) {
-  return settings.sessionMode !== 'off' && (settings.sessionMode !== 'bar' || settings.showPace)
+  return settings.sessionMode !== 'off'
 }
 
 const hour = 3600000
@@ -28,7 +28,7 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
       || (now >= graceUntil && !calmStale(snapshot, now, lastFreshAutoNeeded, refreshFailed))
     return { question, shown, reason: snapshot.error ? 'error' : snapshot.failed ? 'failed' : 'stale', driver: snapshot.windows[0],
       autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
-      showWeeklyPace: false, hasLeftSection: false, hasRightSection: false }
+      showWeeklyPace: false }
   }
   const sessions = []
   const weekly = []
@@ -59,14 +59,9 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
   }
   const autoNeeded = snapshot.idle ? snapshot.provider !== 'muse' : !!reason
   const shown = !settings.autoMode || (!snapshot.setup && autoNeeded)
-  const showSessionPace = settings.showPace && sessions.length > 0 && snapshot.sessionPace !== null
-  const showWeeklyPace = settings.showPace && weekly.length > 0 && snapshot.weeklyPace !== null
-  const hasDetails = win => win.showNumber || win.showCountdown
-  return {
-    question, reason, driver, sessions, weekly, autoNeeded, shown, showSessionPace, showWeeklyPace,
-    hasLeftSection: showSessionPace || sessions.some(hasDetails),
-    hasRightSection: showWeeklyPace || weekly.some(hasDetails),
-  }
+  const showSessionPace = sessions.length > 0 && snapshot.sessionPace !== null
+  const showWeeklyPace = weekly.length > 0 && snapshot.weeklyPace !== null
+  return { question, reason, driver, sessions, weekly, autoNeeded, shown, showSessionPace, showWeeklyPace }
 }
 
 function enabled(mode, urgent) {

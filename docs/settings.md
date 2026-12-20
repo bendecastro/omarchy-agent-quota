@@ -12,9 +12,9 @@ The plugin's Settings popup shows the everyday controls: **Providers** (order pl
 **5-hour window**, **Bar details** (sets Percentages and Reset countdowns together),
 **Keyboard shortcut**, and **Edit settings file**.
 
-All eight keys below remain supported in `manifest.json`, Omarchy's widget settings, and
-`~/.config/omarchy/shell.json`. Fine-tuning keys (`showPace`, `showResetCredits`, `iconPosition`,
-and independent `numberMode` / `countdownMode`) live in `shell.json` or Omarchy's widget settings.
+All six keys below are supported in `manifest.json`, Omarchy's widget settings, and
+`~/.config/omarchy/shell.json`. Fine-tuning keys (`showResetCredits` and independent
+`numberMode` / `countdownMode`) live in `shell.json` or Omarchy's widget settings.
 
 Use the stored values in parentheses. In JSON, quote enum strings and provider
 IDs, but not booleans. Defaults below come from [manifest.json](../manifest.json).
@@ -23,18 +23,20 @@ IDs, but not booleans. Defaults below come from [manifest.json](../manifest.json
 | --- | --- | --- | --- |
 | Providers (`providers`) | multiselect (array) | Codex (`codex`), Claude (`claude`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Codex, Claude, Gemini, Muse |
 | Auto-show providers (`autoProviders`) | multiselect (array) | Codex (`codex`), Claude (`claude`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Codex, Claude, Gemini, Muse |
-| Pace bars (`showPace`) | boolean | On (`true`), Off (`false`) | On |
 | Percentages (`numberMode`) | enum (string) | Auto (`auto`), Off (`off`), On (`on`) | Auto |
 | Reset countdowns (`countdownMode`) | enum (string) | Auto (`auto`), Off (`off`), On (`on`) | Auto |
-| Provider logo (`iconPosition`) | enum (string) | Start (`left`), Center (`center`) | Center |
-| 5-hour window (`sessionMode`) | enum (string) | Off (`off`), Bar only (`bar`), On (`full`) | On |
+| 5-hour window (`sessionMode`) | enum (string) | Off (`off`), Gauge (`bar`), Full (`full`) | Full |
 | Banked reset credits (`showResetCredits`) | boolean | On (`true`), Off (`false`) | On |
 
 Providers sets the bar order. A provider in both lists is **Auto**, one in
 Providers alone is **On**, and one absent from Providers is **Off**.
 
-The old `showCountdowns` and `showSession` keys are ignored. Use Reset
-countdowns (`countdownMode`) and 5-hour window (`sessionMode`) instead.
+Pills always show pace gauges for the windows they display, and the provider logo
+sits between the 5-hour and weekly sides.
+
+Keys left over from removed settings (the old `showCountdowns` and `showSession`, Pace bars
+and Provider logo) are ignored. Use Reset countdowns (`countdownMode`) and 5-hour window
+(`sessionMode`) instead of the first two.
 
 ## Outside the panel
 
@@ -54,10 +56,10 @@ strings and include it for arrays, booleans and numbers.
 
 ```sh
 omarchy bar get bc.agent-quota sessionMode
-# Set the 5-hour window to Bar only
+# Set the 5-hour window to Gauge
 omarchy bar set bc.agent-quota sessionMode bar
-# Turn Pace bars Off
-omarchy bar set bc.agent-quota showPace false --json
+# Turn Banked reset credits Off
+omarchy bar set bc.agent-quota showResetCredits false --json
 # Show Claude before Codex and turn the other providers Off
 omarchy bar set bc.agent-quota providers '["claude","codex"]' --json
 omarchy bar set bc.agent-quota fontSize 12 --json

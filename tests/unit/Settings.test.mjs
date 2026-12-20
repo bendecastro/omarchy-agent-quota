@@ -9,7 +9,7 @@ vm.runInContext(readFileSync(new URL('../../Settings.js', import.meta.url), 'utf
 
 test('defaults match every manifest setting and ignore retired switches', () => {
   assert.deepEqual(structuredClone(Settings.read()), defaults)
-  assert.deepEqual(structuredClone(Settings.read({ showCountdowns: false, showSession: false })), defaults)
+  assert.deepEqual(structuredClone(Settings.read({ showCountdowns: false, showSession: false, showPace: false, iconPosition: 'left' })), defaults)
   for (const { key, defaultValue } of schema) assert.deepEqual(defaults[key], defaultValue)
 })
 

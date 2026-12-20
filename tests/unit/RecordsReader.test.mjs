@@ -138,9 +138,9 @@ test('only monitored sessions affect freshness, and expired unmonitored sessions
   const now = Date.now()
   const minute = 60000
   const week = { label: 'Weekly', percent: .5, resetsAt: new Date(now + 5040 * minute).toISOString() }
-  for (const sessionMode of ['off', 'bar', 'full']) for (const showPace of [true, false]) {
-    const settings = { sessionMode, showPace, autoMode: true }
-    const monitored = sessionMode === 'full' || (sessionMode === 'bar' && showPace)
+  for (const sessionMode of ['off', 'bar', 'full']) {
+    const settings = { sessionMode, autoMode: true }
+    const monitored = sessionMode !== 'off'
     const reader = load('RecordsReader.qml', { Usage, snapshots: {}, paceHistory: {}, Date: { now: () => now },
       monitorSession: Visibility.monitorsSession(settings) })
     for (const untilReset of [150, 0, -1]) for (const limitsStale of [true, false]) for (let age = 0; age <= 60; age++) {
@@ -218,7 +218,7 @@ test('either Codex window can drive the gauge without changing the other row', (
     const limits = durations.map((hours, i) => ({ label: `${hours}h window`, percent: i === worse ? .9 : .5,
       resetsAt: new Date(now + hours * 1800000).toISOString() }))
     const snap = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt: now }, now)
-    snap.pillLayout = Visibility.layout(snap, { autoMode: true, sessionMode: 'full', numberMode: 'auto', showPace: true }, now)
+    snap.pillLayout = Visibility.layout(snap, { autoMode: true, sessionMode: 'full', numberMode: 'auto' }, now)
     assert.equal(snap.sessionPace.balanceStep, -2)
     assert.ok(snap.pillLayout.showSessionPace)
     for (const { window, showNumber } of snap.pillLayout.sessions) {

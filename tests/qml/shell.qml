@@ -103,7 +103,7 @@ SettingsPopup {
     usage: ({ setup: false, error: false, stale: false, idle: false, shownOnBar: true,
       windows: [{}], resetCredits: null, sessionPace: null, weeklyPace: null,
       pillLayout: { sessions: [], weekly: [], showSessionPace: false, showWeeklyPace: false,
-        question: false, hasLeftSection: true, hasRightSection: false } })
+        question: false } })
   }
 
   function testSessionSeparators() {
@@ -115,16 +115,13 @@ SettingsPopup {
     const hidden = { window: { left: 70, resetText: "" }, showNumber: false, showCountdown: false }
     const number = { window: { left: 10, resetText: "" }, showNumber: true, showCountdown: false }
     const countdown = { window: { resetText: "15m" }, showNumber: false, showCountdown: true }
-    for (const iconPosition of ["left", "center"]) {
-      pill.preferences = Settings.read({ iconPosition })
-      for (const [sessions, expected] of [
-          [[hidden, number], "10%"],
-          [[hidden, number, hidden, countdown], "10%/(15m)"],
-          [[hidden, countdown], "(15m)"]]) {
-        pill.usage = Object.assign({}, pill.usage, { pillLayout: Object.assign({}, pill.usage.pillLayout, { sessions }) })
-        const actual = visibleText(pill).join("")
-        if (actual !== expected) throw new Error(iconPosition + ": expected " + expected + ", got " + actual)
-      }
+    for (const [sessions, expected] of [
+        [[hidden, number], "10%"],
+        [[hidden, number, hidden, countdown], "10%/(15m)"],
+        [[hidden, countdown], "(15m)"]]) {
+      pill.usage = Object.assign({}, pill.usage, { pillLayout: Object.assign({}, pill.usage.pillLayout, { sessions }) })
+      const actual = visibleText(pill).join("")
+      if (actual !== expected) throw new Error("expected " + expected + ", got " + actual)
     }
   }
 

@@ -32,7 +32,7 @@ FloatingWindow {
         {label: "Weekly", percent: usage[2], resetsAt: after(usage[3])}
       ]
     }, now)
-    snap.pillLayout = Visibility.layout(snap, { autoMode: name !== "pinned", sessionMode: "full", showPace: true, numberMode: "auto", countdownMode: "auto" }, now)
+    snap.pillLayout = Visibility.layout(snap, { autoMode: name !== "pinned", sessionMode: "full", numberMode: "auto", countdownMode: "auto" }, now)
     return snap
   }
 

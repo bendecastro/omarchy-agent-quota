@@ -39,7 +39,7 @@ Left-click opens Overview, right-click opens Settings and middle-click requests 
 When no pill is visible, the one-off `fallbackBox` draws a shape and uses the bar tooltip to explain the left-click destination: Overview for Auto-hidden providers, Settings if none are enabled.
 Right-click on the fallback always opens Settings, and middle-click refreshes all enabled providers.
 
-- Reuse the pill's inline `ProviderIcon` for left or centre placement and `WindowLabel` for percentages and parenthesised countdowns on either side.
+- Reuse the pill's inline `ProviderIcon`, centred between the 5-hour and weekly sides, and `WindowLabel` for percentages and parenthesised countdowns on either side.
 - With no displayed windows the pill shows a dim dash for Idle and a question mark otherwise.
 - On Auto a calm stale reading stays off the bar with no mark (agent choice): the provider's last fresh layout in this shell run needed no pill, the reading is under an hour old, no window is at 0% left and its last refresh did not fail. It counts as hidden for the brain fallback and Overview says Auto · hidden; the hover card and Overview still say Stale. Failed, error and every other stale reading keep the question mark.
 - Provider logos come from `assets/<provider>.svg`; popup rows use their own `Image` instances, not the pill's inline component.
@@ -69,9 +69,9 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 ## Settings choices
 
 - Reuse `ChoiceButtons` in SettingsPopup for a row of mutually exclusive buttons, as in provider On / Auto / Off.
-- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: `5-hour window` (`On` / `Bar only` / `Off`) and `Bar details` (`On` / `Auto` / `Off`, setting both `numberMode` and `countdownMode` together).
+- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: `5-hour window` (`Full` / `Gauge` / `Off`) and `Bar details` (`On` / `Auto` / `Off`, setting both `numberMode` and `countdownMode` together).
 - The provider row dims disabled providers and shows reorder buttons only for enabled providers with peers; unavailable directions are disabled and dimmed.
-- `Pace bars`, `Banked reset credits`, `Provider logo`, and independent `Percentages`/`Reset countdowns` remain in `manifest.json` and `shell.json` (`Edit settings file`).
+- `Banked reset credits` and independent `Percentages`/`Reset countdowns` remain in `manifest.json` and `shell.json` (`Edit settings file`). Pace gauges always show and the logo is always centred; there is no setting for either.
 
 ## Keyboard shortcut
 

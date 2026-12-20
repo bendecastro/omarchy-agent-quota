@@ -8,7 +8,7 @@ vm.runInContext(readFileSync(new URL('../../Visibility.js', import.meta.url), 'u
 const Usage = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8'), Usage)
 const now = Date.UTC(2026, 0, 1)
-const settings = { autoMode: true, sessionMode: 'full', showPace: true, numberMode: 'auto', countdownMode: 'auto' }
+const settings = { autoMode: true, sessionMode: 'full', numberMode: 'auto', countdownMode: 'auto' }
 const steps = [null, -2, -1, 0, 1, 2]
 const pace = balanceStep => balanceStep === null ? null : { balanceStep, color: 'onPace' }
 
@@ -66,24 +66,27 @@ test('manual detail controls gate a nudge but leave weekly controls independent'
 const deficit = { ...nudged, windows: [{ ...short, nudge: false }, weekly], sessionPace: pace(-2), weeklyPace: pace(0) }
 
 test('a disabled session deficit cannot reveal an Auto provider or hide weekly alerts', () => {
-  for (const session of [-2, -1]) for (const showPace of [true, false]) for (const week of steps) {
+  for (const session of [-2, -1]) for (const week of steps) {
     const snapshot = { ...deficit, sessionPace: pace(session), weeklyPace: pace(week) }
-    const result = Visibility.layout(snapshot, { ...settings, sessionMode: 'off', showPace }, now)
+    const result = Visibility.layout(snapshot, { ...settings, sessionMode: 'off' }, now)
     assert.equal(result.shown, week === -2 || week === 2)
     assert.equal(result.sessions.length, 0)
   }
 })
 
-test('Bar only omits the session when Pace bars are off', () => {
-  for (const session of [-2, -1]) for (const showPace of [false, true]) {
+test('every 5-hour window option but Off monitors the session', () => {
+  for (const sessionMode of ['off', 'bar', 'full']) assert.equal(Visibility.monitorsSession({ sessionMode }), sessionMode !== 'off')
+})
+
+test('Gauge reveals a session deficit with both pace gauges and no session details', () => {
+  for (const session of [-2, -1]) {
     const snapshot = { ...deficit, sessionPace: pace(session) }
-    const result = Visibility.layout(snapshot, { ...settings, sessionMode: 'bar', showPace }, now)
-    assert.equal(result.shown, showPace)
-    assert.equal(result.sessions.length, showPace ? 1 : 0)
-    assert.equal(result.showSessionPace, showPace)
-    assert.equal(result.showWeeklyPace, showPace)
-    assert.equal(result.hasLeftSection, showPace)
-    assert.equal(result.hasRightSection, showPace)
+    const result = Visibility.layout(snapshot, { ...settings, sessionMode: 'bar' }, now)
+    assert.equal(result.shown, true)
+    assert.equal(result.sessions.length, 1)
+    assert.equal(result.sessions[0].showNumber || result.sessions[0].showCountdown, false)
+    assert.equal(result.showSessionPace, true)
+    assert.equal(result.showWeeklyPace, true)
   }
 })
 
@@ -159,7 +162,7 @@ test('the 2026-12-20 readings show Claude for Hoarding and hide Gemini and Codex
     codex: { limitsFetchedAt: 1797790622635, limits: [
       { label: 'Weekly', percent: .18, resetsAt: '2026-12-26T22:01:04Z' }] },
   }
-  const live = { autoMode: true, sessionMode: 'full', showPace: true, numberMode: 'auto', countdownMode: 'auto' }
+  const live = { autoMode: true, sessionMode: 'full', numberMode: 'auto', countdownMode: 'auto' }
   const result = {}
   for (const [provider, reading] of Object.entries(readings)) {
     const nowLive = reading.limitsFetchedAt

@@ -47,7 +47,6 @@ SettingsPopup {
     snap.pillLayout = Visibility.layout(snap, {
       autoMode: !!opts.autoMode,
       sessionMode: "full",
-      showPace: true,
       numberMode: "auto",
       countdownMode: "auto"
     }, now)

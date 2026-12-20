@@ -2,10 +2,8 @@ var supportedProviders = ["codex", "claude", "gemini", "grok", "muse"]
 const defaultProviders = ["codex", "claude", "gemini", "muse"]
 const modes = ["auto", "off", "on"]
 const fields = {
-  showPace: { fallback: true },
   numberMode: { fallback: "auto", choices: modes },
   countdownMode: { fallback: "auto", choices: modes },
-  iconPosition: { fallback: "center", choices: ["left", "center"] },
   sessionMode: { fallback: "full", choices: ["off", "bar", "full"] },
   showResetCredits: { fallback: true }
 }

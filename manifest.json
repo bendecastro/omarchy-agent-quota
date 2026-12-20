@@ -31,10 +31,8 @@
         "gemini",
         "muse"
       ],
-      "showPace": true,
       "numberMode": "auto",
       "countdownMode": "auto",
-      "iconPosition": "center",
       "sessionMode": "full",
       "showResetCredits": true
     },
@@ -108,13 +106,6 @@
         ]
       },
       {
-        "key": "showPace",
-        "type": "boolean",
-        "label": "Pace bars",
-        "description": "Show 5-hour and weekly pace bars",
-        "defaultValue": true
-      },
-      {
         "key": "numberMode",
         "type": "enum",
         "label": "Percentages",
@@ -157,27 +148,10 @@
         ]
       },
       {
-        "key": "iconPosition",
-        "type": "enum",
-        "label": "Provider logo",
-        "description": "Place provider icon at the start of each pill or centered between 5-hour and weekly",
-        "defaultValue": "center",
-        "options": [
-          {
-            "value": "left",
-            "label": "Start"
-          },
-          {
-            "value": "center",
-            "label": "Center"
-          }
-        ]
-      },
-      {
         "key": "sessionMode",
         "type": "enum",
         "label": "5-hour window",
-        "description": "On uses Percentages and Reset countdowns for this window. Bar only shows pace. Off hides the window.",
+        "description": "Full uses Percentages and Reset countdowns for this window. Gauge shows its pace gauge only. Off hides the window.",
         "defaultValue": "full",
         "options": [
           {
@@ -186,11 +160,11 @@
           },
           {
             "value": "bar",
-            "label": "Bar only"
+            "label": "Gauge"
           },
           {
             "value": "full",
-            "label": "On"
+            "label": "Full"
           }
         ]
       },

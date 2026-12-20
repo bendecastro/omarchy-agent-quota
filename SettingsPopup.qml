@@ -111,7 +111,7 @@ KeyboardPanel {
         fontSize: Style.font.caption
         horizontalPadding: Style.space(6)
         verticalPadding: Style.space(4)
-        // Reserve the same middle column for Auto and Bar only.
+        // Reserve the same middle column for Auto and Gauge.
         width: buttons.choices.length === 3 ? Style.space(index === 1 ? 68 : 38) : implicitWidth
         onClicked: buttons.chosen(modelData.value)
       }
@@ -616,8 +616,8 @@ KeyboardPanel {
       cursorRow: "sessionMode"
       label: root.t("setting.sessionMode", "5-hour window")
       choices: [
-        { value: "full", text: root.t("session.full", "On") },
-        { value: "bar", text: root.t("session.bar", "Bar only") },
+        { value: "full", text: root.t("session.full", "Full") },
+        { value: "bar", text: root.t("session.bar", "Gauge") },
         { value: "off", text: root.t("session.off", "Off") }
       ]
       current: root.preferences.sessionMode

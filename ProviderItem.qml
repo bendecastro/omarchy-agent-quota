@@ -42,10 +42,9 @@ BarClickTarget {
     required property var modelData
     readonly property var windowData: modelData.window
     property bool showSeparator: false
-    property bool activeSide: true
     readonly property bool showNum: modelData.showNumber
     readonly property bool showCd: modelData.showCountdown
-    visible: winLabel.activeSide && winLabel.windowData !== null && (showNum || showCd)
+    visible: winLabel.windowData !== null && (showNum || showCd)
     spacing: 0
 
     Text {
@@ -134,17 +133,11 @@ BarClickTarget {
     anchors.centerIn: parent
     spacing: 4
 
-    ProviderIcon {
-      y: (content.height - height) / 2 + 0.5
-      visible: root.preferences.iconPosition === "left"
-    }
-
     Repeater {
       model: root.sessionDetails
       delegate: WindowLabel {
         required property int index
         y: (content.height - height) / 2
-        activeSide: root.preferences.iconPosition === "center"
         showSeparator: index > 0
       }
     }
@@ -157,28 +150,8 @@ BarClickTarget {
       fallbackColor: root.labelColor
     }
 
-    Repeater {
-      model: root.sessionDetails
-      delegate: WindowLabel {
-        required property int index
-        y: (content.height - height) / 2
-        activeSide: root.preferences.iconPosition === "left"
-        showSeparator: index > 0
-      }
-    }
-
     ProviderIcon {
       y: (content.height - height) / 2 + 0.5
-      visible: root.preferences.iconPosition === "center"
-    }
-
-    Rectangle {
-      visible: root.preferences.iconPosition === "left" && root.pillLayout.hasLeftSection && root.pillLayout.hasRightSection
-      y: Math.round((content.height - height) / 2)
-      width: 1
-      height: 14
-      radius: 0.5
-      color: Qt.alpha(root.normalTextColor, 0.24)
     }
 
     Text {
@@ -206,7 +179,6 @@ BarClickTarget {
       delegate: WindowLabel {
         required property int index
         y: (content.height - height) / 2
-        activeSide: true
         showSeparator: index > 0
       }
     }

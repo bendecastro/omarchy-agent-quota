@@ -5,7 +5,7 @@ detail. Use these terms in code, issues and docs.
 
 - **Provider**: one AI subscription shown on the bar (Codex, Claude, Gemini, Grok, Muse).
 - **Pill**: one provider's group on the bar: logo, 5-hour and weekly gauges, optional text.
-- **5-hour window**: the provider's short rolling usage window; settings call it "5-hour window" (On, Bar only, Off).
+- **5-hour window**: the provider's short rolling usage window; settings call it "5-hour window" (Full, Gauge, Off).
 - **Weekly window**: the provider's 7-day quota window.
 - **Quota left**: the percentage of a window's quota still available.
 - **Pace**: how quickly quota is being spent relative to time passing, judged at the latest reading.
