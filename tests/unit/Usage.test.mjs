@@ -49,8 +49,8 @@ test('every whole percent left at half time maps to its balance step, colour and
   for (let used = 0; used <= 100; used++) {
     const data = read({ limits: [{ ...weekly, percent: used / 100 }] })
     const left = 100 - used
-    // Half the week gone: smoothed share crosses 33% at 62% used and 15% at 56%, both with
-    // more than a day of projected lockout. Slacking from 7 points, Hoarding from 1.5 times time left.
+    // Half the week gone: smoothed share crosses 33% at 62% used and 15% at 56%.
+    // Slacking from 7 points, Hoarding from 1.5 times time left.
     const step = left <= 38 ? -2 : left <= 44 ? -1 : left < 57 ? 0 : left < 75 ? 1 : 2
     assert.equal(data.windows[0].left, left)
     assert.equal(data.windows[0].color, left >= 20 ? '' : left >= 10 ? 'warning' : 'urgent')
@@ -74,55 +74,35 @@ test('the last minutes of a window still warn when the quota will not last', () 
   // 1% left with 10 minutes to go: out for about 7 of those minutes at the average rate.
   const fiveHour = read({ limits: [{ ...session, percent: .99, resetsAt: after(1 / 6) }] })
   assert.equal(fiveHour.sessionPace.balanceStep, -2)
-  // 10% left with a day to go: smoothed share about 29%, so about 7 hours without quota.
+  // 10% left with a day to go: smoothed share about 29%.
   const week = read({ limits: [{ ...weekly, percent: .9, resetsAt: after(24) }] })
-  assert.equal(week.weeklyPace.balanceStep, 0)
-  // 9% left: share about 36% would be Tokenmaxxing, but under 24 hours of lockout is Vibecoding.
-  assert.equal(usage.pace(.91, 24 * hour, 168 * hour).balanceStep, -1)
+  assert.equal(week.weeklyPace.balanceStep, -1)
+  assert.equal(usage.pace(.91, 24 * hour, 168 * hour).balanceStep, -2)
 })
 
-test('a weekly share deficit needs 8 hours of projected lockout for Vibecoding and 24 for Tokenmaxxing', () => {
+test('a weekly share deficit is Tokenmaxxing from 33% and Vibecoding from 15%, staying from 28% and 10%', () => {
   const week = 168 * hour
-  // Exactly on budget with 09-17 workdays: the run-out share alarmed before the week completed.
-  assert.equal(usage.pace(.965, 10 * hour, week).balanceStep, 0)
   for (const previous of [0, -1, -2])
   for (let remaining = 1; remaining <= 167; remaining++) for (let used = 0; used <= 99; used++) {
     const t = remaining / 168
     const adjusted = Math.max(0, used / 100 - .005)
     const share = Math.max(0, 1 - (1 - adjusted) / ((adjusted + .25) / (1 - t + .25)) / t)
-    const lockout = share * remaining
     const delta = 100 - used - 100 * t
     const points = delta <= -20 ? -2 : delta <= -7 ? -1 : 0
-    // Exit levels: severe stays from 20 hours, mild from 6, once the previous step is at that level.
-    const severeHours = previous === -2 ? 20 : 24
-    const mildHours = previous < 0 ? 6 : 8
     const tokenmaxxing = previous === -2 ? .28 : .33
     const vibecoding = previous < 0 ? .10 : .15
-    const shared = share >= tokenmaxxing && lockout >= severeHours ? -2
-      : share >= vibecoding && lockout >= mildHours ? -1 : 0
+    const shared = share >= tokenmaxxing ? -2 : share >= vibecoding ? -1 : 0
     const actual = usage.pace(used / 100, remaining * hour, week, 0, previous).balanceStep
-    if ([6, 8, 20, 24].some(edge => Math.abs(lockout - edge) < 1e-6)) continue
     assert.equal(Math.min(0, actual), Math.min(points, shared), `used ${used}%, ${remaining}h left, previous ${previous}`)
   }
 })
 
-test('weekly lockout steps enter at 24 and 8 hours and leave below 20 and 6', () => {
+test('a weekly window about to run out in its final day is severe however close the reset', () => {
   const week = 168 * hour
-  const step = (used, remaining, previous) => usage.pace(used, remaining * hour, week, 0, previous).balanceStep
-  // 30 hours left: 3% left projects 24.8 hours out, 4% 23.3, 6% 20.1, 13% 8.2, 14% 6.4.
-  assert.equal(step(.97, 30, 0), -2)
-  assert.equal(step(.96, 30, 0), -1)
-  assert.equal(step(.96, 30, -2), -2)
-  assert.equal(step(.94, 30, -2), -2)
-  assert.equal(step(.94, 30, -1), -1)
-  // 40 hours left, 13% left: 19.4 hours out leaves severe.
-  assert.equal(step(.87, 40, -2), -1)
-  assert.equal(step(.87, 30, 0), -1)
-  assert.equal(step(.86, 30, 0), 0)
-  assert.equal(step(.86, 30, -1), -1)
-  assert.equal(step(.86, 30, -2), -1)
-  // 36 hours left, 18% left: 5.8 hours out leaves mild.
-  assert.equal(step(.82, 36, -1), 0)
+  // 2% left with 12 hours to go: out about four hours before the reset.
+  assert.equal(usage.pace(.98, 12 * hour, week).balanceStep, -2)
+  // 1% left with 20 hours to go.
+  assert.equal(usage.pace(.99, 20 * hour, week).balanceStep, -2)
 })
 
 test('a weekly sprint that exhausts quota within two hours and before reset is severe however close the reset', () => {
@@ -166,12 +146,9 @@ for (const duration of [5 * hour, 168 * hour]) {
         const supply = (200 - adjusted) * (elapsed + 25)
         const demand = (adjusted + 50) * (100 - elapsed)
         const short = duration === 5 * hour
-        // Weekly lockout hours = (1 - supply / demand) * (100 - elapsed) / 100 * 168.
-        const lockout = hours => short || 168 * (demand - supply) * (100 - elapsed) >= 100 * hours * demand
         const vibecoding = short ? 90 : 85
-        const projected = used === 100 ? -2
-          : 100 * supply <= 67 * demand ? (lockout(24) ? -2 : lockout(8) ? -1 : points)
-          : 100 * supply <= vibecoding * demand && lockout(8) ? -1 : points
+        const projected = used === 100 || 100 * supply <= 67 * demand ? -2
+          : 100 * supply <= vibecoding * demand ? -1 : points
         assert.equal(actual, Math.min(points, projected), where)
         previous = actual
       }

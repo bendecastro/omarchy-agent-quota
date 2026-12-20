@@ -18,29 +18,14 @@ function pace(used, remaining, duration, recent = 0, previous = 0) {
   const short = duration < day
   const rate = short ? Math.max(average, recent) : average
   const share = t > 0 ? Math.max(0, 1 - (1 - adjusted) / rate / t) : 0
-  const exhaustIn = recent > 0 ? (1 - adjusted) / recent * duration : Infinity
-  const imminent = !short && exhaustIn < Math.min(remaining, 2 * hour)
+  const imminent = !short && recent > 0 && (1 - adjusted) / recent * duration < Math.min(remaining, 2 * hour)
   const delta = Number(((1 - used - t) * 100).toFixed(10))
-  const vibecodingShare = short ? (previous < 0 ? .05 : .10) : (previous < 0 ? .10 : .15)
-  const tokenmaxxingShare = previous === -2 ? .28 : .33
-  // Weekly: running out a few hours before reset wastes nothing, so a projected lockout
-  // needs 8 hours (Vibecoding) or 24 hours (Tokenmaxxing) to start, and stays from 6 or
-  // 20 hours once shown (ADR 0001).
-  const severeHours = previous === -2 ? 20 : 24
-  const mildHours = previous < 0 ? 6 : 8
-  const lockoutStep = lockout => short ? -2 : lockout >= severeHours * hour ? -2 : lockout >= mildHours * hour ? -1 : 0
-  const shareStep = share >= tokenmaxxingShare ? lockoutStep(share * t * duration)
-    : share >= vibecodingShare ? Math.max(-1, lockoutStep(share * t * duration)) : 0
-  // A sprint stops agents within two hours however close the reset is: no lockout gate.
-  const imminentStep = imminent ? -2 : 0
+  const mild = short ? (previous < 0 ? .05 : .10) : (previous < 0 ? .10 : .15)
   // Weekly Hoarding: the lag is at least half the time left (quota left >= 1.5 times time left).
   const hoarding = short ? delta >= 20 : delta >= Number((t * 50).toFixed(10))
   let step = delta >= 7 ? (hoarding ? 2 : 1) : 0
-  if (Math.round((1 - used) * 100) === 0 || delta <= -20) step = -2
-  else {
-    const deficit = Math.min(delta <= -7 ? -1 : 0, shareStep, imminentStep)
-    if (deficit < 0) step = deficit
-  }
+  if (Math.round((1 - used) * 100) === 0 || imminent || delta <= -20 || share >= (previous === -2 ? .28 : .33)) step = -2
+  else if (delta <= -7 || share >= mild) step = -1
   return {
     balanceStep: step,
     color: step === -2 ? 'urgent' : step === -1 ? 'warning'

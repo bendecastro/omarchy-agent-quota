@@ -23,6 +23,6 @@ Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 18:54 UTC
 - [x] Rules 1 and 2 in `Usage.js`
 - [x] Rules 3 and 4 in `Visibility.js`
 - [x] ADR 0001 and ADR 0002 (extend the 2026-12-20 amendments so they state the current rules and say what the owner restored and why), glossary, PRD, README, `manifest.json` descriptions
-- [ ] Remove the weekly lockout gate (rule 2 as amended): code, tests, glossary entry "Projected lockout", ADR 0001 and 0002 amendments, PRD, README (also fix the details sentence: details join for the same causes except a 5-hour Vibecoding deficit, and for hoarding only when the weekly reset is under 24 hours away), `manifest.json` descriptions if they name lockout hours
+- [x] Remove the weekly lockout gate (rule 2 as amended): code, tests, glossary entry "Projected lockout", ADR 0001 and 0002 amendments, PRD, README (also fix the details sentence: details join for the same causes except a 5-hour Vibecoding deficit, and for hoarding only when the weekly reset is under 24 hours away), `manifest.json` descriptions if they name lockout hours
 
 ## Outcome
