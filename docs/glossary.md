@@ -11,11 +11,14 @@ detail. Use these terms in code, issues and docs.
 - **Pace**: how quickly quota is being spent relative to time passing, judged at the latest reading.
 - **Balance step**: pace from −2 to +2, driving the gauge, colour and label (see [ADR 0001](decisions/0001-pace-as-balance.md)).
 - **Pace label**: the word for a balance step: Tokenmaxxing (-2), Vibecoding (-1), On pace (0), Slacking (+1), Hoarding (+2).
+- **Slacking**: a weekly surplus of at least 7 points; behind schedule but not yet a call to act.
+- **Hoarding**: a weekly surplus of at least 7 points with quota left at least 1.5 times time left; catching up needs effort now.
 - **Cooked**: no quota left in a window; overrides any balance step.
 - **Deficit**: negative pace, spending faster than the window allows; severe at -20 points or by projected run-out.
 - **Projected run-out**: the share of remaining time expected to pass without quota at the estimated rate.
-- **Surplus**: positive pace, quota that will go to waste unless spent before reset; large at +20 points.
-- **Nudge**: a 5-hour surplus shown in the window's last hour, only when the week is on pace or better.
+- **Projected lockout**: the hours a weekly window is expected to spend without quota before reset; a weekly run-out counts as a deficit only from 8 hours (Vibecoding) or 24 hours (Tokenmaxxing).
+- **Surplus**: positive pace, quota that will go to waste unless spent before reset; for weekly windows see Slacking and Hoarding, for sub-day windows large at +20 points.
+- **Nudge**: a 5-hour surplus shown in the window's last hour, only when the week is behind (Slacking or Hoarding).
 - **On / Auto / Off**: the mode of a provider or a detail; Auto shows it only when action is due.
 - **Details**: the inline percentages and reset countdowns, controlled separately from provider visibility.
 - **Setup**: a provider with no cached data yet; not necessarily a missing login.

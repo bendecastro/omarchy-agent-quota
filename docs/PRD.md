@@ -29,11 +29,12 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
   and [ADR 0003](decisions/0003-words-not-numbers.md). When several windows share a gauge,
   it shows the lowest balance step. Hover and Overview show each window’s own pace.
 - Shows reset countdowns and banked reset credits.
-- Auto mode: a provider, its percentages or its countdowns appear only when they matter
-  (exhausted quota, pace deficit, stale or failed reading, weekly surplus of 20+ points, weekly reset within
-  24 hours, an idle active subscription except Muse, or a 5-hour surplus in the last hour
-  while the week is on pace). Rules in [ADR 0002](decisions/0002-auto-visibility.md).
-  A mild deficit alone shows a compact gauge. Stale and failed readings show a warning-colour
+- Auto mode: a provider appears only when action is due (exhausted quota, a severe weekly deficit,
+  a severe 5-hour deficit while the week is not behind, a 5-hour surplus in its last hour while
+  the week is behind, weekly Hoarding, a stale or failed reading, or an idle active subscription
+  except Muse). Percentages and countdowns appear for the same causes, weekly Hoarding only with
+  its reset under 24 hours away. Rules in [ADR 0002](decisions/0002-auto-visibility.md).
+  Stale and failed readings show a warning-colour
   question mark instead of balances; hover explains the stale or failed reading.
 - Hover card with details; click opens an Overview, right-click opens Settings.
 - Shows a setup indicator (On mode) for a provider with no cached data yet, and marks stale or
@@ -66,7 +67,7 @@ providers, auto-show providers, pace bars, percentages, reset countdowns, logo p
 ## Experience principles
 
 - Words over numbers; humour is welcome if it stays readable. No exact pace figures on hover.
-- Colour means pace, not amount left: red and peach for deficit, green on pace, mauve surplus.
+- Colour means pace, not amount left: red and peach for deficit, green on pace, plain Slacking, mauve for Hoarding and the 5-hour nudge.
 - Labels say exactly what they do; option rows run On, Auto, Off from left to right.
 - Design details: [build history](research/2026-12-15-build-history/README.md#design-facts-for-the-design-inventory).
 
