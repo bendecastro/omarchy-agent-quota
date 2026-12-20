@@ -47,9 +47,16 @@ It uses Quickshell and Omarchy shell with made-up snapshots and no desktop sessi
 A load failure or missing PNG fails the command. Inspect the printed folder by eye;
 this does not test pointer activation or placement on the live bar.
 
-Live check for QML changes: the offscreen test does not cover the layer-shell surface, so verify by eye in the bar after a full
-Omarchy shell restart. A plugin reload has kept stale QML before, and `qmlformat` alone missed
-a runtime error.
+Live check for QML changes: the offscreen test does not cover the layer-shell surface, so after
+pushing run `scripts/bar-look`. It updates the installed plugin with `omarchy plugin update`,
+checks the installed commit equals `HEAD`, restarts the Omarchy shell, waits until two captures
+of the focused monitor's bar strip match, fails on QML errors from this plugin in the shell
+journal, and prints the path of the last capture; inspect it by eye. `--installed` skips the
+update and checks what is already installed. It proves the installed commit, no QML errors and
+the bar as drawn; it does not open the hover card on the live bar or check pointer placement.
+It restarts the owner's shell, so run it by hand or as an agent the owner has allowed to refresh
+the bar, never from `scripts/gate`. A plugin reload has kept stale QML before, and `qmlformat`
+alone missed a runtime error.
 
 ## Quick gate
 
@@ -128,8 +135,9 @@ no-dependency Python and non-Python gates on their existing commands.
 
 ## Release
 
-Owner: the session cutting a release. **TODO:** none yet. There is no deploy step: Omarchy
-loads a separate copy at the owner's older private plugin folder under `~/.config/omarchy/plugins/` (see `work/0-ideas.md`).
+Owner: the session cutting a release. **TODO:** none yet. There is no deploy step of its own: the
+installed plugin is a git checkout at `~/.config/omarchy/plugins/bc.agent-quota`, and
+`omarchy plugin update bc.agent-quota --yes` moves it to the remote tip.
 
 ## Baseline checks
 
