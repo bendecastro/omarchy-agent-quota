@@ -49,8 +49,9 @@ this does not test pointer activation or placement on the live bar.
 
 Live check for QML changes: the offscreen test does not cover the layer-shell surface, so after
 pushing run `scripts/bar-look`. It updates the installed plugin with `omarchy plugin update`,
-checks the installed commit equals `HEAD`, restarts the Omarchy shell, waits until two captures
-of the focused monitor's bar strip match, fails on QML errors from this plugin in the shell
+checks the installed commit equals `HEAD`, restarts the Omarchy shell, waits until the focused
+monitor's bar strip has changed once and four captures a second apart then match within 10%
+(the bar draws its widgets over several seconds; a clock tick can still end the wait early), fails on QML errors from this plugin in the shell
 journal, and prints the path of the last capture; inspect it by eye. `--installed` skips the
 update and checks what is already installed. It proves the installed commit, no QML errors and
 the bar as drawn; it does not open the hover card on the live bar or check pointer placement.

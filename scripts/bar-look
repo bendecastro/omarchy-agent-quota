@@ -16,7 +16,8 @@ done
 cd "$(dirname "$0")/.."
 plugin=$HOME/.config/omarchy/plugins/bc.agent-quota
 if (( installed_only )); then
-  echo "Installed commit: $(git -C "$plugin" rev-parse HEAD)" >&2
+  installed=$(git -C "$plugin" rev-parse HEAD) || refuse "No plugin checkout at $plugin"
+  echo "Installed commit: $installed" >&2
 else
   [[ -z $(git status --porcelain) ]] || refuse 'Working tree has uncommitted changes; commit and push first'
   head=$(git rev-parse HEAD)
@@ -40,22 +41,24 @@ omarchy-restart-shell >"$out/restart.log" 2>&1 || { cat "$out/restart.log" >&2; 
 # When the restart returns the bar holds only its first widgets for several seconds; the
 # rest arrive later with nothing logged. So wait for the strip to change, then for four
 # captures a second apart with no pixel differing by over 10%. Captures are never
-# byte-identical: the bar is translucent over the compositor's background.
+# byte-identical: the bar is translucent over the compositor's background. The first
+# capture waits a second: the restart's cover of the old screen fades for 420 ms.
 deadline=$((SECONDS + 40))
 n=1
 same=0
-grew=0
+moved=0
+sleep 1
 shot=$out/bar-01.png
 grim -g "$geometry" "$shot" || fail 'grim failed'
-while (( !grew || same < 3 )); do
+while (( !moved || same < 3 )); do
   (( SECONDS < deadline )) || fail 'Bar did not finish drawing within 40 seconds of the restart'
   sleep 1
   previous=$shot
   n=$((n + 1))
   shot=$(printf '%s/bar-%02d.png' "$out" "$n")
   grim -g "$geometry" "$shot" || fail 'grim failed'
-  changed=$(magick compare -metric AE -fuzz 10% "$previous" "$shot" null: 2>&1) || true
-  if [[ ${changed%% *} == 0 ]]; then same=$((same + 1)); else same=0; grew=1; fi
+  diff=$(magick compare -metric AE -fuzz 10% "$previous" "$shot" null: 2>&1) || true
+  if [[ ${diff%% *} == 0 ]]; then same=$((same + 1)); else same=0; moved=1; fi
 done
 journal=$(journalctl --user -t omarchy-shell --since "@$start" -o cat) || fail 'journalctl failed'
 errors=$(grep -F bc.agent-quota <<<"$journal" | grep -E 'TypeError|ReferenceError|Error|is not a type|Cannot' |
