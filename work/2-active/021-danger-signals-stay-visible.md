@@ -5,16 +5,16 @@ Done when: the rules below hold, unit tests pin each one, and ADR 0001, ADR 0002
 Stage: now
 Blocked by: nothing
 Kind: bug
-Changes UI: a pill appears again for any 5-hour deficit (mild: logo and gauges; severe: with numbers and countdown) whatever the week's pace; a weekly sprint about to exhaust quota within two hours is red again however close the reset is; weekly deficit steps stop flickering near the 8 and 24 hour lockout edges
+Changes UI: a pill appears again for any 5-hour deficit (mild: logo and gauges; severe: with numbers and countdown) whatever the week's pace; a weekly sprint about to exhaust quota within two hours is red again however close the reset is; a weekly window projected to run out before its reset is amber or red again however few hours the lockout lasts
 Source: owner instruction 2026-12-20 after item 019; review of item 019 (lockout edges)
 Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 18:54 UTC
 
 ## Rules
 
 1. Weekly sprint (`Usage.js` `pace`, the imminent rule): recent use that exhausts quota before both the reset and two hours is severe (-2) again, with no lockout gate. Item 019 gated it by 24 and 8 hours of lockout, which turned "agents stop within the hour" green when the reset was under nine hours away.
-2. Weekly projected run-out share keeps the lockout gate, now with exit levels: severe needs 24 hours of projected lockout to start and stays while it is at least 20 hours when the previous step was -2; mild needs 8 hours to start and stays while at least 6 hours when the previous step was below 0. The point rule and Cooked are unchanged.
+2. Weekly projected run-out share: the lockout gate from item 019 is removed altogether, with its 8, 24, 20 and 6 hour levels. The weekly deficit step is again exactly what it was before item 019 (commit 30574cf): severe from a share of .33 (stays from .28), mild from .15 (stays from .10), plus the point rule, the sprint rule and Cooked. Amended 2026-12-20 after the review of this item: with under 24 hours left the gate could never reach severe, so in a week's final day only a sprint or Cooked could turn the weekly window red; 2% left with 12 hours to go read green "On pace" with agents about four hours from stopping. The gate answered waste at the reset and hid the abrupt stop, which is the harm the owner said must stay visible. The first build of this item added exit levels to the gate (steps 1 to 4 below); step 5 removes the gate.
 3. Reveal (`Visibility.js` `layout`): a severe deficit in any monitored window reveals the provider on Auto and counts as urgent for Auto details, whatever the weekly pace. Remove the "only when the week is not behind" condition.
-4. Reveal: a mild deficit (-1) in a monitored 5-hour window reveals the provider on Auto with logo and gauges and no Auto details (cause `mild`, priority above `nudge` and `hoarding`, below `severe`). A mild weekly deficit still does not reveal: it means a lockout days away, and severe covers it from 24 hours. Do not bring back the `compact` layout.
+4. Reveal: a mild deficit (-1) in a monitored 5-hour window reveals the provider on Auto with logo and gauges and no Auto details (cause `mild`, priority above `nudge` and `hoarding`, below `severe`). A mild weekly deficit still does not reveal: at most a third of the time left is projected without quota, and severe, the sprint rule and Cooked cover the stop itself. Do not bring back the `compact` layout.
 5. Colours are untouched: deficit steps keep `warning` and `urgent` in every window, including a 5-hour deficit during a Slacking or Hoarding week.
 
 ## Steps
@@ -23,6 +23,6 @@ Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 18:54 UTC
 - [x] Rules 1 and 2 in `Usage.js`
 - [x] Rules 3 and 4 in `Visibility.js`
 - [x] ADR 0001 and ADR 0002 (extend the 2026-12-20 amendments so they state the current rules and say what the owner restored and why), glossary, PRD, README, `manifest.json` descriptions
+- [ ] Remove the weekly lockout gate (rule 2 as amended): code, tests, glossary entry "Projected lockout", ADR 0001 and 0002 amendments, PRD, README (also fix the details sentence: details join for the same causes except a 5-hour Vibecoding deficit, and for hoarding only when the weekly reset is under 24 hours away), `manifest.json` descriptions if they name lockout hours
 
 ## Outcome
-
