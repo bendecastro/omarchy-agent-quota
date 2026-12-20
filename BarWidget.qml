@@ -115,7 +115,9 @@ BarWidget {
     const failed = autoMode && last?.failed && last.fetchedAt === reading.limitsFetchedAt
       && !reading.error && !reading.stale && !reading.setup && !reading.idle
     const usage = failed ? Object.assign({}, reading, { failed: true, sessionPace: null, weeklyPace: null }) : reading
-    const layout = Visibility.layout(usage, Object.assign({}, settings, { autoMode }), now, graceUntil)
+    const layout = Visibility.layout(usage, Object.assign({}, settings, { autoMode }), now, graceUntil,
+      RefreshState.lastFreshAutoNeeded[provider], last?.failed === true)
+    Visibility.rememberFresh(RefreshState.lastFreshAutoNeeded, provider, usage, layout)
     return Object.assign({}, usage, { pillLayout: layout, shownOnBar: layout.shown })
   }
 

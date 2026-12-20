@@ -228,3 +228,32 @@ test('Auto has no compact layout', () => {
   assert.doesNotMatch(readFileSync(new URL('../../Visibility.js', import.meta.url), 'utf8'), /compact/)
   assert.doesNotMatch(readFileSync(new URL('../../ProviderItem.qml', import.meta.url), 'utf8'), /compact/)
 })
+
+test('Auto keeps a calm stale reading off the bar for under an hour unless danger or a failing refresh says otherwise', () => {
+  const hour = 3600000
+  for (const remembered of [true, false, undefined])
+  for (const age of [-1, 0, 1, hour - 1, hour, hour + 1])
+  for (const zeroLeft of [false, true])
+  for (const refreshFailed of [false, true])
+  for (const state of [{ stale: true }, { failed: true }, { error: true }])
+  for (const graceUntil of [0, now + 1]) {
+    const snapshot = { ...state, limitsFetchedAt: now - age, sessionPace: null, weeklyPace: null,
+      windows: [{ kind: 'session', index: 0, left: zeroLeft ? 0 : 40 }, { kind: 'weekly', index: 0, left: 60 }] }
+    const calm = !!state.stale && remembered === false && age >= 0 && age < hour && !zeroLeft && !refreshFailed
+    const expected = !!(state.failed || state.error) || (!calm && now >= graceUntil)
+    const result = Visibility.layout(snapshot, settings, now, graceUntil, remembered, refreshFailed)
+    const label = JSON.stringify({ remembered, age, zeroLeft, refreshFailed, state, graceUntil })
+    assert.equal(result.question, true, label)
+    assert.equal(result.shown, expected, label)
+    assert.equal(result.autoNeeded, expected, label)
+  }
+})
+
+test('only a reading that is not stale, failed or error updates the remembered Auto need', () => {
+  for (const state of [{}, { stale: true }, { failed: true }, { error: 'x' }])
+  for (const autoNeeded of [true, false]) {
+    const memory = { codex: 'before' }
+    Visibility.rememberFresh(memory, 'codex', state, { autoNeeded })
+    assert.equal(memory.codex, Object.keys(state).length ? 'before' : autoNeeded, JSON.stringify(state))
+  }
+})

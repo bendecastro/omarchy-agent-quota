@@ -48,6 +48,8 @@ It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-hover.XXXXXXXX` folder.
 Check the bound shortcut stays on one line without clipping (`shortcut.png`), reset credits show
 their expiry (`credits.png`), stale data places the blocker above dimmed last-known windows without
 a duplicate age line (`stale.png`), and the session nudge appears cleanly (`nudge.png`).
+In `nudge.png`, `hoarding.png`, `mild.png`, `severe.png` and `cooked.png` exactly one window label is emphasised
+(the 5-hour row, or Weekly for Hoarding); in `pinned.png` none is.
 
 Run `scripts/panel-look [--theme-dir <dir>]` on Omarchy to capture Overview and Settings offscreen.
 It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-panel.XXXXXXXX` folder with `overview.png`,

@@ -4,11 +4,28 @@ function monitorsSession(settings) {
   return settings.sessionMode !== 'off' && (settings.sessionMode !== 'bar' || settings.showPace)
 }
 
+const hour = 3600000
+
+// Only a reading that is not stale, failed or error says whether Auto needed the pill.
+function rememberFresh(memory, provider, usage, layout) {
+  if (!usage.stale && !usage.failed && !usage.error) memory[provider] = layout.autoNeeded
+}
+
+// A stale reading whose last fresh layout needed nothing usually means a 5-hour
+// window reset after the last fetch; the next poll repairs it. A failing refresh
+// shows at once and anything else after the hour Usage.js allows a reading.
+function calmStale(snapshot, now, lastFreshAutoNeeded, refreshFailed) {
+  const age = now - snapshot.limitsFetchedAt
+  return !!snapshot.stale && !snapshot.failed && !snapshot.error && lastFreshAutoNeeded === false
+    && age >= 0 && age < hour && !snapshot.windows.some(win => win.left === 0) && refreshFailed !== true
+}
+
 // Usage has already computed resetsInMs and nudges at now.
-function layout(snapshot, settings, now, graceUntil = 0) {
+function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, refreshFailed = false) {
   const question = !!(settings.autoMode && (snapshot.stale || snapshot.failed || snapshot.error))
   if (question) {
-    const shown = !!(snapshot.failed || snapshot.error) || now >= graceUntil
+    const shown = !!(snapshot.failed || snapshot.error)
+      || (now >= graceUntil && !calmStale(snapshot, now, lastFreshAutoNeeded, refreshFailed))
     return { question, shown, reason: snapshot.error ? 'error' : snapshot.failed ? 'failed' : 'stale', driver: snapshot.windows[0],
       autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
       showWeeklyPace: false, hasLeftSection: false, hasRightSection: false }

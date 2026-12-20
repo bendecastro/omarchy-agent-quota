@@ -52,7 +52,7 @@ test('watch all records but reload only enabled agents for refresh, including Ge
 test('every mode combination keeps Off out of Overview and hidden Auto out of the bar count', () => {
   const Settings = load('Settings.js')
   const Usage = load('Usage.js')
-  const widget = load('BarWidget.qml', { Settings, Usage, graceUntil: 0, refreshHistory: {}, Visibility: load('Visibility.js') })
+  const widget = load('BarWidget.qml', { Settings, Usage, graceUntil: 0, refreshHistory: {}, Visibility: load('Visibility.js'), RefreshState: { lastFreshAutoNeeded: {} } })
   const ids = Settings.supportedProviders
   for (let mask = 0; mask < 3 ** ids.length; mask++) {
     const mode = id => Math.floor(mask / 3 ** ids.indexOf(id)) % 3
@@ -70,7 +70,7 @@ test('an unchanged failed refresh keeps Auto visible until a newer reading arriv
   const Usage = load('Usage.js')
   const now = Date.now()
   const refreshHistory = { codex: { failed: true, fetchedAt: now - 1000 } }
-  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js') })
+  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js'), RefreshState: { lastFreshAutoNeeded: {} } })
   const settings = load('Settings.js').read({ providers: ['codex'], autoProviders: ['codex'] })
   for (const limitsFetchedAt of [now - 1000, now]) {
     const limits = [{ label: 'Weekly', percent: .5, resetsAt: new Date(now + 84 * 3600000).toISOString() }]
@@ -81,11 +81,41 @@ test('an unchanged failed refresh keeps Auto visible until a newer reading arriv
   }
 })
 
+test('a calm fresh reading lets its stale successor stay off the bar until a refresh fails', () => {
+  const Usage = load('Usage.js')
+  const now = Date.now()
+  const refreshHistory = {}
+  const RefreshState = { lastFreshAutoNeeded: {} }
+  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js'), RefreshState })
+  const settings = load('Settings.js').read({ providers: ['codex'], autoProviders: ['codex'] })
+  const limits = fiveHourMinutes => [
+    { label: '5-hour', percent: 0, resetsAt: new Date(now + fiveHourMinutes * 60000).toISOString() },
+    { label: 'Weekly', percent: .5, resetsAt: new Date(now + 84 * 3600000).toISOString() },
+  ]
+  const read = (fiveHourMinutes, limitsFetchedAt) =>
+    widget.pillSnapshot('codex', settings, { codex: Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits: limits(fiveHourMinutes), limitsFetchedAt }, now) })
+  const expired = read(-1, now - 600000)
+  assert.equal(expired.stale, true)
+  assert.equal(expired.shownOnBar, true)
+  assert.equal(RefreshState.lastFreshAutoNeeded.codex, undefined)
+  refreshHistory.codex = { failed: true, fetchedAt: now - 300000 }
+  const failed = read(120, now - 300000)
+  assert.equal(failed.failed, true)
+  assert.equal(RefreshState.lastFreshAutoNeeded.codex, undefined)
+  delete refreshHistory.codex
+  const calm = read(120, now - 300000)
+  assert.equal(calm.shownOnBar, false)
+  assert.equal(RefreshState.lastFreshAutoNeeded.codex, false)
+  assert.equal(read(-1, now - 600000).shownOnBar, false)
+  refreshHistory.codex = { failed: true, fetchedAt: now - 600000 }
+  assert.equal(read(-1, now - 600000).shownOnBar, true)
+})
+
 test('failed refresh keeps the hover windows on Auto and leaves On gauges unchanged', () => {
   const Usage = load('Usage.js')
   const now = Date.now()
   const refreshHistory = { codex: { failed: true, fetchedAt: now } }
-  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js') })
+  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js'), RefreshState: { lastFreshAutoNeeded: {} } })
   const limits = ['5h window', 'Weekly'].map(label => ({ label, percent: .5, resetsAt: new Date(now + 3600000).toISOString() }))
   const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt: now }, now)
   const settings = load('Settings.js').read({ providers: ['codex'] })

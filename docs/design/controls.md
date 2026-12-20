@@ -41,6 +41,7 @@ Right-click on the fallback always opens Settings, and middle-click refreshes al
 
 - Reuse the pill's inline `ProviderIcon` for left or centre placement and `WindowLabel` for percentages and parenthesised countdowns on either side.
 - With no displayed windows the pill shows a dim dash for Idle and a question mark otherwise.
+- On Auto a calm stale reading stays off the bar with no mark (agent choice): the provider's last fresh layout in this shell run needed no pill, the reading is under an hour old, no window is at 0% left and its last refresh did not fail. It counts as hidden for the brain fallback and Overview says Auto · hidden; the hover card and Overview still say Stale. Failed, error and every other stale reading keep the question mark.
 - Provider logos come from `assets/<provider>.svg`; popup rows use their own `Image` instances, not the pill's inline component.
 
 ## Hover card and overview

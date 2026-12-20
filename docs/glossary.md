@@ -21,7 +21,7 @@ detail. Use these terms in code, issues and docs.
 - **On / Auto / Off**: the mode of a provider or a detail; Auto shows it only when action is due.
 - **Details**: the inline percentages and reset countdowns, controlled separately from provider visibility.
 - **Setup**: a provider with no cached data yet; not necessarily a missing login.
-- **Stale**: a reading too old to trust, flagged stale by Omarchy or past a monitored window’s reset.
+- **Stale**: a reading too old to trust, flagged stale by Omarchy or past a monitored window’s reset. On Auto it shows a question mark, except a calm stale reading: under an hour old, no window at 0% left, refresh not failing, and the last fresh reading needed no pill.
 - **Failed refresh**: an unsuccessful attempt to update a reading that may still be fresh.
 - **Idle**: an active subscription with no usage recorded in the window.
 - **Banked reset credits**: saved quota resets a provider reports, shown as a count with the soonest expiry when under 15 days away.
