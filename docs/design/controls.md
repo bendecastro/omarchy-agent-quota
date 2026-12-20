@@ -14,12 +14,13 @@ The shell implementations live in `/usr/share/omarchy/shell/Ui/` under the compo
 `PanelKeyCatcher` keeps focus; `CursorButton` uses `Button.hasCursor` independently of the selected value.
 Keep the keyboard target distinct from hover and selection with `CursorButton`’s outer ring.
 Use `Style.focusStateColor` at full strength because the shell’s focus border alpha defaults to the same faint value as hover.
-Opening or switching tabs puts the cursor on the active tab.
 Tab and Shift+Tab switch Overview and Settings; Esc closes.
 Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, remembering the starting action and horizontal centre across rows. Each row selects the same action if present, otherwise the nearest centre, or the clamped column if positions are unavailable.
 Hovering or clicking moves the cursor to that button. Enter or Space invokes the same click action as the pointer.
 [PanelCursor.js](../../PanelCursor.js) builds rows from panel data, not delegate creation order.
-`layout` returns just the header on Overview. Settings adds providers in display order, the display toggles, the fixed choice rows, Keyboard shortcut when known, and Edit settings file.
+On Overview, `layout` returns the header (`refresh`, `settings`) plus one `refresh` button per enabled provider, or `emptySettings` (`settings`) when no providers are enabled.
+On Settings, `layout` returns the header (`refresh`, `overview`), providers in display order, `5-hour window`, `Bar details`, Keyboard shortcut when known, and Edit settings file.
+Opening or switching tabs puts the cursor on `settings` (Overview) or `overview` (Settings).
 Disabled controls are skipped unless marked `keepWhenDisabled`, as the reorder arrows are.
 `next` tracks the row, action and preferred column. QML looks up the current button by row and action to measure its centre, draw the ring and activate it.
 At either end of the provider list, the cursor stays on the newly disabled arrow. Enter and Space do nothing there.
@@ -45,14 +46,17 @@ Right-click on the fallback always opens Settings, and middle-click refreshes al
 ## Hover card and overview
 
 [HoverCard.qml](../../HoverCard.qml) follows the hovered pill; the bar timers delay opening by 260 ms and closing by 180 ms, with a 350 ms warm period for quick return.
-The card shows one snapshot with plan, Auto and Stale indicators, windows, reset details, banked reset credits, extra lines and a click hint as applicable; middle-clicking it refreshes that provider.
-[SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings with selected buttons beside Refresh.
-Overview repeats enabled providers, including hidden Auto providers, with compact window rows rather than embedding HoverCard; middle-clicking a provider card refreshes that provider.
-Hover explains stale or failed readings under the first window in wrapped caption text.
-Both views use [ProviderHeader.qml](../../ProviderHeader.qml) for the logo, provider name, Auto and Stale indicators, with the plan on hover and reset credits in Overview.
-[Card.js](../../Card.js) supplies the status when windows are absent, logo size, window pace and shared reset credit wording; [Pace.js](../../Pace.js) supplies pace labels.
+The card shows one snapshot with Auto, Stale/Failed indicator, blocker diagnosis (above dimmed last-known windows when stale or failed), windows, reset details, banked reset credits, and extra lines as applicable; middle-clicking it refreshes that provider.
+Hover shows no permanent click-hint tutorial or static plan label; when a keyboard shortcut chord is bound, the chord appears alone below a separator at the bottom.
+[SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings.
+Overview titles the card Agent Quota with borderless Refresh and Settings gear icon buttons; Settings titles the card Settings with a borderless Refresh icon and an Overview button.
+Overview repeats enabled providers, including hidden Auto providers, with compact window rows and a per-provider refresh button rather than embedding HoverCard; middle-clicking a provider card also refreshes that provider.
+When a reading is stale or failed, Overview renders the full `Card.blocker` diagnosis (age, last-known balance, collector advice or input-neutral refresh prompt) instead of windows.
+When no providers are enabled, Overview shows an explanation and an `Open Settings` button.
+Both views use [ProviderHeader.qml](../../ProviderHeader.qml) for the logo, provider name, Auto and right-aligned Stale/Failed indicators, with reset credits in Overview.
+[Card.js](../../Card.js) supplies `statusSummary`, `blocker`, logo size, window pace and shared reset credit wording; [Pace.js](../../Pace.js) supplies pace labels.
 Use “⟳2 available · expires in 3d4h” on both cards, omitting the expiry when absent (agent choice).
-Both show a secondary `UpdateLabel` per provider using `limitsFetchedAt` and countdown units, omitted for missing or invalid timestamps (agent choice).
+[UpdateLabel.qml](../../UpdateLabel.qml) stays hidden for fresh healthy readings under 15 minutes old, appearing only during refresh activity, for three seconds after a result, when a fresh reading is 15 minutes old or older, or when a stale/failed card has no windows (since `Card.blocker` already reports the age alongside the diagnosis).
 `Commons.Translations` in BarWidget supplies [English strings](../../i18n/en.json); translate words in QML `text:` bindings rather than embedding them directly (`text-literals` in Design.test.mjs).
 
 ## Pace gauges
@@ -63,9 +67,9 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 ## Settings choices
 
 - Reuse `ChoiceButtons` in SettingsPopup for a row of mutually exclusive buttons, as in provider On / Auto / Off.
-- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: 5-hour window, percentages, reset countdowns, and provider logo.
+- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: `5-hour window` (`On` / `Bar only` / `Off`) and `Bar details` (`On` / `Auto` / `Off`, setting both `numberMode` and `countdownMode` together).
 - The provider row dims disabled providers and shows reorder buttons only for enabled providers with peers; unavailable directions are disabled and dimmed.
-- The `optionRow` delegate pairs a non-interactive `ToggleSwitch` with a full-row `CursorButton` for pace bars and banked reset credits.
+- `Pace bars`, `Banked reset credits`, `Provider logo`, and independent `Percentages`/`Reset countdowns` remain in `manifest.json` and `shell.json` (`Edit settings file`).
 
 ## Keyboard shortcut
 
@@ -81,7 +85,8 @@ This is a Hyprland binding, not a stored plugin setting. Open the editor and nev
 
 ## Refresh feedback (agent choice)
 
-- Keep the header `CursorButton` and use the Agents panel's Nerd Font sync arrows at body size, centred at the height of Settings. Disable it when no providers are enabled.
+- Keep the header `CursorButton` (borderless) and use the Agents panel's Nerd Font sync arrows at body size, centred at the height of the Overview button. Disable it when no providers are enabled.
+- Overview also provides a quiet borderless per-provider refresh `CursorButton` at the right edge of each provider header (dimmed at rest, full opacity on hover/focus or when stale/failed).
 - While refreshing, dim only the affected pills to idle opacity. Rotate the arrows once per 900 ms and finish the current turn upright; with reduced motion, dim the arrows instead.
 - Highlight the update line during refresh and for three seconds after a result, using the accent for activity or success and urgent for failure. Tint the header arrows for the result on either tab.
 - A manual request inside the floor shows “Updated just now” for fresh results, never for a failed run. Normal age wording resumes after the highlight.

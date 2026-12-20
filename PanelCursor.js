@@ -37,10 +37,20 @@ function layout(state) {
     return items.filter(item => item.enabled || item.keepWhenDisabled)
   }
   var enabled = state.enabledProviders
+  if (state.activeTab !== 'settings') {
+    var result = [navigable([
+      control('header', 'refresh', enabled.length > 0), control('header', 'settings')
+    ])]
+    if (enabled.length > 0) {
+      for (var enabledId of enabled) result.push([control(enabledId, 'refresh')])
+    } else {
+      result.push([control('emptySettings', 'settings')])
+    }
+    return result
+  }
   var result = [navigable([
-    control('header', 'overview'), control('header', 'settings'), control('header', 'refresh', enabled.length > 0)
+    control('header', 'refresh', enabled.length > 0), control('header', 'overview')
   ])]
-  if (state.activeTab !== 'settings') return result
   for (var id of state.orderedProviders) {
     var index = enabled.indexOf(id)
     var arrows = index >= 0 && enabled.length > 1 ? [

@@ -13,11 +13,16 @@ Text {
   property double now: Date.now()
   onSnapshotChanged: now = Date.now()
   readonly property string age: Usage.updateAge(snapshot?.limitsFetchedAt, now)
+  readonly property double fetchedAt: Number(snapshot?.limitsFetchedAt)
+  readonly property bool isOld: Number.isFinite(fetchedAt) && fetchedAt > 0 && (now - fetchedAt) >= 15 * 60000
+  readonly property bool blockerShowsAge: !!(snapshot && (snapshot.stale === true || snapshot.failed === true)
+    && Array.isArray(snapshot.windows) && snapshot.windows.length > 0 && age !== "")
+  readonly property bool shouldShow: status !== "" || (!blockerShowsAge && (snapshot?.stale === true || snapshot?.failed === true || isOld))
 
   visible: text !== ""
   textFormat: Text.PlainText
   text: {
-    if (!strings) return ""
+    if (!strings || !shouldShow) return ""
     if (status === "running") return strings.t("refresh.running")
     if (status === "busy") return strings.t("refresh.busy")
     if (status === "failed" && !snapshot?.failed) return strings.t("refresh.failed")

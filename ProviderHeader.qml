@@ -65,13 +65,13 @@ Item {
 
   Text {
     id: stale
-    visible: root.snapshot !== null && root.snapshot.stale === true
-    anchors.left: root.overview ? undefined : identity.right
-    anchors.leftMargin: Style.space(6)
-    anchors.right: root.overview ? parent.right : undefined
+    visible: root.snapshot !== null && (root.snapshot.stale === true || root.snapshot.failed === true)
+    anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     textFormat: Text.PlainText
-    text: root.translate("overview.stale", "Stale")
+    text: root.snapshot && root.snapshot.stale === true
+      ? root.translate("overview.stale", "Stale")
+      : root.translate("overview.failed", "Failed")
     color: Commons.Color.urgent
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -79,18 +79,18 @@ Item {
 
   Text {
     id: detail
-    anchors.right: root.overview && stale.visible ? stale.left : parent.right
-    anchors.rightMargin: root.overview && stale.visible ? Style.space(6) : 0
+    visible: root.overview && text !== ""
+    anchors.right: stale.visible ? stale.left : parent.right
+    anchors.rightMargin: stale.visible ? Style.space(6) : 0
     anchors.verticalCenter: parent.verticalCenter
-    width: root.overview ? Math.max(0, parent.width - identity.width - Style.space(6)
-      - (stale.visible ? stale.width + Style.space(6) : 0)) : implicitWidth
+    width: root.overview ? Math.max(0, parent.width - identity.implicitWidth - Style.space(6)
+      - (stale.visible ? stale.width + Style.space(6) : 0)) : 0
     horizontalAlignment: Text.AlignRight
-    wrapMode: root.overview ? Text.WordWrap : Text.NoWrap
+    wrapMode: Text.WordWrap
     textFormat: Text.PlainText
-    text: root.overview ? Card.resetCreditsText(root.snapshot && root.snapshot.resetCredits, root.translate).join("")
-      : (root.snapshot && root.snapshot.plan ? root.snapshot.plan : "")
+    text: root.overview ? Card.resetCreditsText(root.snapshot && root.snapshot.resetCredits, root.translate).join("") : ""
     color: Commons.Color.popups.text
-    opacity: root.overview ? 0.78 : 0.65
+    opacity: 0.78
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
   }

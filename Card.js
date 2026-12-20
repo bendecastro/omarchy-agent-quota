@@ -1,8 +1,8 @@
 function statusSummary(snap, t) {
-  if (snap?.failed) return snap.authHelpText || t('why.failed', 'Could not read usage. Middle-click to retry.')
-  if (snap?.stale) return snap.authHelpText || t('why.refresh', 'Middle-click to refresh.')
+  if (snap?.failed) return snap.authHelpText || t('why.failed', 'Could not read usage. Refresh to retry.')
+  if (snap?.stale) return snap.authHelpText || t('why.refresh', 'Refresh to update.')
   const tooltip = snap && snap.tooltip ? snap.tooltip.trim() : ''
-  return tooltip ? tooltip.slice(tooltip.lastIndexOf('\n') + 1).trim() : t('overview.empty', 'No quota data yet')
+  return tooltip ? tooltip.slice(tooltip.lastIndexOf('\n') + 1).trim() : t('overview.empty', 'No quota data yet. Run the agent or refresh to start tracking.')
 }
 
 function paceForWindow(snap, win) {
@@ -27,10 +27,17 @@ function why(snap, win, age, t) {
   if (!snap || (!snap.failed && !snap.stale)) return ''
   const driver = snap.windows[0]
   if (!driver || driver.kind !== win.kind || driver.index !== win.index) return ''
-  let line = snap.failed && !snap.authHelpText ? t('why.failed', 'Could not read usage. Middle-click to retry.') : ''
+  let line = snap.failed && !snap.authHelpText ? t('why.failed', 'Could not read usage. Refresh to retry.') : ''
   if (!line) {
-    const advice = snap.authHelpText || t('why.refresh', 'Middle-click to refresh.')
+    const advice = snap.authHelpText || t('why.refresh', 'Refresh to update.')
     line = age ? t('why.stale', '').replace('%1', age).replace('%2', win.left + '%') + ' ' + advice : advice
   }
   return line ? win.label + ': ' + line : ''
+}
+
+function blocker(snap, age, t) {
+  if (!snap || (!snap.failed && !snap.stale)) return ''
+  const driver = snap.windows && snap.windows[0]
+  if (!driver) return statusSummary(snap, t)
+  return why(snap, driver, age, t)
 }

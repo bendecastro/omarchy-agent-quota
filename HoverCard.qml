@@ -70,6 +70,18 @@ PopupCard {
 
     PanelSeparator {}
 
+    Text {
+      id: blockerText
+      visible: text !== ""
+      width: column.width
+      textFormat: Text.PlainText
+      text: Card.blocker(root.snapshot, updated.age, root.t)
+      wrapMode: Text.WordWrap
+      color: Commons.Color.popups.text
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
+    }
+
     Repeater {
       model: root.cardWindows
       delegate: Column {
@@ -79,6 +91,7 @@ PopupCard {
         readonly property var winPace: Card.paceForWindow(root.snapshot, modelData)
         width: column.width
         spacing: 2
+        opacity: root.snapshot && (root.snapshot.stale || root.snapshot.failed) ? 0.6 : 1.0
 
         Item {
           width: winCard.width
@@ -131,17 +144,6 @@ PopupCard {
           }
         }
 
-        Text {
-          visible: text !== ""
-          width: winCard.width
-          textFormat: Text.PlainText
-          text: Card.why(root.snapshot, winCard.modelData, updated.age, root.t)
-          wrapMode: Text.WordWrap
-          color: Commons.Color.popups.text
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-        }
-
         Row {
           visible: winCard.modelData.resetText !== ""
           width: winCard.width
@@ -184,7 +186,7 @@ PopupCard {
     }
 
     Text {
-      visible: root.cardWindows.length === 0
+      visible: root.cardWindows.length === 0 && blockerText.text === ""
       width: column.width
       textFormat: Text.PlainText
       text: Card.statusSummary(root.snapshot, root.t)
@@ -246,13 +248,15 @@ PopupCard {
       }
     }
 
-    PanelSeparator {}
+    PanelSeparator {
+      visible: root.shortcutChord !== ""
+    }
 
     Text {
+      visible: root.shortcutChord !== ""
       width: column.width
       textFormat: Text.PlainText
-      text: root.t("hover.hint", "Click: overview · Right-click: settings")
-            + (root.shortcutChord ? " · " + root.shortcutChord : "")
+      text: root.shortcutChord
       wrapMode: Text.WordWrap
       color: Commons.Color.popups.text
       opacity: 0.5

@@ -13,6 +13,8 @@ SettingsPopup {
   onChange: (key, value) => preferences = Settings.apply(preferences, { key, value }).next
   property string refreshedProvider: ""
   onRefreshProvider: provider => refreshedProvider = provider
+  property string switchedTab: ""
+  onSetActiveTab: tab => switchedTab = tab
   readonly property TestEvent events: TestEvent {}
   readonly property Timer overviewClickTimer: Timer {
     interval: 30
@@ -35,8 +37,15 @@ SettingsPopup {
         if (refreshedProvider !== card.modelData) throw new Error("middle-click did not refresh " + card.modelData + ": " + refreshedProvider)
         if (themeColors.palette.green !== Quickshell.env("EXPECTED_GREEN")) throw new Error("wrong theme green: " + themeColors.palette.green)
         if (themeColors.palette.magenta !== Quickshell.env("EXPECTED_MAGENTA")) throw new Error("wrong theme magenta: " + themeColors.palette.magenta)
+        // Overview empty state
         preferences = Settings.read({ providers: [] })
-        events.keyClickChar("h", 0, 0)
+        testRowsMatchDrawnControls()
+        events.keyClickChar("j", 0, 0)
+        expect("emptySettings", "settings")
+        switchedTab = ""
+        events.keyClick(Qt.Key_Enter, 0, 0)
+        if (switchedTab !== "settings") throw new Error("emptySettings Enter did not open settings: " + switchedTab)
+        events.keyClickChar("k", 0, 0)
         expect("header", "settings")
         console.log("PASS SettingsPopup keyboard navigation")
       } catch (error) {
@@ -44,6 +53,33 @@ SettingsPopup {
       }
       Qt.quit()
     }
+  }
+
+  readonly property UpdateLabel freshUpdate: UpdateLabel {
+    parent: panel.focusTarget
+    visible: false
+    strings: QtObject { function t(key) { return key === "refresh.age" ? "Updated %1 ago" : key } }
+    provider: "codex"
+    feedback: ({})
+    snapshot: ({ failed: false, stale: false, limitsFetchedAt: Date.now() - 180000 })
+  }
+
+  readonly property UpdateLabel oldUpdate: UpdateLabel {
+    parent: panel.focusTarget
+    visible: false
+    strings: QtObject { function t(key) { return key === "refresh.age" ? "Updated %1 ago" : key } }
+    provider: "codex"
+    feedback: ({})
+    snapshot: ({ failed: false, stale: false, limitsFetchedAt: Date.now() - 16 * 60000 })
+  }
+
+  readonly property UpdateLabel staleWithWindowsUpdate: UpdateLabel {
+    parent: panel.focusTarget
+    visible: false
+    strings: QtObject { function t(key) { return key === "refresh.age" ? "Updated %1 ago" : key } }
+    provider: "codex"
+    feedback: ({})
+    snapshot: ({ stale: true, windows: [{}], limitsFetchedAt: Date.now() - 90 * 60000 })
   }
 
   readonly property UpdateLabel failedUpdate: UpdateLabel {
@@ -108,9 +144,8 @@ SettingsPopup {
   }
 
   function testRowOrder() {
-    const rows = ["header", "codex", "claude", "gemini", "grok", "muse", "showPace",
-                  "showResetCredits", "sessionMode", "numberMode", "countdownMode",
-                  "iconPosition", "shortcut", "editSettingsFile"]
+    const rows = ["header", "codex", "claude", "gemini", "grok", "muse", "sessionMode",
+                  "detailMode", "shortcut", "editSettingsFile"]
     expect(rows[0])
     for (let i = 1; i < rows.length; i++) {
       events.keyClickChar("j", 0, 0)
@@ -173,13 +208,16 @@ SettingsPopup {
     expect("claude", "auto")
   }
 
-  function testPaceToggle() {
-    navigate({ row: "showPace", action: "toggle" })
-    expect("showPace", "toggle")
+  function testDetailMode() {
+    navigate({ row: "detailMode", action: "off" })
+    expect("detailMode", "off")
     events.keyClick(Qt.Key_Enter, 0, 0)
-    if (preferences.showPace) throw new Error("Enter did not toggle Pace bars")
-    events.keyClickChar("j", 0, 0)
-    expect("showResetCredits", "toggle")
+    if (preferences.numberMode !== "off" || preferences.countdownMode !== "off")
+      throw new Error("Enter did not set detailMode off: " + preferences.numberMode + "/" + preferences.countdownMode)
+    navigate({ row: "detailMode", action: "auto" })
+    events.keyClick(Qt.Key_Enter, 0, 0)
+    if (preferences.numberMode !== "auto" || preferences.countdownMode !== "auto")
+      throw new Error("Enter did not set detailMode auto: " + preferences.numberMode + "/" + preferences.countdownMode)
   }
 
   function testPointer() {
@@ -211,6 +249,9 @@ SettingsPopup {
 
   onActiveChanged: if (active) Qt.callLater(() => {
     try {
+      if (freshUpdate.text !== "") throw new Error("fresh reading should stay quiet, got: " + freshUpdate.text)
+      if (oldUpdate.text !== "Updated 16m ago") throw new Error("missing old age: " + oldUpdate.text)
+      if (staleWithWindowsUpdate.text !== "") throw new Error("stale card with windows should omit duplicate age, got: " + staleWithWindowsUpdate.text)
       if (failedUpdate.text !== "Updated 3m ago") throw new Error("missing age: " + failedUpdate.text)
       testSharedHistory()
       testSessionSeparators()
@@ -220,14 +261,20 @@ SettingsPopup {
       testRowOrder()
       testProviderModes()
       testActionColumn()
-      testPaceToggle()
+      testDetailMode()
       testPointer()
       testReorder()
       testRowsMatchDrawnControls()
       activeTab = "overview"
-      expect("header", "overview")
+      expect("header", "settings")
+      testRowsMatchDrawnControls()
       events.keyClickChar("j", 0, 0)
-      expect("header", "overview")
+      expect(preferences.providers[0], "refresh")
+      refreshedProvider = ""
+      events.keyClick(Qt.Key_Enter, 0, 0)
+      if (refreshedProvider !== preferences.providers[0])
+        throw new Error("Enter did not refresh " + preferences.providers[0] + ": " + refreshedProvider)
+      refreshedProvider = ""
       overviewClickTimer.start()
       return
     } catch (error) {

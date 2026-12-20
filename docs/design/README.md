@@ -45,9 +45,13 @@ or any case listed under **Stricter ask-cases**; never for taste calls.
 ## Checks
 Run `scripts/hover-look` on Omarchy to inspect the hover card without opening the bar.
 It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-hover.XXXXXXXX` folder.
-Check the bound shortcut wraps without clipping (`shortcut.png`), reset credits show
-their expiry (`credits.png`), stale data has a warning and no gauges (`stale.png`),
-and the session nudge turns the gauge purple (`nudge.png`).
+Check the bound shortcut stays on one line without clipping (`shortcut.png`), reset credits show
+their expiry (`credits.png`), stale data places the blocker above dimmed last-known windows without
+a duplicate age line (`stale.png`), and the session nudge appears cleanly (`nudge.png`).
+
+Run `scripts/panel-look [--theme-dir <dir>]` on Omarchy to capture Overview and Settings offscreen.
+It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-panel.XXXXXXXX` folder with `overview.png`,
+`overview-stale.png`, `overview-empty.png`, `overview-focus.png`, `settings.png`, and `settings-focus.png`.
 
 Run `node --test tests/unit/Design.test.mjs` (also in the gate's unit stage).
 [Design.test.mjs](../../tests/unit/Design.test.mjs) counts these patterns per QML file:

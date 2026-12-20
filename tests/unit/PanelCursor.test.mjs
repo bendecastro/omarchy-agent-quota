@@ -75,6 +75,7 @@ test('only reorder arrows remain navigable when disabled, at either limit', () =
     const enabledProviders = panel.orderedProviders.slice(0, count)
     const [header, ...rows] = cursor.layout({ ...panel, enabledProviders })
     assert.equal(header.some(item => item.action === 'refresh'), count > 0)
+    assert.equal(header.at(-1).action, 'overview')
     panel.orderedProviders.forEach((id, i) => {
       const arrows = rows[i].slice(0, -3)
       assert.deepEqual(Array.from(arrows, a => [a.action, a.enabled, a.keepWhenDisabled]),
@@ -83,9 +84,18 @@ test('only reorder arrows remain navigable when disabled, at either limit', () =
   }
 })
 
-test('Overview has only header controls', () => {
+test('Overview has refresh/settings header and per-provider refresh rows, or emptySettings when none enabled', () => {
   const rows = cursor.layout({ ...panel, activeTab: 'overview' })
-  assert.deepEqual(Array.from(rows.flat(), item => item.action), ['overview', 'settings', 'refresh'])
+  assert.deepEqual(Array.from(rows, line => Array.from(line, item => `${item.row}/${item.action}`)), [
+    ['header/refresh', 'header/settings'],
+    ['b/refresh'],
+    ['a/refresh'],
+  ])
+  const empty = cursor.layout({ ...panel, activeTab: 'overview', enabledProviders: [] })
+  assert.deepEqual(Array.from(empty, line => Array.from(line, item => `${item.row}/${item.action}`)), [
+    ['header/settings'],
+    ['emptySettings/settings'],
+  ])
 })
 
 test('vertical moves remember action and centre across toggles until a horizontal move', () => {
@@ -106,11 +116,11 @@ test('vertical moves remember action and centre across toggles until a horizonta
   assert.deepEqual(step(0, -1), ['a', 'off'])
 })
 
-test('pointing at the Settings tab clears the goal and Up wraps to Edit settings file', () => {
+test('pointing at the Overview button clears the goal and Up wraps to Edit settings file', () => {
   const rows = cursor.layout(panel)
   const state = { rows, cursor: { row: 'a', action: 'down', goal: { action: 'auto' } } }
-  const cursorAtTab = cursor.next(state, { row: 'header', action: 'settings' })
-  assert.deepEqual({ ...cursorAtTab }, { row: 'header', action: 'settings', goal: null })
+  const cursorAtTab = cursor.next(state, { row: 'header', action: 'overview' })
+  assert.deepEqual({ ...cursorAtTab }, { row: 'header', action: 'overview', goal: null })
   const edit = cursor.next({ rows, cursor: cursorAtTab }, { dx: 0, dy: -1 })
   assert.equal(edit.row, 'editSettingsFile')
 })

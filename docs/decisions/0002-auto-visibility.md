@@ -26,4 +26,6 @@ Provider visibility and detail visibility are separate. Each provider is On, Aut
 - Two-row or auto-adaptive bar layouts for overflow. Rejected in favour of the compact bar plus click overview.
 
 ## Consequences
-Auto providers are still polled and still listed in the Overview. "Setup" means no cached data, not necessarily a missing login; stale and error states are distinct and must surface. For stale or failed Auto readings, only hover shows last-known balances with their age and advice. Invalid or unsupported records show their own diagnostic instead of a retry prompt.
+Auto providers are still polled and still listed in the Overview. "Setup" means no cached data, not necessarily a missing login; stale and error states are distinct and must surface. For stale or failed Auto readings, hover shows dimmed last-known balances below the blocker diagnosis, and Overview shows the blocker diagnosis directly. Invalid or unsupported records show their own diagnostic instead of a retry prompt.
+
+**Amendment (2026-12-20):** After applying `bc-design` and `bc-design-powerful-simplicity`, the Settings popup combines **Percentages** and **Reset countdowns** into one **Bar details** row (`On` / `Auto` / `Off`, writing only changed keys) and leaves **Pace bars**, **Banked reset credits**, **Provider logo**, and independent `numberMode` / `countdownMode` overrides in `manifest.json` and `shell.json`.

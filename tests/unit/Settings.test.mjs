@@ -76,3 +76,22 @@ test('moving one row respects both edges and never changes Auto membership', () 
     }
   }
 })
+
+test('detailMode writes only changed numberMode and countdownMode keys and ignores invalid values', () => {
+  const modes = ['auto', 'off', 'on']
+  for (const num of modes) for (const cd of modes) for (const nextMode of [...modes, 'bad', null, false]) {
+    const current = Settings.read({ numberMode: num, countdownMode: cd })
+    const result = Settings.apply(current, { key: 'detailMode', value: nextMode })
+    if (!modes.includes(nextMode)) {
+      assert.deepEqual(structuredClone(result), { next: structuredClone(current), writes: [] })
+      continue
+    }
+    const writes = []
+    if (num !== nextMode) writes.push({ key: 'numberMode', value: nextMode })
+    if (cd !== nextMode) writes.push({ key: 'countdownMode', value: nextMode })
+    assert.deepEqual(structuredClone(result), {
+      next: { ...structuredClone(current), numberMode: nextMode, countdownMode: nextMode },
+      writes,
+    })
+  }
+})

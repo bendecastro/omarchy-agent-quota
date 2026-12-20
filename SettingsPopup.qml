@@ -62,11 +62,6 @@ KeyboardPanel {
   readonly property var orderedProviders: enabledProviders.concat(
     Settings.supportedProviders.filter(id => !enabledProviders.includes(id)))
 
-  readonly property var displayOptions: [
-    { key: "showPace", labelKey: "setting.showPace", fallback: "Pace bars" },
-    { key: "showResetCredits", labelKey: "setting.showResetCredits", fallback: "Banked reset credits" }
-  ]
-
   readonly property var modeChoices: [
     { value: "on", text: root.t("mode.on", "On") },
     { value: "auto", text: root.t("mode.auto", "Auto") },
@@ -175,10 +170,11 @@ KeyboardPanel {
   }
 
   property var cursorButtons: []
-  property var cursor: ({ row: "header", action: activeTab, goal: null })
+  property var cursor: ({ row: "header", action: activeTab === "settings" ? "overview" : "settings", goal: null })
   readonly property var cursorRows: PanelCursor.layout({
-    activeTab, shortcutAction, orderedProviders, enabledProviders, modeChoices, displayOptions,
-    settings: [sessionChoices, numberChoices, countdownChoices, iconChoices].map(group =>
+    activeTab, shortcutAction, orderedProviders, enabledProviders, modeChoices,
+    displayOptions: [],
+    settings: [sessionChoices, detailChoices].map(group =>
       ({ row: group.cursorRow, choices: group.choices }))
   })
   readonly property Item cursorTarget: buttonFor(PanelCursor.target(cursorRows, cursor.row, cursor.action))
@@ -201,7 +197,7 @@ KeyboardPanel {
   }
 
   function resetCursor() {
-    navigate({ row: "header", action: activeTab })
+    navigate({ row: "header", action: activeTab === "settings" ? "overview" : "settings" })
   }
 
   onActiveTabChanged: resetCursor()
@@ -237,7 +233,7 @@ KeyboardPanel {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: root.t("title", "Agent Quota")
+        text: root.activeTab === "settings" ? root.t("tab.settings", "Settings") : root.t("title", "Agent Quota")
         color: Commons.Color.popups.text
         font.family: Style.font.family
         font.pixelSize: Style.font.subtitle
@@ -252,38 +248,13 @@ KeyboardPanel {
 
         CursorButton {
           cursorRow: "header"
-          action: "overview"
-          text: root.t("tab.overview", "Overview")
-          bordered: true
-          selected: root.activeTab === "overview"
-          fontSize: Style.font.caption
-          horizontalPadding: Style.space(7)
-          verticalPadding: Style.space(3)
-          onClicked: root.setActiveTab("overview")
-        }
-
-        CursorButton {
-          cursorRow: "header"
-          id: settingsButton
-          action: "settings"
-          text: root.t("tab.settings", "Settings")
-          bordered: true
-          selected: root.activeTab === "settings"
-          fontSize: Style.font.caption
-          horizontalPadding: Style.space(7)
-          verticalPadding: Style.space(3)
-          onClicked: root.setActiveTab("settings")
-        }
-
-        CursorButton {
-          cursorRow: "header"
           action: "refresh"
           id: refreshButton
           enabled: root.enabledProviders.length > 0
           opacity: enabled ? 1 : 0.35
           readonly property var results: Object.values(root.refreshFeedback)
           width: height + Style.space(4)
-          height: settingsButton.height
+          height: overviewButton.implicitHeight
           tooltipText: root.t("refreshAll", "Refresh")
           Text {
             anchors.centerIn: parent
@@ -302,11 +273,41 @@ KeyboardPanel {
               alwaysRunToEnd: true
             }
           }
-          bordered: true
+          bordered: false
           fontSize: Style.font.caption
           horizontalPadding: Style.space(7)
           verticalPadding: Style.space(3)
           onClicked: root.refreshAll()
+        }
+
+        CursorButton {
+          cursorRow: "header"
+          id: settingsIconButton
+          action: "settings"
+          visible: root.activeTab === "overview"
+          iconText: "\uf013"
+          iconSize: Style.font.body
+          bordered: false
+          width: refreshButton.width
+          height: refreshButton.height
+          tooltipText: root.t("tab.settings", "Settings")
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(6)
+          verticalPadding: Style.space(3)
+          onClicked: root.setActiveTab("settings")
+        }
+
+        CursorButton {
+          cursorRow: "header"
+          id: overviewButton
+          action: "overview"
+          visible: root.activeTab === "settings"
+          text: root.t("tab.overview", "Overview")
+          bordered: true
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(7)
+          verticalPadding: Style.space(3)
+          onClicked: root.setActiveTab("overview")
         }
       }
     }
@@ -335,16 +336,42 @@ KeyboardPanel {
             onTapped: root.refreshProvider(overviewCard.modelData)
           }
 
-          ProviderHeader {
+          Item {
             width: overviewCard.width
-            provider: overviewCard.modelData
-            snapshot: overviewCard.snap
-            isAuto: root.providerMode(overviewCard.modelData) === "auto"
-            overview: true
-            translate: root.t
+            height: Math.max(headerItem.implicitHeight, providerRefresh.implicitHeight)
+
+            ProviderHeader {
+              id: headerItem
+              anchors.left: parent.left
+              anchors.right: providerRefresh.left
+              anchors.rightMargin: Style.space(4)
+              anchors.verticalCenter: parent.verticalCenter
+              provider: overviewCard.modelData
+              snapshot: overviewCard.snap
+              isAuto: root.providerMode(overviewCard.modelData) === "auto"
+              overview: true
+              translate: root.t
+            }
+
+            CursorButton {
+              id: providerRefresh
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              cursorRow: overviewCard.modelData
+              action: "refresh"
+              bordered: false
+              iconText: "\uf021"
+              iconSize: Style.font.caption
+              horizontalPadding: Style.space(4)
+              verticalPadding: Style.space(2)
+              tooltipText: root.t("refreshProvider", "Refresh %1").arg(root.t("provider." + overviewCard.modelData, overviewCard.modelData))
+              opacity: providerRefresh.hot || (overviewCard.snap && (overviewCard.snap.stale || overviewCard.snap.failed)) ? 1.0 : 0.35
+              onClicked: root.refreshProvider(overviewCard.modelData)
+            }
           }
 
           UpdateLabel {
+            id: overviewUpdate
             strings: root.strings
             snapshot: overviewCard.snap
             feedback: root.refreshFeedback
@@ -426,7 +453,9 @@ KeyboardPanel {
             width: overviewCard.width
             leftPadding: 23
             textFormat: Text.PlainText
-            text: Card.statusSummary(overviewCard.snap, root.t)
+            text: overviewCard.snap && (overviewCard.snap.stale || overviewCard.snap.failed)
+              ? Card.blocker(overviewCard.snap, overviewUpdate.age, root.t)
+              : Card.statusSummary(overviewCard.snap, root.t)
             color: Commons.Color.popups.text
             opacity: 0.68
             wrapMode: Text.WordWrap
@@ -437,6 +466,34 @@ KeyboardPanel {
           PanelSeparator {
             visible: overviewCard.index < root.enabledProviders.length - 1
           }
+        }
+      }
+
+      Column {
+        visible: root.enabledProviders.length === 0
+        width: overviewTab.width
+        spacing: Style.space(8)
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.t("overview.noProviders", "No providers enabled. Choose providers in Settings to track your AI quotas.")
+          wrapMode: Text.WordWrap
+          color: Commons.Color.popups.text
+          opacity: 0.72
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
+
+        CursorButton {
+          cursorRow: "emptySettings"
+          action: "settings"
+          bordered: true
+          text: root.t("overview.openSettings", "Open Settings")
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(7)
+          verticalPadding: Style.space(4)
+          onClicked: root.setActiveTab("settings")
         }
       }
     }
@@ -552,44 +609,6 @@ KeyboardPanel {
       text: root.t("section.display", "Display")
     }
 
-    Repeater {
-      model: root.displayOptions
-      delegate: CursorButton {
-        id: optionRow
-        cursorRow: modelData.key
-        action: "toggle"
-        required property var modelData
-        width: settingsTab.width
-        height: 26
-
-        Text {
-          anchors.left: parent.left
-          anchors.right: optionSwitch.left
-          anchors.rightMargin: Style.space(8)
-          anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          text: root.t(optionRow.modelData.labelKey, optionRow.modelData.fallback)
-          color: Commons.Color.popups.text
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          elide: Text.ElideRight
-        }
-
-        ToggleSwitch {
-          id: optionSwitch
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          trackHeight: 18
-          interactive: false
-          checked: root.preferences[optionRow.modelData.key]
-        }
-
-        onClicked: root.change(optionRow.modelData.key, !optionSwitch.checked)
-      }
-    }
-
-    PanelSeparator {}
-
     ChoiceRow {
       id: sessionChoices
       cursorRow: "sessionMode"
@@ -604,34 +623,14 @@ KeyboardPanel {
     }
 
     ChoiceRow {
-      id: numberChoices
-      cursorRow: "numberMode"
-      label: root.t("setting.numberMode", "Percentages")
-      current: root.preferences.numberMode
-      onChosen: value => root.change("numberMode", value)
-    }
-
-    ChoiceRow {
-      id: countdownChoices
-      cursorRow: "countdownMode"
-      label: root.t("setting.countdownMode", "Reset countdowns")
-      current: root.preferences.countdownMode
-      onChosen: value => root.change("countdownMode", value)
+      id: detailChoices
+      cursorRow: "detailMode"
+      label: root.t("setting.detailMode", "Bar details")
+      current: root.preferences.numberMode === root.preferences.countdownMode ? root.preferences.numberMode : ""
+      onChosen: value => root.change("detailMode", value)
     }
 
     PanelSeparator {}
-
-    ChoiceRow {
-      id: iconChoices
-      cursorRow: "iconPosition"
-      label: root.t("setting.iconPosition", "Provider logo")
-      choices: [
-        { value: "left", text: root.t("iconPosition.left", "Start") },
-        { value: "center", text: root.t("iconPosition.center", "Center") }
-      ]
-      current: root.preferences.iconPosition
-      onChosen: value => root.change("iconPosition", value)
-    }
 
     Item {
       visible: !!root.shortcut

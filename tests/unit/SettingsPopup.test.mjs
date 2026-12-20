@@ -49,7 +49,7 @@ test('Settings ends with a cursor button that opens shell.json and closes the pa
   const settings = source.split('id: settingsTab')[1]
   const button = settings.match(/CursorButton \{\s+cursorRow: "editSettingsFile"[^]*?onClicked: \{([^]*?)\}/)
   assert.ok(button, 'missing Edit settings file cursor row')
-  assert.ok(button.index > settings.indexOf('cursorRow: "iconPosition"'))
+  assert.ok(button.index > settings.indexOf('cursorRow: "detailMode"'))
   assert.equal(english[button[0].match(/text: root.t\("([^"]+)"/)[1]], 'Edit settings file')
   const calls = []
   vm.runInNewContext(button[1], {
@@ -93,4 +93,13 @@ test('parsePalette extracts green/color2 and magenta/color5 from colors.toml', (
 test('Settings tab omits the Auto promise prose paragraph', () => {
   assert.equal(english['setting.autoPromise'], undefined)
   assert.doesNotMatch(source, /setting\.autoPromise/)
+})
+
+test('HoverCard omits permanent click-hint tutorial and renders blocker before windows', () => {
+  assert.equal(english['hover.hint'], undefined)
+  assert.doesNotMatch(hover, /hover\.hint/)
+  const blockerIndex = hover.indexOf('Card.blocker(')
+  const repeaterIndex = hover.indexOf('model: root.cardWindows')
+  assert.ok(blockerIndex > 0, 'missing Card.blocker in HoverCard')
+  assert.ok(blockerIndex < repeaterIndex, 'Card.blocker must render above cardWindows')
 })

@@ -47,6 +47,11 @@ function apply(current, change) {
     writes.push({ key: name, value: data })
   }
   if (Object.keys(fields).includes(key) && valid(fields[key], value)) write(key, value)
+  if (key === "detailMode" && modes.includes(value)) {
+    for (const name of ["numberMode", "countdownMode"]) {
+      if (current[name] !== value) write(name, value)
+    }
+  }
   if (key === "providerMode" && value && supportedProviders.includes(value.id) && modes.includes(value.mode)) {
     const { id, mode } = value
     for (const name of ["providers", "autoProviders"]) {

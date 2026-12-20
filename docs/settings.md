@@ -6,7 +6,15 @@ you save it. If the JSON fails to parse, the shell uses defaults and won't
 save bar changes over the broken file. Fix the JSON and save again.
 See `/usr/share/omarchy/shell/shell.qml` (lines 94–105, 135 and 164–172).
 
-## Settings panel
+## Settings panel and `shell.json`
+
+The plugin's Settings popup shows the everyday controls: **Providers** (order plus On / Auto / Off),
+**5-hour window**, **Bar details** (sets Percentages and Reset countdowns together),
+**Keyboard shortcut**, and **Edit settings file**.
+
+All eight keys below remain supported in `manifest.json`, Omarchy's widget settings, and
+`~/.config/omarchy/shell.json`. Fine-tuning keys (`showPace`, `showResetCredits`, `iconPosition`,
+and independent `numberMode` / `countdownMode`) live in `shell.json` or Omarchy's widget settings.
 
 Use the stored values in parentheses. In JSON, quote enum strings and provider
 IDs, but not booleans. Defaults below come from [manifest.json](../manifest.json).
