@@ -13,7 +13,11 @@ Dependencies: none new
 Weight: three changes, each the smallest that holds. Emphasis reuses existing opacity and weight steps (no glyph, colour or prose). Calm-stale adds one in-memory flag per provider and no bar mark. Settings removal deletes code. Considered and not built: a mark on the brain icon (see Requirements), a reason sentence in hover, reordering rows.
 State model: none, the only new state is one in-memory flag per provider in `RefreshState.js`; it is lost on shell restart, where the existing question mark is the fallback
 Plan review: pi reviewer (anthropic/claude-opus-5-5:medium) 2026-12-20, changes requested; both blocking findings and the recommended notes applied with the reviewer's wording, not re-read (attended build in the same session, checked again by the build review)
-Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 19:20 UTC
+Rounds: 1 blocking review, 0 replans
+Built by: pi · anthropic/claude-opus-5-5:medium
+Reviewed by: pi · anthropic/claude-opus-5-5:medium
+Gate: pass 2026-12-20 at e10ef05 (quick gate locally, full gate on the offload host)
+Review: changes requested 2026-12-20 at 7f36c4e, docs only (stored-value examples on `docs/design/controls.md`); fixed in e10ef05, not re-read
 
 ## Requirements
 
@@ -63,7 +67,7 @@ Facts and file anchors: `~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/sc
 - [x] R1: driver window emphasised. Done when `Card.isDriver` passes its table test; Overview and hover rows follow R1; `scripts/hover-look` and `scripts/panel-look` pass with the new cases and their PNGs show one emphasised row for each of hoarding, nudge, mild, severe and cooked and none for the pinned case. Out of scope: prose, glyphs, new colours, row order, changes to `Card.why` or `Card.blocker`.
 - [x] R2: calm stale reading stays off the bar. Blocked by: nothing. Done when the `Visibility` table test passes, the flag is written only from usage that is not stale, failed or error, ADR 0002 has the dated amendment and `docs/design/controls.md` and the glossary's stale wording state the rule. Out of scope: any brain-icon mark, changes to staleness rules in `Usage.js`, poll timing in `Refresh.js`, wake grace.
 - [x] R3: `showPace` and `iconPosition` removed and 5-hour options renamed. Blocked by: R1, R2 (shared files: `Visibility.js`, `SettingsPopup.qml`, the hover and panel-look fixtures). Done when `rg -n "showPace|iconPosition" --glob '!work/**' --glob '!docs/research/**' --glob '!docs/decisions/**'` finds only the leftover-keys test; `rg -n "Bar only"` outside `work/`, `docs/research/` and `docs/decisions/` finds nothing; `docs/settings.md` prose and examples match; the unit tests named in Test seams and `scripts/qml-test` pass. Out of scope: other settings, stored values, migration code.
-- [ ] Parent: quick gate, one full gate on the integrated tree, captures read by a fresh reviewer, push, plugin update, full Omarchy shell restart, journal check and a bar capture. Done when each has its evidence on the item's `Gate:` and `Review:` lines or in Outcome.
+- [x] Parent: quick gate, one full gate on the integrated tree, captures read by a fresh reviewer, push, plugin update, full Omarchy shell restart, journal check and a bar capture. Done when each has its evidence on the item's `Gate:` and `Review:` lines or in Outcome.
 
 ## Schedule
 | Slow step | Runs | Why that many | Batched | During the wait |
@@ -72,3 +76,7 @@ Facts and file anchors: `~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/sc
 | `scripts/hover-look` and `scripts/panel-look` (unknown) | 2 each | once by the builder, once on the integrated tree | with the quick gate | none |
 
 ## Outcome
+
+Built in three commits and live on the owner's bar at e10ef05. The hover card and Overview emphasise the window that made an Auto pill appear, by label weight and opacity only. A calm stale reading stays off the bar for under an hour unless its refresh failed or a window is at 0%. The Pace bars and Provider logo settings are gone and the 5-hour window options read Full / Gauge / Off.
+
+Checked: unit tables for both rules, offscreen hover and panel captures read by a reviewer who had not seen the UI (`~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/captures-020/`), and a bar capture after a full shell restart showing the centred-logo pill with no QML errors in the journal. Not checked live: the hover card on the real bar, and a calm stale reading staying hidden (it needs a window to reset between two polls). The reviewer noted the emphasis shows which row matters but does not say why; a new user has to learn it. The brain-icon mark from the draft was not built (see Requirements R2); the owner was told and can ask for it.
