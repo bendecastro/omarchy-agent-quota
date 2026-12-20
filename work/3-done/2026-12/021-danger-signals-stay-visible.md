@@ -7,7 +7,11 @@ Blocked by: nothing
 Kind: bug
 Changes UI: a pill appears again for any 5-hour deficit (mild: logo and gauges; severe: with numbers and countdown) whatever the week's pace; a weekly sprint about to exhaust quota within two hours is red again however close the reset is; a weekly window projected to run out before its reset is amber or red again however few hours the lockout lasts
 Source: owner instruction 2026-12-20 after item 019; review of item 019 (lockout edges)
-Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 18:54 UTC
+Rounds: 0 blocking reviews, 1 replan
+Built by: pi · anthropic/claude-opus-5-5:medium
+Reviewed by: pi · anthropic/claude-opus-5-5:medium
+Gate: pass 2026-12-20 at 371b385 (quick gate locally, full gate on the offload host)
+Review: approve with notes 2026-12-20 at ef3646c; its P1 (the lockout gate hid a weekly stop hours away) became step 5, checked against commit 30574cf over 58,692 deficit cells with 0 mismatches
 
 ## Rules
 
@@ -26,3 +30,7 @@ Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 18:54 UTC
 - [x] Remove the weekly lockout gate (rule 2 as amended): code, tests, glossary entry "Projected lockout", ADR 0001 and 0002 amendments, PRD, README (also fix the details sentence: details join for the same causes except a 5-hour Vibecoding deficit, and for hoarding only when the weekly reset is under 24 hours away), `manifest.json` descriptions if they name lockout hours
 
 ## Outcome
+
+Built in two rounds and live on the owner's bar at 371b385. The first build restored the ungated weekly sprint, the severe reveal in any window and the mild 5-hour reveal, and gave the lockout gate exit levels. The review then showed the gate itself hid a weekly stop hours away in a week's final day, so step 5 removed it: weekly deficit steps equal the rules before item 019. Item 019's surplus rules are unchanged.
+
+Not measured: how often a mild 5-hour deficit puts a pill on the bar in real use. Review notes left as they are: a sprint or a mild 5-hour deficit can reveal a pill minutes before a reset, when the time without quota is short.

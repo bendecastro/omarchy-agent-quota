@@ -28,10 +28,9 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [021-danger-signals-stay-visible](2-active/021-danger-signals-stay-visible.md) | active | — | 020-pill-explains-itself-and-fewer-settings | item 019 quietened the bar for surplus and planning-level cases, but three of its rules also hid or removed warnings that the owner's agents are about to stop… | 5/5 |
-| 2 | [020-pill-explains-itself-and-fewer-settings](1-drafts/020-pill-explains-itself-and-fewer-settings.md) | draft | [021-danger-signals-stay-visible](2-active/021-danger-signals-stay-visible.md) | — | the 2026-12-20 design critique (`~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/design.md`) found that nothing says why a pill is visible, that a stale b… | 0/4 |
+| 1 | [020-pill-explains-itself-and-fewer-settings](1-drafts/020-pill-explains-itself-and-fewer-settings.md) | draft | — | — | the 2026-12-20 design critique (`~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/design.md`) found that nothing says why a pill is visible, that a stale b… | 0/4 |
 
 - [Ideas](0-ideas.md): 11, last reviewed 2026-12-15
-- [Done](3-done/): 19
+- [Done](3-done/): 20
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->
