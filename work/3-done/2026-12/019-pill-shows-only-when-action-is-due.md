@@ -7,7 +7,9 @@ Blocked by: nothing
 Kind: bug
 Changes UI: Auto pills appear less often: no pill for a 5-hour surplus unless the week is behind, none for the final 24 hours by itself, none for mild deficits; Hoarding depends on time left; weekly Slacking is plain text, not green
 Source: owner report 2026-12-20; audit by two scouts; owner accepted every recommendation ("all as recommended", 2026-12-20)
-Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 18:35 UTC
+Rounds: 0 blocking reviews, 0 replans
+Built by: pi · anthropic/claude-opus-5-5:medium
+Reviewed by: pi · anthropic/claude-opus-5-5:medium
 
 ## Rules
 
@@ -42,6 +44,11 @@ Auto details (numbers and countdown): exhausted, severe deficit, a nudge, and we
 - [x] Reveal rules 4 to 8, removal of `mild`, `lastDay` and `compact`, and Auto details in `Visibility.js` and the QML that reads `compact`
 - [x] Offscreen fixtures (`tests/qml/`) still show a valid nudge (week behind) and no removed state
 - [x] ADR 0001 and ADR 0002 amended (dated 2026-12-20, reversing "waste is an amount, not a time" for Hoarding and "always in its final 24 hours"), glossary (Surplus, Hoarding, Slacking meaning, Nudge), PRD, README, `manifest.json` descriptions, `docs/settings.md`, `i18n/en.json` where a string names a removed rule
+  Gate: pass scripts/gate quick at bc5aace 2026-12-20
+  Gate: pass bc-offload -- scripts/gate at bc5aace 2026-12-20 (offscreen Settings keys skipped on the offload host; they passed in the quick gate)
+  Review: approved by reviewer 2026-12-20
+- [x] Review notes applied: README Hidden and deficit wording, ADR 0001 amendment context, the sprint rule's 24-hour edge pinned by a test
 
 ## Outcome
 
+Done 2026-12-20. On Auto a pill now appears only for Cooked, a severe deficit (a 5-hour one only while the week is not behind), a 5-hour nudge with the week at Slacking or worse, and weekly Hoarding, which now means at least 7 points behind with quota left at least 1.5 times time left. The final-24-hours reveal, both mild reveals and the compact layout are gone; weekly deficits from a projected run-out need 8 or 24 hours of lockout. Pushed and checked live after a full shell restart: with the day's readings only Claude (Hoarding) is on the bar; Gemini and Codex are hidden. The worker also renamed `PaceGauge.qml`'s unrelated `compact` property to `card`. Left for later (in `work/0-ideas.md`): exit levels for the lockout hours, the amber 5-hour gauge during a Hoarding week, and item 020.

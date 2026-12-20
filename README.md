@@ -13,8 +13,8 @@ Quiet AI quota bar for Codex, Claude, Gemini, Grok and Muse. On Auto, nothing on
 
 Auto mode keeps your bar quiet unless something needs attention:
 
-- **Hidden:** Your latest reading is fresh and your pace lasts to the reset. When every provider is hidden, a single brain icon remains so you can still open the Overview.
-- **Pill with gauges:** A provider appears when action is due: quota is empty, you are far ahead of your weekly budget (or of a 5-hour window while the week is not behind), a 5-hour window ends within the hour with quota to spend while your week is behind, or you are hoarding: weekly quota left is at least 1.5 times the time left.
+- **Hidden:** Your latest reading is fresh and nothing needs doing now. When every provider is hidden, a single brain icon remains so you can still open the Overview.
+- **Pill with gauges:** A provider appears when action is due: quota is empty, you are spending far faster than your weekly pace (or a 5-hour window's, while the week is not behind), a 5-hour window ends within the hour with quota to spend while your week is behind, or you are hoarding: weekly quota left is at least 1.5 times the time left.
 - **Numbers and countdowns:** Percentages and reset timers join in for the same causes, and for hoarding only when the weekly reset is under 24 hours away.
 - **`?`:** The reading is stale or a refresh failed. Hover for the reason (including any sign-in prompt from Omarchy’s collector), or middle-click to refresh.
 

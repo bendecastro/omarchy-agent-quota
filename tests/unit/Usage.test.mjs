@@ -107,6 +107,10 @@ test('a weekly sprint counts by its own lockout before reset against 8 and 24 ho
   assert.equal(usage.pace(.955, 8.5 * hour, week, recent).balanceStep, 0)
   assert.equal(usage.pace(.955, 9.5 * hour, week, recent).balanceStep, -1)
   assert.equal(usage.pace(.5, 84 * hour, week, .5 * 168).balanceStep, -2)
+  // 20% left gone in about an hour: 23.5 hours locked out is Vibecoding, 24.5 is Tokenmaxxing.
+  assert.equal(usage.pace(.8, 24.5 * hour, week, .2 * 168).balanceStep, -1)
+  assert.equal(usage.pace(.8, 25.5 * hour, week, .2 * 168).balanceStep, -2)
+  assert.equal(usage.pace(.8, 25.5 * hour, week).balanceStep, 0)
 })
 
 test('whole percent rounding and smoothing avoid false alarms near reset and at a tenth', () => {
