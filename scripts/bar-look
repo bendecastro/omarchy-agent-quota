@@ -37,23 +37,25 @@ fail() { printf '%s\n' "$@" "Evidence: $out" >&2; exit 1; }
 start=$(date +%s)
 # Foreground: the restart holds a still of the old screen until it exits.
 omarchy-restart-shell >"$out/restart.log" 2>&1 || { cat "$out/restart.log" >&2; fail 'omarchy-restart-shell failed'; }
-# The bar draws its widgets over several seconds after the restart returns. Captures are
-# never byte-identical (the bar is translucent over the compositor's background), so the
-# bar counts as drawn when four captures a second apart show no pixel differing by over 10%.
+# When the restart returns the bar holds only its first widgets for several seconds; the
+# rest arrive later with nothing logged. So wait for the strip to change, then for four
+# captures a second apart with no pixel differing by over 10%. Captures are never
+# byte-identical: the bar is translucent over the compositor's background.
 deadline=$((SECONDS + 40))
 n=1
 same=0
+grew=0
 shot=$out/bar-01.png
 grim -g "$geometry" "$shot" || fail 'grim failed'
-while (( same < 3 )); do
-  (( SECONDS < deadline )) || fail 'Bar did not settle within 40 seconds of the restart'
+while (( !grew || same < 3 )); do
+  (( SECONDS < deadline )) || fail 'Bar did not finish drawing within 40 seconds of the restart'
   sleep 1
   previous=$shot
   n=$((n + 1))
   shot=$(printf '%s/bar-%02d.png' "$out" "$n")
   grim -g "$geometry" "$shot" || fail 'grim failed'
   changed=$(magick compare -metric AE -fuzz 10% "$previous" "$shot" null: 2>&1) || true
-  [[ ${changed%% *} == 0 ]] && same=$((same + 1)) || same=0
+  if [[ ${changed%% *} == 0 ]]; then same=$((same + 1)); else same=0; grew=1; fi
 done
 journal=$(journalctl --user -t omarchy-shell --since "@$start" -o cat) || fail 'journalctl failed'
 errors=$(grep -F bc.agent-quota <<<"$journal" | grep -E 'TypeError|ReferenceError|Error|is not a type|Cannot' |
