@@ -1,7 +1,7 @@
 # One command for the live bar check
 
 Why: the validation convention asks for a live check after a full Omarchy shell restart, and nothing does it. In the 2026-12-20 pill audit it was hand-built four times as a ten-line shell block; one capture caught a half-drawn bar after a fixed sleep and had to be retaken.
-Done when: `scripts/bar-look` installs the checkout's current commit, restarts the shell, waits until the bar has settled, fails when the journal shows a QML error from this plugin's start, and prints the path of a capture of the bar strip; `.bc-agent/conventions/validation.md` names it as the live check.
+Done when: `scripts/bar-look` installs the checkout's current commit, restarts the shell, waits for the bar to draw, fails when the journal shows a QML error from this plugin's start, and prints the path of a capture of the bar strip; `.bc-agent/conventions/validation.md` names it as the live check.
 Stage: next
 Blocked by: nothing
 Kind: tests
@@ -20,7 +20,7 @@ Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 19:51 UTC
   1. Refuse to run, with a one-line reason and exit 1, when a needed command is missing, when the working tree has uncommitted changes, or when `HEAD` does not equal `origin/main` (the installed plugin updates to the remote tip, so an unpushed or older commit would not be the one checked). `--installed` skips the two git checks, the update and step 2's comparison, and prints the installed commit, for checking what is already installed.
   2. `omarchy plugin update bc.agent-quota --yes`, then confirm the installed checkout (`~/.config/omarchy/plugins/bc.agent-quota`) is at the repository's `HEAD`; otherwise exit 1 naming both commits.
   3. Note the time as an epoch, then run `omarchy-restart-shell` in the foreground with its output saved to `restart.log` in the capture folder; when it exits non-zero, print the log and exit 1. Why foreground: the restart holds a still of the old screen over everything until it exits, so captures taken while it runs show the old bar.
-  4. Wait for the bar to settle: capture the bar strip of the focused monitor once a second and stop when two captures in a row are byte-identical; give up 40 seconds after the restart returned, with exit 1. Why not a fixed sleep: a 14-second sleep captured a half-drawn bar on 2026-12-20.
+  4. Wait 3 seconds after the restart returns, then capture the bar strip of the focused monitor once. Amended 2026-12-20 after the first real run: the plan compared captures until two matched, and that never happens on the owner's desktop, where the bar is translucent over an animated wallpaper (every row of the strip differed between captures a second apart). The foreground restart already waits for the new shell to report ready; the 3 seconds cover its 420 ms fade and the plugin's first read of the usage records. The half-drawn capture of 2026-12-20 came from sleeping while a detached restart was still running, which step 3 rules out.
   5. Read `journalctl --user -t omarchy-shell --since @<epoch> -o cat` (the shell logs under that tag) and exit 1, printing the lines, when a line contains `bc.agent-quota` and matches `TypeError|ReferenceError|Error|is not a type|Cannot`, except the expected warning "is outside of the config folder". Errors from other plugins are not this script's business.
   6. Print one line: the path of the final capture. Captures go in a new `mktemp -d` folder under `${XDG_CACHE_HOME:-~/.cache}` named `quota-bar.XXXXXXXX`; the folder is kept on success and after a failure in steps 3 to 5, where its log and captures are the evidence (print its path); it is removed when the script refuses in step 1 or 2.
 - The capture is the top 40 logical pixels of the focused monitor, using `hyprctl monitors -j`: `grim -g "<x>,<y> <width/scale, rounded down>x40"` (grim takes logical pixels; hyprctl reports width in physical pixels).
@@ -38,7 +38,7 @@ Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 19:51 UTC
 
 - [x] Write `scripts/bar-look` to the requirements, executable, with the refusal checks first. Done when `bash -n` passes, the two stubbed refusal runs exit 1 with their reasons and no marker file exists, and `scripts/gate quick` still passes. Out of scope: running the restart, gate wiring, offscreen bar capture, hover or pointer checks.
 - [x] Update `.bc-agent/conventions/validation.md` and `work/0-ideas.md` as required. Blocked by: the script step. Done when both state the above and `python3 .bc-agent/scripts/work_index.py --check` passes. Out of scope: other conventions and other paragraphs of that file.
-- [ ] Parent: one real run on omarchy; read the capture. Done when the path printed shows the settled bar and the run is recorded in Outcome. Out of scope: fixing bar findings.
+- [ ] Parent: one real run on omarchy; read the capture. Done when the path printed shows the drawn bar and the run is recorded in Outcome. Out of scope: fixing bar findings.
 
 ## Schedule: no slow steps
 

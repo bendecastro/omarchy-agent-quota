@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Live bar check: install this checkout's commit, restart the Omarchy shell, wait for the
-# bar to settle, fail on this plugin's QML errors and print the path of a bar capture.
+# bar to draw, fail on this plugin's QML errors and print the path of a bar capture.
 # It restarts the owner's shell, so it never runs from scripts/gate.
 set -euo pipefail
 installed_only=0
@@ -10,7 +10,7 @@ case $# in
   *) echo 'Usage: scripts/bar-look [--installed]' >&2; exit 1 ;;
 esac
 refuse() { echo "$1" >&2; exit 1; }
-for cmd in git omarchy omarchy-restart-shell journalctl grim hyprctl jq cmp; do
+for cmd in git omarchy omarchy-restart-shell journalctl grim hyprctl jq; do
   command -v "$cmd" >/dev/null || refuse "Live bar check requires $cmd"
 done
 cd "$(dirname "$0")/.."
@@ -37,20 +37,12 @@ fail() { printf '%s\n' "$@" "Evidence: $out" >&2; exit 1; }
 start=$(date +%s)
 # Foreground: the restart holds a still of the old screen until it exits.
 omarchy-restart-shell >"$out/restart.log" 2>&1 || { cat "$out/restart.log" >&2; fail 'omarchy-restart-shell failed'; }
-# A fixed sleep captured a half-drawn bar; wait for two identical captures instead.
-deadline=$((SECONDS + 40))
-n=1
-shot=$out/bar-01.png
+# The restart returns once the new shell reports ready and starts a 420 ms fade; the pill
+# then needs its first read of the usage records. Two captures cannot be compared for
+# equality: the bar is translucent over a wallpaper that may be animated.
+sleep 3
+shot=$out/bar.png
 grim -g "$geometry" "$shot" || fail 'grim failed'
-while :; do
-  (( SECONDS < deadline )) || fail 'Bar did not settle within 40 seconds of the restart'
-  sleep 1
-  previous=$shot
-  n=$((n + 1))
-  shot=$(printf '%s/bar-%02d.png' "$out" "$n")
-  grim -g "$geometry" "$shot" || fail 'grim failed'
-  cmp -s "$previous" "$shot" && break
-done
 journal=$(journalctl --user -t omarchy-shell --since "@$start" -o cat) || fail 'journalctl failed'
 errors=$(grep -F bc.agent-quota <<<"$journal" | grep -E 'TypeError|ReferenceError|Error|is not a type|Cannot' |
   grep -vF 'is outside of the config folder') || true
