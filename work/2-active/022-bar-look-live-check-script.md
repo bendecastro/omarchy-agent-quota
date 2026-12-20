@@ -12,6 +12,7 @@ Dependencies: none new (`omarchy`, `omarchy-restart-shell`, `journalctl`, `grim`
 Weight: one bash script in the style of `scripts/hover-look`. Considered and not built: an offscreen capture of `BarWidget.qml` (it needs the shell's bar model and would not prove the installed plugin), pointer simulation for the hover card, a gate stage (the gate must not restart the owner's shell).
 State model: none, the script keeps no state; each run leaves one capture folder
 Plan review: reviewer subagent (Claude Opus 5.5), approved on the second round
+Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 19:51 UTC
 
 ## Requirements
 
