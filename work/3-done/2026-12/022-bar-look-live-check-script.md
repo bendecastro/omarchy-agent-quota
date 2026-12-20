@@ -12,7 +12,11 @@ Dependencies: none new (`omarchy`, `omarchy-restart-shell`, `journalctl`, `grim`
 Weight: one bash script in the style of `scripts/hover-look`. Considered and not built: an offscreen capture of `BarWidget.qml` (it needs the shell's bar model and would not prove the installed plugin), pointer simulation for the hover card, a gate stage (the gate must not restart the owner's shell).
 State model: none, the script keeps no state; each run leaves one capture folder
 Plan review: reviewer subagent (Claude Opus 5.5), approved on the second round
-Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 19:51 UTC
+Rounds: 1 blocking review, 0 replans
+Built by: pi · anthropic/claude-opus-5-5:medium
+Reviewed by: pi · anthropic/claude-opus-5-5:medium
+Gate: pass 2026-12-20 at eaf7369 (quick gate locally, full gate on the offload host)
+Review: changes requested 2026-12-20 at fe323ee (the restart cover's fade could count as the change; convention text and work index stale); fixed in eaf7369, not re-read, checked by a fifth real run
 
 ## Requirements
 
@@ -38,8 +42,12 @@ Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 19:51 UTC
 
 - [x] Write `scripts/bar-look` to the requirements, executable, with the refusal checks first. Done when `bash -n` passes, the two stubbed refusal runs exit 1 with their reasons and no marker file exists, and `scripts/gate quick` still passes. Out of scope: running the restart, gate wiring, offscreen bar capture, hover or pointer checks.
 - [x] Update `.bc-agent/conventions/validation.md` and `work/0-ideas.md` as required. Blocked by: the script step. Done when both state the above and `python3 .bc-agent/scripts/work_index.py --check` passes. Out of scope: other conventions and other paragraphs of that file.
-- [ ] Parent: one real run on omarchy; read the capture. Done when the path printed shows the drawn bar and the run is recorded in Outcome. Out of scope: fixing bar findings.
+- [x] Parent: one real run on omarchy; read the capture. Done when the path printed shows the drawn bar and the run is recorded in Outcome. Out of scope: fixing bar findings.
 
 ## Schedule: no slow steps
 
 ## Outcome
+
+`scripts/bar-look` installs the pushed commit, restarts the shell in the foreground, waits for the bar to draw, fails on this plugin's QML errors and prints a capture path. The last real run on omarchy (eaf7369) exited 0 and its seventh capture showed the complete bar with the Claude pill.
+
+The planned settle rule did not survive the real desktop and step 4 was amended three times, over five real runs: captures are never byte-identical on a translucent bar, the bar sits half-drawn for several seconds after the restart returns, and the restart cover's fade had to be skipped. The worker's stubbed runs cover the refusals, the journal filter and the commit checks; the final wait loop is checked only by the real runs and the review's trace. Known gap: a clock minute or music title changing while the bar is half-drawn can end the wait early, so the capture is still read by eye. Nothing opens the hover card on the live bar (ideas file).
