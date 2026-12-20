@@ -12,7 +12,8 @@ Planned by: pi · anthropic/claude-fable-5-2
 Dependencies: none new
 Weight: three changes, each the smallest that holds. Emphasis reuses existing opacity and weight steps (no glyph, colour or prose). Calm-stale adds one in-memory flag per provider and no bar mark. Settings removal deletes code. Considered and not built: a mark on the brain icon (see Requirements), a reason sentence in hover, reordering rows.
 State model: none, the only new state is one in-memory flag per provider in `RefreshState.js`; it is lost on shell restart, where the existing question mark is the fallback
-Plan review: pending
+Plan review: pi reviewer (anthropic/claude-opus-5-5:medium) 2026-12-20, changes requested; both blocking findings and the recommended notes applied with the reviewer's wording, not re-read (attended build in the same session, checked again by the build review)
+Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 19:20 UTC
 
 ## Requirements
 
@@ -21,17 +22,17 @@ Facts and file anchors: `~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/sc
 ### R1. The window that made the pill appear is emphasised
 
 - A window row is the driver when the provider is on Auto, `pillLayout.reason` is one of `hoarding`, `nudge`, `mild`, `severe`, `cooked`, and the row matches `pillLayout.driver` by `kind` and `index`. Pinned (On) providers, hidden providers, `stale`, `failed`, `error` and an empty reason have no driver. (Agent judgment: a pinned pill shows because the user chose On.)
-- New pure helper `Card.isDriver(snap, win)` returns that boolean; no data shape changes. `Card.js` already uses the local name `driver` for `snap.windows[0]`; keep that code as it is and do not reuse it for this rule.
+- New pure helper `Card.isDriver(snap, win, isAuto)` returns that boolean; no data shape changes. The snapshot does not carry the mode, so callers pass it: the hover card passes `root.isAuto`, Overview passes `root.providerMode(modelData) === "auto"`, and `tests/qml/hover/shell.qml` sets `isAuto` on the `HoverCard` (true for the Auto cases, false for the pinned one). `Card.js` already uses the local name `driver` for `snap.windows[0]`; keep that code as it is and do not reuse it for this rule.
 - Overview (`SettingsPopup.qml` window rows): the driver row's label is bold at opacity 1; other labels keep regular weight at 0.72.
-- Hover card (`HoverCard.qml` window rows): when the card has a driver row, the other rows' labels drop to opacity 0.65; with no driver every label stays as today. (Agent judgment: all hover labels are already bold, so weight cannot mark one.)
+- Hover card (`HoverCard.qml` window rows): when the card has a driver row, the other rows' labels drop to regular weight at opacity 0.65, so they differ in both weight and opacity; with no driver every label stays bold as today. Only labels change: whole rows are never dimmed, which would weaken danger colours and read as stale. (Agent judgment after plan review.)
 - No new glyph, colour, word or row order. Quota-left colours and pace colours are untouched.
 
 ### R2. A calm stale reading stays off the bar
 
-- On Auto, a stale reading does not show the question-mark pill when all of these hold: the provider's last fresh layout in this shell run had `autoNeeded` false; the reading is less than one hour old (`now - fetchedAt < hour`); the last refresh of that agent did not fail (`RefreshState.shared.history[agent]?.failed` is not true). Otherwise the question mark shows as today. Failed and error readings always keep it. The wake grace rule is unchanged.
-- Why the three conditions: the common case is a 5-hour window that reset after the last fetch (`Usage.js` expired-window rule), which the next poll repairs within minutes. A collector that stopped or a broken login must still surface: a failing refresh shows at once, and anything else shows after an hour. (Agent judgment, following the owner's rule that danger must stay visible.)
-- No mark on the brain icon. The draft asked for one; dropped as agent judgment because the hidden state repairs itself, needs no action, and is bounded by the hour. The hover card and Overview still say Stale. The owner can ask for the mark back.
-- Memory: `RefreshState.js` gains a per-provider map of the last fresh `autoNeeded`, written where `BarWidget.qml` builds the layout whenever the layout is not a question. `Visibility.layout` receives the remembered value and the refresh-failed flag as plain arguments or snapshot fields, so it stays pure. With nothing remembered, the question mark shows.
+- On Auto, a stale reading does not show the question-mark pill when all of these hold (four conditions): the provider's last fresh layout in this shell run had `autoNeeded` false; the reading is less than one hour old (`0 <= now - fetchedAt < hour`, the exact complement of the `age >= hour` staleness rule in `Usage.js`); no window in the stale reading has `left === 0`; the last refresh of that agent did not fail (`RefreshState.shared.history[agent]?.failed` is not true). Otherwise the question mark shows as today. Failed and error readings always keep it. The wake grace rule is unchanged.
+- Why these conditions: the common case is a 5-hour window that reset after the last fetch (`Usage.js` expired-window rule), which the next poll repairs within minutes. A collector that stopped or a broken login must still surface: a failing refresh shows at once, and anything else shows after an hour. (Agent judgment, following the owner's rule that danger must stay visible.)
+- No mark on the brain icon. The draft asked for one; dropped as agent judgment because the hidden state repairs itself, needs no action, and is bounded by the hour; the brain icon also appears only when no pill is shown (`BarWidget.qml`: `visible: root.visibleProviderCount === 0`), so it could not carry the mark beside visible pills without taking the slot the rule frees. The critique allowed "on the existing brain icon or in Overview", and Overview already says Stale. The hover card and Overview still say Stale. The owner can ask for the mark back.
+- Memory: `RefreshState.js` gains a per-provider map of the last fresh `autoNeeded`, written where `BarWidget.qml` builds the layout, whenever the usage passed to `Visibility.layout` has `!stale && !failed && !error`, whatever the provider's mode (a pinned provider never gets a question layout, and a stale reading has its paces cleared, so writing from any non-question layout would store "calm" from stale data). `Visibility.layout` receives the remembered value and the refresh-failed flag as plain arguments or snapshot fields, so it stays pure. With nothing remembered, the question mark shows.
 - A calm stale provider counts as hidden for the brain fallback and reads "Auto · hidden" in Overview like any other hidden provider.
 
 ### R3. Two settings go, one is renamed
@@ -45,9 +46,9 @@ Facts and file anchors: `~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/sc
 ### Test seams
 
 - `tests/unit/Card.test.mjs`: `isDriver` over every reason value x Auto/pinned x shown/hidden x matching/non-matching window (a full table).
-- `tests/unit/Visibility.test.mjs`: calm-stale as a full table over remembered `autoNeeded` (true, false, none) x age (under and over one hour, with the edge) x refresh failed x failed/error x inside/after wake grace; `monitorsSession` and pace flags without `showPace`.
-- `tests/unit/Settings.test.mjs`, `SettingsLabels.test.mjs`, `RecordsReader.test.mjs`, `SettingsPopup.test.mjs`, `Design.test.mjs`, `tests/qml/shell.qml`: updated for the removed settings and new labels.
-- Captures: `tests/qml/hover/shell.qml` gains cases for hoarding, mild, severe, cooked and a pinned provider; `tests/qml/panel-look/shell.qml` sets `shownOnBar` and a driver in `overview`.
+- `tests/unit/Visibility.test.mjs`: calm-stale as a full table over remembered `autoNeeded` (true, false, none) x age (negative, under and over one hour, with the edge) x a window at `left === 0` x refresh failed x failed/error x inside/after wake grace; `monitorsSession` and pace flags without `showPace`.
+- `tests/unit/Settings.test.mjs`, `SettingsLabels.test.mjs`, `SettingsReference.test.mjs`, `PanelCursor.test.mjs` (fixture key), `RecordsReader.test.mjs`, `SettingsPopup.test.mjs`, `Design.test.mjs`, `tests/qml/shell.qml` (its separator test loops over `iconPosition` and is rewritten for the one layout): updated for the removed settings and new labels.
+- Captures: `tests/qml/hover/shell.qml` gains cases for hoarding, mild, severe, cooked and a pinned provider (the existing nudge case covers nudge once `isAuto` is set); `tests/qml/panel-look/shell.qml` sets `shownOnBar` and a driver in `overview`.
 
 ## Notes
 
@@ -60,8 +61,8 @@ Facts and file anchors: `~/.local/state/bc-swarm/2026-12-20-quota-pill-intent/sc
 ## Steps
 
 - [ ] R1: driver window emphasised. Done when `Card.isDriver` passes its table test; Overview and hover rows follow R1; `scripts/hover-look` and `scripts/panel-look` pass with the new cases and their PNGs show one emphasised row for each of hoarding, nudge, mild, severe and cooked and none for the pinned case. Out of scope: prose, glyphs, new colours, row order, changes to `Card.why` or `Card.blocker`.
-- [ ] R2: calm stale reading stays off the bar. Blocked by: nothing. Done when the `Visibility` table test passes, the flag is written only from fresh layouts, ADR 0002 has the dated amendment and `docs/design/controls.md` and the glossary's stale wording state the rule. Out of scope: any brain-icon mark, changes to staleness rules in `Usage.js`, poll timing in `Refresh.js`, wake grace.
-- [ ] R3: `showPace` and `iconPosition` removed and 5-hour options renamed. Blocked by: R2 (both edit `Visibility.js` and its tests). Done when `rg -n "showPace|iconPosition" --glob '!work/**' --glob '!docs/research/**' --glob '!docs/decisions/**'` finds only the leftover-keys test; `rg -n "Bar only"` outside `work/`, `docs/research/` and ADR history finds nothing; the unit tests named in Test seams and `scripts/qml-test` pass. Out of scope: other settings, stored values, migration code.
+- [ ] R2: calm stale reading stays off the bar. Blocked by: nothing. Done when the `Visibility` table test passes, the flag is written only from usage that is not stale, failed or error, ADR 0002 has the dated amendment and `docs/design/controls.md` and the glossary's stale wording state the rule. Out of scope: any brain-icon mark, changes to staleness rules in `Usage.js`, poll timing in `Refresh.js`, wake grace.
+- [ ] R3: `showPace` and `iconPosition` removed and 5-hour options renamed. Blocked by: R1, R2 (shared files: `Visibility.js`, `SettingsPopup.qml`, the hover and panel-look fixtures). Done when `rg -n "showPace|iconPosition" --glob '!work/**' --glob '!docs/research/**' --glob '!docs/decisions/**'` finds only the leftover-keys test; `rg -n "Bar only"` outside `work/`, `docs/research/` and `docs/decisions/` finds nothing; `docs/settings.md` prose and examples match; the unit tests named in Test seams and `scripts/qml-test` pass. Out of scope: other settings, stored values, migration code.
 - [ ] Parent: quick gate, one full gate on the integrated tree, captures read by a fresh reviewer, push, plugin update, full Omarchy shell restart, journal check and a bar capture. Done when each has its evidence on the item's `Gate:` and `Review:` lines or in Outcome.
 
 ## Schedule
