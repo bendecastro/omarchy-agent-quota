@@ -5,7 +5,6 @@ someone decides to do becomes a numbered work item in `1-drafts/`; delete its li
 
 Last reviewed: 2026-12-15 (4 ideas)
 
-- Deploy this repo to the Omarchy plugins dir and retire the owner's older private copy there (ids and files differ; nothing deploys from here yet).
 - When the GitHub remote exists, add a repo-specific allow rule to `~/.config/agent-concepts/publish.yaml` (owner pushes that change).
 - Before publishing: check asset licences for provider logos, and meet the Omarchy plugin library's requirements.
 - When omacom/omarchy#18567 (Claude banked resets in usage records) ships in an Omarchy release, check Claude's reset credits appear on the bar; the PR also lists reset kinds (full, Fable) that the hover card could show.
