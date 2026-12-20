@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Live bar check: install this checkout's commit, restart the Omarchy shell, wait for the
+# bar to settle, fail on this plugin's QML errors and print the path of a bar capture.
+# It restarts the owner's shell, so it never runs from scripts/gate.
+set -euo pipefail
+installed_only=0
+case $# in
+  0) ;;
+  1) [[ $1 == --installed ]] || { echo 'Usage: scripts/bar-look [--installed]' >&2; exit 1; }; installed_only=1 ;;
+  *) echo 'Usage: scripts/bar-look [--installed]' >&2; exit 1 ;;
+esac
+refuse() { echo "$1" >&2; exit 1; }
+for cmd in git omarchy omarchy-restart-shell journalctl grim hyprctl jq cmp; do
+  command -v "$cmd" >/dev/null || refuse "Live bar check requires $cmd"
+done
+cd "$(dirname "$0")/.."
+plugin=$HOME/.config/omarchy/plugins/bc.agent-quota
+if (( installed_only )); then
+  echo "Installed commit: $(git -C "$plugin" rev-parse HEAD)" >&2
+else
+  [[ -z $(git status --porcelain) ]] || refuse 'Working tree has uncommitted changes; commit and push first'
+  head=$(git rev-parse HEAD)
+  remote=$(git rev-parse origin/main) || refuse 'No origin/main to compare HEAD with'
+  [[ $head == "$remote" ]] || refuse "HEAD $head is not origin/main $remote; the update installs the remote tip"
+  omarchy plugin update bc.agent-quota --yes >&2 || refuse 'omarchy plugin update failed'
+  installed=$(git -C "$plugin" rev-parse HEAD)
+  [[ $installed == "$head" ]] || refuse "Installed plugin is at $installed, checkout HEAD is $head"
+fi
+# grim takes logical pixels; hyprctl reports width in physical pixels.
+geometry=$(hyprctl monitors -j | jq -r 'first(.[] | select(.focused)) | "\(.x),\(.y) \(.width / .scale | floor)x40"') ||
+  refuse 'hyprctl monitors -j failed'
+[[ -n $geometry ]] || refuse 'No focused monitor in hyprctl monitors -j'
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+mkdir -p "$cache"
+out=$(mktemp -d "$cache/quota-bar.XXXXXXXX")
+fail() { printf '%s\n' "$@" "Evidence: $out" >&2; exit 1; }
+start=$(date +%s)
+# Foreground: the restart holds a still of the old screen until it exits.
+omarchy-restart-shell >"$out/restart.log" 2>&1 || { cat "$out/restart.log" >&2; fail 'omarchy-restart-shell failed'; }
+# A fixed sleep captured a half-drawn bar; wait for two identical captures instead.
+deadline=$((SECONDS + 40))
+n=1
+shot=$out/bar-01.png
+grim -g "$geometry" "$shot" || fail 'grim failed'
+while :; do
+  (( SECONDS < deadline )) || fail 'Bar did not settle within 40 seconds of the restart'
+  sleep 1
+  previous=$shot
+  n=$((n + 1))
+  shot=$(printf '%s/bar-%02d.png' "$out" "$n")
+  grim -g "$geometry" "$shot" || fail 'grim failed'
+  cmp -s "$previous" "$shot" && break
+done
+journal=$(journalctl --user -t omarchy-shell --since "@$start" -o cat) || fail 'journalctl failed'
+errors=$(grep -F bc.agent-quota <<<"$journal" | grep -E 'TypeError|ReferenceError|Error|is not a type|Cannot' |
+  grep -vF 'is outside of the config folder') || true
+[[ -z $errors ]] || fail "$errors" 'QML errors from bc.agent-quota since the restart'
+printf '%s\n' "$shot"

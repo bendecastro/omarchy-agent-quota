@@ -36,7 +36,7 @@ Held by: pi Audit-pill-visibility-pacing-maths since 2026-12-20 19:51 UTC
 
 ## Steps
 
-- [ ] Write `scripts/bar-look` to the requirements, executable, with the refusal checks first. Done when `bash -n` passes, the two stubbed refusal runs exit 1 with their reasons and no marker file exists, and `scripts/gate quick` still passes. Out of scope: running the restart, gate wiring, offscreen bar capture, hover or pointer checks.
+- [x] Write `scripts/bar-look` to the requirements, executable, with the refusal checks first. Done when `bash -n` passes, the two stubbed refusal runs exit 1 with their reasons and no marker file exists, and `scripts/gate quick` still passes. Out of scope: running the restart, gate wiring, offscreen bar capture, hover or pointer checks.
 - [ ] Update `.bc-agent/conventions/validation.md` and `work/0-ideas.md` as required. Blocked by: the script step. Done when both state the above and `python3 .bc-agent/scripts/work_index.py --check` passes. Out of scope: other conventions and other paragraphs of that file.
 - [ ] Parent: one real run on omarchy; read the capture. Done when the path printed shows the settled bar and the run is recorded in Outcome. Out of scope: fixing bar findings.
 
