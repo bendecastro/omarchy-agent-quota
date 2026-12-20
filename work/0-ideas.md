@@ -16,5 +16,3 @@ Last reviewed: 2026-12-15 (4 ideas)
 - Overview says "No fresh reading for 12m" for a fresh reading whose refresh failed; use failed wording plus the collector's advice (`Card.js`, design critique 2026-12-20, finding 15).
 - Check the reset-credits glyph and the word "available" on the real host; consider "2 reset credits" (design critique 2026-12-20, finding 16).
 - Idle reveal: check per provider whether an idle subscription's clock is running before keeping or dropping it (audit 2026-12-20).
-- Weekly deficit lockout hours have one edge each (8 h, 24 h), so Tokenmaxxing can flicker with Vibecoding in the last three days; add lower exit levels when already at that step, for example 20 h and 6 h (review of item 019, 2026-12-20).
-- A mild 5-hour deficit still colours its gauge amber while the week is Hoarding, when burning that window is the goal; decide with item 020's colour rule (live bar, 2026-12-20).
