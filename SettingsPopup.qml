@@ -386,6 +386,7 @@ KeyboardPanel {
               readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData)
               readonly property bool driver: Card.isDriver(overviewCard.snap, modelData, root.providerMode(overviewCard.modelData) === "auto")
               readonly property bool blocked: Card.isBlocked(overviewCard.snap, modelData)
+              readonly property bool calmPercent: Card.isCalmPercent(overviewCard.snap, modelData, root.providerMode(overviewCard.modelData) === "auto")
               width: overviewCard.width
               height: 18
               opacity: winRow.blocked ? 0.6 : 1.0
@@ -413,9 +414,10 @@ KeyboardPanel {
                   textFormat: Text.PlainText
                   text: winRow.modelData.left + "%"
                   color: Pace.color(winRow.modelData.color, Commons.Color)
+                  opacity: winRow.calmPercent && !winRow.blocked ? 0.72 : 1.0
                   font.family: Style.font.family
                   font.pixelSize: Style.font.body
-                  font.bold: true
+                  font.bold: !winRow.calmPercent
                 }
 
                 Text {

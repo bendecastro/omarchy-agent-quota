@@ -135,3 +135,31 @@ test('isBlocked marks only non-stale, non-failed windows flagged blockedByWeekly
   }
   assert.equal(card.isBlocked({}, null), false)
 })
+
+test('isCalmPercent softens only fresh, non-driver, plain-colour calm windows', () => {
+  const fresh = { stale: false, failed: false }
+  const baseWin = { kind: 'weekly', index: 0, left: 73, color: '', nudge: false, blockedByWeekly: false, pace: { balanceStep: 0 } }
+
+  // Calm cases: On pace (0), Slacking (1), Grounded (blockedByWeekly), or pace: null.
+  assert.equal(card.isCalmPercent(fresh, { ...baseWin, pace: { balanceStep: 0 } }, true), true)
+  assert.equal(card.isCalmPercent(fresh, { ...baseWin, pace: { balanceStep: 1 } }, true), true)
+  assert.equal(card.isCalmPercent(fresh, { ...baseWin, left: 15, blockedByWeekly: true, pace: null }, true), true)
+  assert.equal(card.isCalmPercent(fresh, { ...baseWin, pace: null }, false), true)
+
+  // Non-calm cases: null snap/win, stale, failed, 0% left, alert colours, nudge, Auto driver, actionable steps (-2, -1, 2).
+  assert.equal(card.isCalmPercent(null, baseWin, true), false)
+  assert.equal(card.isCalmPercent(fresh, null, true), false)
+  assert.equal(card.isCalmPercent({ stale: true, failed: false }, baseWin, true), false)
+  assert.equal(card.isCalmPercent({ stale: false, failed: true }, baseWin, true), false)
+  assert.equal(card.isCalmPercent(fresh, { ...baseWin, left: 0 }, true), false)
+  assert.equal(card.isCalmPercent(fresh, { ...baseWin, color: 'warning' }, true), false)
+  assert.equal(card.isCalmPercent(fresh, { ...baseWin, color: 'urgent' }, true), false)
+  assert.equal(card.isCalmPercent(fresh, { ...baseWin, nudge: true }, true), false)
+  for (const step of [-2, -1, 2]) {
+    assert.equal(card.isCalmPercent(fresh, { ...baseWin, pace: { balanceStep: step } }, true), false, `step ${step}`)
+  }
+  const driverSnap = { ...fresh, pillLayout: { reason: 'low', driver: { kind: 'weekly', index: 0 }, shown: true } }
+  assert.equal(card.isCalmPercent(driverSnap, baseWin, true), false)
+  // Pinned (not Auto) is not a driver.
+  assert.equal(card.isCalmPercent(driverSnap, baseWin, false), true)
+})

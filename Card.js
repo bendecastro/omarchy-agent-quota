@@ -25,6 +25,14 @@ function isBlocked(snap, win) {
   return !!(snap && !snap.failed && !snap.stale && win && win.blockedByWeekly)
 }
 
+function isCalmPercent(snap, win, isAuto) {
+  if (!snap || snap.failed || snap.stale || !win || win.left === 0 || win.color || win.nudge) return false
+  if (isDriver(snap, win, isAuto)) return false
+  if (isBlocked(snap, win)) return true
+  const pace = paceForWindow(snap, win)
+  return !pace || pace.balanceStep === 0 || pace.balanceStep === 1
+}
+
 function iconSize(provider) {
   return provider === 'gemini' ? 17 : provider === 'muse' ? 16 : 14
 }
