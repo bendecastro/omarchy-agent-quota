@@ -8,7 +8,6 @@ Last reviewed: 2026-12-15 (4 ideas)
 - When the GitHub remote exists, add a repo-specific allow rule to `~/.config/agent-concepts/publish.yaml` (owner pushes that change).
 - Before publishing: check asset licences for provider logos, and meet the Omarchy plugin library's requirements.
 - When omacom/omarchy#18567 (Claude banked resets in usage records) ships in an Omarchy release, check Claude's reset credits appear on the bar; the PR also lists reset kinds (full, Fable) that the hover card could show.
-- Replace remaining QML source slicing in `tests/unit/RecordsReader.test.mjs:8` and `tests/unit/SettingsPopup.test.mjs:21,27` with JS-module or offscreen QML tests.
 - Learn the session-to-week exchange rate (weekly points one full 5-hour window costs) from how both windows move, so a nudge can tell whether the remaining windows could still spend the week (audit 2026-12-20; only if the half-day rule proves noisy).
 - No check opens the hover card on the live bar: `scripts/hover-look` renders it offscreen and `scripts/bar-look` captures only the bar strip, so pointer activation and placement stay unverified.
 - Show banked reset credits on the bar only when their expiry is near; otherwise hover and Overview (design critique 2026-12-20, finding 11).

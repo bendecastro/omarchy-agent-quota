@@ -28,8 +28,13 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [023-visibility-publish-seam](1-drafts/023-visibility-publish-seam/plan.md) | draft | — | 024-signin-state-machine-and-view, 026-shell-state-multi-monitor-coordinator | BarWidget.qml orchestrates Visibility helpers, reset-grace cache, failure gating, and pace stripping, forcing QML regex slicing in two unit test suites. | 0/3 |
+| 2 | [024-signin-state-machine-and-view](1-drafts/024-signin-state-machine-and-view/plan.md) | draft | [023-visibility-publish-seam](1-drafts/023-visibility-publish-seam/plan.md) | 026-shell-state-multi-monitor-coordinator | Sign-in lifecycle flags and view predicates are split across BarWidget.qml and SettingsPopup.qml, forcing 3 QML regex slices and 9 identifier-grep tests. | 0/3 |
+| 3 | [025-card-view-model-and-structured-extralines](1-drafts/025-card-view-model-and-structured-extralines/plan.md) | draft | — | — | HoverCard, Overview, and UpdateLabel reassemble 11 small Card.js helpers and regex-parse extraLines strings, causing card drift and 7 QML regex-sliced tests. | 0/2 |
+| 4 | [026-shell-state-multi-monitor-coordinator](1-drafts/026-shell-state-multi-monitor-coordinator/plan.md) | draft | [023-visibility-publish-seam](1-drafts/023-visibility-publish-seam/plan.md), [024-signin-state-machine-and-view](1-drafts/024-signin-state-machine-and-view/plan.md) | — | RefreshState.js holds 6 open globals; BarWidget duplicates poll/reset timers per monitor, mixes saveQueue into Refresh.js, and drops sign-in on unplug. | 0/3 |
+| 5 | [027-unify-qml-sandbox-and-retire-last-slicers](1-drafts/027-unify-qml-sandbox-and-retire-last-slicers/plan.md) | draft | — | — | Three QML scripts duplicate file-copy lists and OffscreenPanel.qml, PanelCursor keeps dead displayOptions, and two unit tests still regex-slice QML. | 0/2 |
 
-- [Ideas](0-ideas.md): 10, last reviewed 2026-12-15
+- [Ideas](0-ideas.md): 8, last reviewed 2026-12-15
 - [Done](3-done/): 22
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->

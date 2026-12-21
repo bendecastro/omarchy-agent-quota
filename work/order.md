@@ -3,3 +3,8 @@
 3. 021-danger-signals-stay-visible
 4. 020-pill-explains-itself-and-fewer-settings
 5. 022-bar-look-live-check-script
+6. 023-visibility-publish-seam
+7. 024-signin-state-machine-and-view
+8. 025-card-view-model-and-structured-extralines
+9. 026-shell-state-multi-monitor-coordinator
+10. 027-unify-qml-sandbox-and-retire-last-slicers
