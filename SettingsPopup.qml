@@ -22,7 +22,9 @@ KeyboardPanel {
   property var providerSnapshots: ({})
   property var preferences: Settings.read()
   property var palette: null
-  yielding: root.inSignIn && root.signIn.stage === "running" && root.signIn.phase === "signin" && !root.signIn.needsPaste && !root.signIn.checkingCode
+  yielding: root.inSignIn && root.signIn.stage === "running" && root.signIn.phase === "signin"
+    && (root.signIn.url !== "" || root.signIn.code !== "")
+    && !root.signIn.needsPaste && !root.signIn.checkingCode
 
   property string shortcutRecords: ""
   readonly property var shortcut: Shortcut.parse(shortcutRecords)
@@ -162,8 +164,11 @@ KeyboardPanel {
 
   property var signIn: SignIn.initial()
   readonly property bool inSignIn: signIn.stage !== ""
+  readonly property bool signInReady: signIn.code !== "" || signIn.url !== "" || signIn.needsPaste
+  readonly property bool signInBusy: inSignIn && signIn.stage === "running" && signIn.phase !== "get"
+    && (!signInReady || signIn.checkingCode)
   readonly property bool pasteLinkShown: inSignIn && signIn.stage === "running" && signIn.phase === "signin"
-    && signIn.provider === "claude" && !signIn.needsPaste && !signIn.checkingCode
+    && signInReady && signIn.provider === "claude" && !signIn.needsPaste && !signIn.checkingCode
   readonly property var signInActions: {
     if (!inSignIn) return []
     const list = []
@@ -474,8 +479,47 @@ KeyboardPanel {
       width: parent.width
       spacing: Style.space(10)
 
+      Row {
+        visible: root.signInBusy
+        width: parent.width
+        spacing: Style.space(8)
+
+        Text {
+          id: signInSpinner
+          anchors.verticalCenter: parent.verticalCenter
+          text: "\uf021"
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          opacity: Style.reduceMotion ? 0.65 : 1
+          RotationAnimator on rotation {
+            from: 0
+            to: 360
+            duration: Style.duration(900)
+            running: root.signInBusy && !Style.reduceMotion
+            loops: Animation.Infinite
+          }
+        }
+
+        Text {
+          width: Math.max(0, parent.width - signInSpinner.implicitWidth - parent.spacing)
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: root.signIn.checkingCode
+            ? root.t("signin.checkingCode", "Checking code…")
+            : root.signIn.phase === "signin"
+              ? root.t("signin.openingPage", "Opening sign-in page…")
+              : (root.signIn.status || root.t("signin.starting", "Starting sign-in…"))
+          color: Commons.Color.popups.text
+          opacity: 0.85
+          wrapMode: Text.WordWrap
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+      }
+
       Column {
-        visible: root.signIn.stage === "running" && root.signIn.phase !== "signin"
+        visible: root.signIn.stage === "running" && root.signIn.phase === "get"
         width: parent.width
         spacing: Style.space(6)
 
@@ -491,7 +535,6 @@ KeyboardPanel {
         }
 
         Rectangle {
-          visible: root.signIn.phase === "get"
           width: parent.width
           height: Style.space(6)
           radius: height / 2
@@ -507,16 +550,14 @@ KeyboardPanel {
       }
 
       Column {
-        visible: root.signIn.stage === "running" && root.signIn.phase === "signin"
+        visible: root.signIn.stage === "running" && root.signIn.phase === "signin" && root.signInReady && !root.signIn.checkingCode
         width: parent.width
         spacing: Style.space(10)
 
         Text {
           width: parent.width
           textFormat: Text.PlainText
-          text: root.signIn.checkingCode
-            ? root.t("signin.checkingCode", "Checking code…")
-            : root.t("signin.loginBrowser", "Log in through your browser")
+          text: root.t("signin.loginBrowser", "Log in through your browser")
           color: Commons.Color.popups.text
           wrapMode: Text.WordWrap
           font.family: Style.font.family

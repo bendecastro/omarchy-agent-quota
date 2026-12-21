@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,21 +9,93 @@ import vm from 'node:vm'
 const SignIn = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../SignIn.js', import.meta.url), 'utf8'), SignIn)
 
-test('command maps providers and reauth mode to omarchy-agent-account-add --events', () => {
+test('command wraps omarchy-agent-account-add --events in setsid process group', () => {
+  const grok = Array.from(SignIn.command('grok', true))
+  assert.equal(grok[0], 'setsid')
+  assert.equal(grok[1], 'bash')
+  assert.equal(grok[2], '-c')
   assert.deepEqual(
-    Array.from(SignIn.command('grok', true)),
-    ['omarchy-agent-account-add', '--events', '--reauth', ':primary', 'grok'],
+    grok.slice(4),
+    ['signin', 'omarchy-agent-account-add', '--events', '--reauth', ':primary', 'grok'],
   )
   assert.deepEqual(
-    Array.from(SignIn.command('gemini', false)),
-    ['omarchy-agent-account-add', '--events', 'agy'],
+    Array.from(SignIn.command('gemini', false)).slice(4),
+    ['signin', 'omarchy-agent-account-add', '--events', 'agy'],
   )
   assert.deepEqual(
-    Array.from(SignIn.command('muse', false)),
-    ['omarchy-agent-account-add', '--events', 'muse'],
+    Array.from(SignIn.command('muse', false)).slice(4),
+    ['signin', 'omarchy-agent-account-add', '--events', 'muse'],
   )
   assert.equal(SignIn.command('unknown', false), null)
   assert.equal(SignIn.command('', true), null)
+})
+
+test('command wrapper forwards stdin and kills grandchildren on SIGTERM', async () => {
+  const cmd = Array.from(SignIn.command('grok', true))
+  const prefix = cmd.slice(0, 4) // setsid, bash, -c, script
+
+  const echoChild = spawn(
+    prefix[0],
+    [...prefix.slice(1), 'signin', 'bash', '-c', 'IFS= read -r line && printf "got:%s\\n" "$line"'],
+    { stdio: ['pipe', 'pipe', 'pipe'] },
+  )
+  const echoed = await new Promise((resolve, reject) => {
+    let out = ''
+    echoChild.stdout.on('data', chunk => { out += chunk.toString() })
+    echoChild.on('error', reject)
+    echoChild.on('close', code => code === 0 ? resolve(out) : reject(new Error(`exit ${code}`)))
+    echoChild.stdin.end('paste-123\n')
+  })
+  assert.equal(echoed, 'got:paste-123\n')
+
+  const child = spawn(
+    prefix[0],
+    [...prefix.slice(1), 'signin', 'bash', '-c', 'sleep 30 & pid=$!; echo "$pid"; wait "$pid"'],
+    { stdio: ['ignore', 'pipe', 'ignore'] },
+  )
+  let grandchildPid = 0
+  try {
+    grandchildPid = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timed out waiting for grandchild pid')), 3000)
+      let buf = ''
+      child.stdout.on('data', chunk => {
+        buf += chunk.toString()
+        const m = buf.match(/^(\d+)\s/)
+        if (m) {
+          clearTimeout(timer)
+          resolve(Number(m[1]))
+        }
+      })
+      child.on('error', err => { clearTimeout(timer); reject(err) })
+    })
+    assert.ok(grandchildPid > 0)
+    process.kill(grandchildPid, 0) // alive before SIGTERM
+
+    const exited = new Promise(resolve => child.once('exit', resolve))
+    child.kill('SIGTERM')
+    let exitTimer
+    await Promise.race([
+      exited,
+      new Promise((_, reject) => { exitTimer = setTimeout(() => reject(new Error('wrapper did not exit')), 3000) }),
+    ]).finally(() => clearTimeout(exitTimer))
+
+    let dead = false
+    const deadline = Date.now() + 2000
+    while (Date.now() < deadline) {
+      try {
+        process.kill(grandchildPid, 0)
+      } catch (err) {
+        if (err && err.code === 'ESRCH') { dead = true; break }
+      }
+      await new Promise(r => setTimeout(r, 30))
+    }
+    assert.equal(dead, true, `grandchild ${grandchildPid} still alive after SIGTERM`)
+  } finally {
+    try { child.kill('SIGKILL') } catch {}
+    if (grandchildPid > 0) {
+      try { process.kill(grandchildPid, 'SIGKILL') } catch {}
+    }
+  }
 })
 
 test('printsPage is true only for muse', () => {

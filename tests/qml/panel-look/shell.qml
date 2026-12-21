@@ -23,6 +23,7 @@ SettingsPopup {
     "overview-stale",
     "overview-weekly-cooked",
     "overview-setup",
+    "overview-signin-waiting",
     "overview-signin",
     "overview-empty",
     "settings",
@@ -62,7 +63,7 @@ SettingsPopup {
     refreshFeedback = ({})
     refreshing = false
 
-    if (name !== "overview-signin") {
+    if (name !== "overview-signin" && name !== "overview-signin-waiting") {
       signIn = ({
         provider: "", reauth: false, stage: "", phase: "", status: "", progress: 0,
         code: "", url: "", needsPaste: false, pasteHint: "", checkingCode: false, error: ""
@@ -180,6 +181,20 @@ SettingsPopup {
         }),
         grok: grokSnap,
         muse: museSnap
+      }
+      panel.resetCursor()
+    } else if (name === "overview-signin-waiting") {
+      activeTab = "overview"
+      preferences = Settings.read({
+        providers: ["claude", "grok", "muse"],
+        autoProviders: ["claude", "grok", "muse"]
+      })
+      providerSnapshots = ({})
+      signIn = {
+        provider: "grok", reauth: true, stage: "running", phase: "signin",
+        status: "Sign in to Grok again in the browser window that opens.", progress: 0,
+        code: "", url: "",
+        needsPaste: false, pasteHint: "", checkingCode: false, error: ""
       }
       panel.resetCursor()
     } else if (name === "overview-signin") {

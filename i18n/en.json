@@ -58,6 +58,7 @@
   "signin.cancel": "Cancel",
   "signin.back": "Back",
   "signin.starting": "Starting sign-in…",
+  "signin.openingPage": "Opening sign-in page…",
   "signin.loginBrowser": "Log in through your browser",
   "signin.checkingCode": "Checking code…",
   "signin.confirmCode": "Confirm this code in your browser",

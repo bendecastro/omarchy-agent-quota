@@ -155,30 +155,71 @@ test('Overview suppresses summary prose for fresh setup and reauth cards while k
 })
 
 test('SettingsPopup yields during browser sign-in and uses SignIn browser commands', () => {
-  const yieldingMatch = source.match(/^\s*yielding:\s*(.+)$/m)
+  const yieldingMatch = source.match(/^\s*yielding:\s*([^]*?)\n\s*(?:readonly )?property\b/m)
   assert.ok(yieldingMatch, 'missing yielding binding on KeyboardPanel')
   const evalYielding = root => vm.runInNewContext(yieldingMatch[1], { root })
   assert.equal(evalYielding({
     inSignIn: true,
-    signIn: { stage: 'running', phase: 'signin', needsPaste: false, checkingCode: false },
+    signIn: { stage: 'running', phase: 'signin', url: '', code: '', needsPaste: false, checkingCode: false },
+  }), false)
+  assert.equal(evalYielding({
+    inSignIn: true,
+    signIn: { stage: 'running', phase: 'signin', url: 'https://accounts.x.ai/activate', code: '', needsPaste: false, checkingCode: false },
   }), true)
   assert.equal(evalYielding({
     inSignIn: true,
-    signIn: { stage: 'running', phase: 'signin', needsPaste: true, checkingCode: false },
+    signIn: { stage: 'running', phase: 'signin', url: '', code: '6B2N-EYT2', needsPaste: false, checkingCode: false },
+  }), true)
+  assert.equal(evalYielding({
+    inSignIn: true,
+    signIn: { stage: 'running', phase: 'signin', url: 'https://accounts.x.ai/activate', code: '6B2N-EYT2', needsPaste: true, checkingCode: false },
   }), false)
   assert.equal(evalYielding({
     inSignIn: true,
-    signIn: { stage: 'running', phase: 'signin', needsPaste: false, checkingCode: true },
+    signIn: { stage: 'running', phase: 'signin', url: 'https://accounts.x.ai/activate', code: '6B2N-EYT2', needsPaste: false, checkingCode: true },
   }), false)
   assert.equal(evalYielding({
     inSignIn: true,
-    signIn: { stage: 'running', phase: 'get', needsPaste: false, checkingCode: false },
+    signIn: { stage: 'running', phase: 'get', url: '', code: '', needsPaste: false, checkingCode: false },
   }), false)
   assert.equal(evalYielding({
     inSignIn: false,
-    signIn: { stage: '', phase: '', needsPaste: false, checkingCode: false },
+    signIn: { stage: '', phase: '', url: '', code: '', needsPaste: false, checkingCode: false },
   }), false)
   assert.match(source, /SignIn\.openUrlCommand\(/)
   assert.match(source, /SignIn\.focusBrowserCommand\(\)/)
   assert.doesNotMatch(source, /"omarchy-launch-browser"/)
+})
+
+test('SettingsPopup shows busy state until sign-in page, code, or paste prompt arrives', () => {
+  assert.equal(english['signin.openingPage'], 'Opening sign-in page…')
+  const readyMatch = source.match(/^\s*readonly property bool signInReady:\s*(.+)$/m)
+  const busyMatch = source.match(/^\s*readonly property bool signInBusy:\s*([^]*?)\n\s*(?:readonly )?property\b/m)
+  assert.ok(readyMatch, 'missing signInReady property')
+  assert.ok(busyMatch, 'missing signInBusy property')
+  const evalState = (signIn, inSignIn = true) => {
+    const signInReady = vm.runInNewContext(readyMatch[1], { signIn })
+    const signInBusy = vm.runInNewContext(busyMatch[1], { inSignIn, signIn, signInReady })
+    return { signInReady, signInBusy }
+  }
+  assert.deepEqual(
+    evalState({ stage: 'running', phase: '', code: '', url: '', needsPaste: false, checkingCode: false }),
+    { signInReady: false, signInBusy: true },
+  )
+  assert.deepEqual(
+    evalState({ stage: 'running', phase: 'signin', code: '', url: '', needsPaste: false, checkingCode: false }),
+    { signInReady: false, signInBusy: true },
+  )
+  assert.deepEqual(
+    evalState({ stage: 'running', phase: 'signin', code: '6B2N-EYT2', url: '', needsPaste: false, checkingCode: false }),
+    { signInReady: true, signInBusy: false },
+  )
+  assert.deepEqual(
+    evalState({ stage: 'running', phase: 'signin', code: '', url: 'https://accounts.x.ai/activate', needsPaste: false, checkingCode: true }),
+    { signInReady: true, signInBusy: true },
+  )
+  assert.equal(
+    evalState({ stage: 'running', phase: 'get', code: '', url: '', needsPaste: false, checkingCode: false }).signInBusy,
+    false,
+  )
 })

@@ -1,5 +1,10 @@
 const agentIds = { claude: 'claude', codex: 'codex', gemini: 'agy', grok: 'grok', muse: 'muse' }
 
+const runInGroupScript =
+  'trap \'trap "" TERM INT; kill -TERM -- -$$ 2>/dev/null; exit 130\' TERM INT\n' +
+  '"$@" <&0 &\n' +
+  'wait $!'
+
 const focusBrowserScript =
   '[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exit 0\n' +
   'b=$(omarchy-cmd-default-browser 2>/dev/null) || exit 0\n' +
@@ -37,9 +42,8 @@ function initial() {
 function command(provider, reauth) {
   const agent = agentIds[provider]
   if (!agent) return null
-  return reauth
-    ? ['omarchy-agent-account-add', '--events', '--reauth', ':primary', agent]
-    : ['omarchy-agent-account-add', '--events', agent]
+  const args = reauth ? ['--reauth', ':primary', agent] : [agent]
+  return ['setsid', 'bash', '-c', runInGroupScript, 'signin', 'omarchy-agent-account-add', '--events'].concat(args)
 }
 
 function printsPage(provider) {
