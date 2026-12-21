@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Quota: architecture review 2026-12-21</title>
+<style>
+:root{color-scheme:dark;--bg:#16161e;--card:#1f2030;--sub:#1a1b26;--fg:#c0caf5;--mut:#8a90b0;--acc:#7aa2f7;--ok:#9ece6a;--warn:#e0af68;--bad:#f7768e;--line:#33364a;--code:#2a2c3f}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,sans-serif;max-width:1000px;margin:2rem auto;padding:0 1.2rem 3rem}
+h1{font-size:1.6rem;margin:0 0 .35rem;letter-spacing:-.01em}
+h2{font-size:1.12rem;margin:0 0 .6rem;line-height:1.35}
+h3{font-size:.98rem;margin:0 0 .45rem;color:var(--acc)}
+p{margin:.5rem 0}
+ul{margin:.4rem 0;padding-left:1.3rem}
+li{margin:.3rem 0}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:.05em .32em;border-radius:4px;color:#d5dcf9}
+.meta{color:var(--mut);font-size:13.5px;margin:0 0 1rem}
+.lead{background:var(--sub);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;padding:.85rem 1.05rem;margin:1rem 0 1.4rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.1rem 1.25rem;margin:1.25rem 0}
+.card.muted{background:var(--sub)}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem;margin-bottom:.3rem}
+.tag{font-size:12px;font-weight:600;padding:.14em .65em;border-radius:99px;border:1px solid;white-space:nowrap}
+.strong{color:var(--ok);border-color:rgba(158,206,106,.45);background:rgba(158,206,106,.08)}
+.explore{color:var(--warn);border-color:rgba(224,175,104,.45);background:rgba(224,175,104,.08)}
+.summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.75rem;margin:1rem 0 1.4rem}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.7rem .9rem}
+.stat .num{font:600 1.25rem/1.2 ui-monospace,monospace;color:var(--acc)}
+.stat .lbl{font-size:12.5px;color:var(--mut);margin-top:.15rem}
+dl{margin:.35rem 0}
+dt{font-weight:600;color:#dce2ff;margin-top:.6rem}
+dd{margin:.15rem 0 0 1rem}
+.prov{margin-top:.7rem;padding:.6rem .8rem;background:var(--sub);border:1px solid var(--line);border-radius:7px;font-size:13.5px;color:var(--mut)}
+.prov b{color:var(--fg)}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:.85rem;margin:.85rem 0 .2rem}
+.ba .pane{background:var(--sub);border:1px dashed var(--line);border-radius:8px;padding:.65rem .8rem;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow-x:auto}
+.ba .pane b{display:block;font:600 12px/1.3 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin-bottom:.35rem}
+.ba .after{border-color:rgba(158,206,106,.45)}
+.ba .after b{color:var(--ok)}
+.ba .before b{color:var(--bad)}
+.rec{background:var(--card);border:1px solid rgba(122,162,247,.5);border-radius:10px;padding:1.1rem 1.25rem;margin:1.5rem 0 0}
+.ask{font-size:1.05rem;font-weight:600;color:#ffffff;margin-top:.85rem}
+@media (max-width:720px){.ba{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>Agent Quota: architecture review</h1>
+<p class="meta">2026-12-21 &middot; commit <code>0ef0ead</code> &middot; scope: all 10 QML and 11 JS modules, unit tests, and offscreen QML harnesses. Vocabulary: module, interface, depth, seam, adapter, leverage, locality.</p>
+
+<div class="lead">
+  <p><b>Short answer.</b> All 7 items from the 2026-12-15 review landed (008&ndash;014), and the pure JS modules from that pass (<code>Settings.js</code>, <code>Usage.js</code>, <code>PanelCursor.js</code>, <code>Shortcut.js</code>, <code>Pace.js</code>, <code>Refresh.js</code>) remain deep and well tested. Since then, reset grace, cross-window signals, in-panel sign-in, and Overview/Hover card parity grew three new seams across QML instead of behind deep JS interfaces: pill-snapshot publication in <code>BarWidget.qml</code>, the sign-in state machine split across <code>BarWidget.qml</code> and <code>SettingsPopup.qml</code>, and card view assembly split across 11 small helpers in <code>Card.js</code> plus <code>HoverCard.qml</code>, <code>SettingsPopup.qml</code>, and <code>UpdateLabel.qml</code>. As a result, QML regex slicing in unit tests grew from two sites to 11+ slices across three test files, alongside 9 identifier-existence greps on <code>BarWidget.qml</code>.</p>
+</div>
+
+<div class="summary-strip">
+  <div class="stat"><div class="num">5</div><div class="lbl">Candidates (3 Strong, 2 Worth exploring)</div></div>
+  <div class="stat"><div class="num">11+</div><div class="lbl">QML regex slices across 3 unit test files</div></div>
+  <div class="stat"><div class="num">9</div><div class="lbl">Identifier-existence greps on BarWidget.qml</div></div>
+  <div class="stat"><div class="num">3</div><div class="lbl">QML harnesses re-implementing pillSnapshot</div></div>
+</div>
+
+<div class="card">
+  <div class="head">
+    <h2>1. Deepen <code>Visibility.js</code> to own the pill-snapshot publication pipeline</h2>
+    <span class="tag strong">Strong</span>
+  </div>
+  <dl>
+    <dt>Files/modules involved</dt>
+    <dd><code>BarWidget.qml:111-144, 228-229</code>, <code>Visibility.js:18-106</code>, <code>RefreshState.js:6-7</code>, <code>tests/unit/RecordsReader.test.mjs:8, 52-135, 249-297</code>, <code>tests/unit/Lifecycle.test.mjs:8, 24-40</code>, <code>tests/qml/hover/shell.qml:38</code>, <code>tests/qml/panel-look/shell.qml:51-57, 171-174</code>, <code>tests/qml/panel-look/pills.qml:39, 60</code>.</dd>
+
+    <dt>Problem</dt>
+    <dd><code>Visibility.js</code> exposes three low-level helpers (<code>holdResetGrace</code>, <code>rememberFresh</code>, <code>layout</code>) taking 5&ndash;6 positional arguments and leaves <code>BarWidget.qml:111-137</code> (<code>pillSnapshot</code>) to orchestrate the real state rules: updating <code>RefreshState.lastFreshSnapshot[provider]</code>, checking <code>sameFetch</code>, computing <code>failed</code> and <code>failures ?? 2</code>, guarding <code>rememberFresh</code> on <code>effective === reading</code>, stripping <code>sessionPace</code>/<code>weeklyPace</code> when <code>layout.question &amp;&amp; usage.failed</code>, and manually deleting both <code>lastFreshSnapshot</code> and <code>lastFreshAutoNeeded</code> after sign-in (<code>BarWidget.qml:228-229</code>). This seam already produced the pinned-failure bug fixed in <code>accc4a0</code>, forces both <code>RecordsReader.test.mjs:8</code> and <code>Lifecycle.test.mjs:8</code> to regex-slice <code>BarWidget.qml</code> functions into fake contexts, and leaves all three offscreen QML harnesses hand-replicating an incomplete subset of <code>pillSnapshot</code> (skipping failure pace-stripping and reset-grace handling).</dd>
+
+    <dt>Solution</dt>
+    <dd>Collapse <code>holdResetGrace</code>, <code>rememberFresh</code>, <code>layout</code>, and <code>BarWidget.pillSnapshot</code>/<code>overviewSnapshots</code> behind one deep interface in <code>Visibility.js</code> &mdash; e.g., <code>publish(provider, reading, settings, state, now)</code>, <code>publishAll(settings, records, state, now)</code>, and <code>clearProvider(memory, provider)</code> &mdash; where one opaque <code>memory</code> object owns both <code>lastFreshSnapshot</code> and <code>lastFreshAutoNeeded</code>. <code>BarWidget.qml</code> delegates in one call; <code>Lifecycle.test.mjs</code>, <code>RecordsReader.test.mjs</code>, and the offscreen QML harnesses call the real module.</dd>
+
+    <dt>Deletion test</dt>
+    <dd>Removing the QML composition layer concentrates every freshness, reset-grace, failure-gating, and calm-Stale invariant in one module rather than dispersing it across <code>BarWidget.qml</code>, <code>RefreshState.js</code>, and three QML preview scripts.</dd>
+
+    <dt>Benefits</dt>
+    <dd><b>Locality:</b> one seam owns the <code>Usage</code> + <code>Refresh</code> + <code>Visibility</code> join for Pill, Hover card, and Overview. <b>Leverage:</b> callers pass readings, settings, and state instead of wiring three helpers and two global maps. <b>Testability:</b> eliminates all <code>BarWidget.qml</code> regex slicing in <code>Lifecycle.test.mjs</code> and <code>RecordsReader.test.mjs</code>.</dd>
+  </dl>
+  <div class="ba">
+    <div class="pane before"><b>Before</b>BarWidget.pillSnapshot
+  -&gt; RefreshState.lastFreshSnapshot
+  -&gt; Visibility.holdResetGrace(...)
+  -&gt; sameFetch / failed / failures ?? 2
+  -&gt; Visibility.layout(...)
+  -&gt; Visibility.rememberFresh(lastFreshAutoNeeded)
+  -&gt; strip sessionPace / weeklyPace
+
++ 2 test regex slicers (BarWidget.qml)
++ 3 QML harnesses hand-copying layout()</div>
+    <div class="pane after"><b>After</b>Visibility.publishAll(settings, records, state, now)
+  (owns opaque memory map + reset grace
+   + failure gating + calm-Stale + pace strip)
+
+BarWidget.qml ----\
+RecordsReader.test +-- same single seam
+Lifecycle.test ----|
+3 QML harnesses --/</div>
+  </div>
+  <div class="prov"><b>Provenance:</b> Seeded by <code>work/0-ideas.md</code>: <i>&ldquo;Replace remaining QML source slicing in <code>tests/unit/RecordsReader.test.mjs:8</code> and <code>tests/unit/SettingsPopup.test.mjs:21,27</code> with JS-module or offscreen QML tests.&rdquo;</i> Verified links: <code>tests/unit/RecordsReader.test.mjs:8</code> (still slices <code>BarWidget.qml</code> and <code>RecordsReader.qml</code>), plus newly grown clone at <code>tests/unit/Lifecycle.test.mjs:8</code>.</div>
+</div>
+
+<div class="card">
+  <div class="head">
+    <h2>2. Deepen <code>SignIn.js</code> to own the full sign-in state machine and view projection</h2>
+    <span class="tag strong">Strong</span>
+  </div>
+  <dl>
+    <dt>Files/modules involved</dt>
+    <dd><code>SignIn.js:1-134</code>, <code>BarWidget.qml:175-257, 299-313, 328-334, 517-522, 564-581</code>, <code>SettingsPopup.qml:25-27, 166-194, 429-651</code>, <code>tests/unit/SettingsPopup.test.mjs:160-202, 241-271</code>, <code>tests/unit/SignIn.test.mjs</code>.</dd>
+
+    <dt>Problem</dt>
+    <dd>Sign-in is split across three files with leaked internals and two parallel state machines. <code>BarWidget.qml</code> runs a second process-lifecycle state machine (<code>stoppingSignIn</code>, <code>pendingSignIn</code>, <code>postSignInRefresh</code>, and <code>openSignInPaste</code> at <code>BarWidget.qml:244-247</code> mutating <code>{ phase: "signin", checkingCode: false, needsPaste: true }</code> directly outside <code>SignIn.js</code>). <code>SettingsPopup.qml</code> inspects 9 raw internal fields across <code>yielding</code> (lines 25&ndash;27), <code>inSignIn</code>/<code>signInReady</code>/<code>signInBusy</code>/<code>pasteLinkShown</code>/<code>signInActions</code> (lines 166&ndash;182), and 6 visibility expressions in <code>signInTab</code> (lines 429&ndash;651), including the Claude-specific paste-link rule (<code>signIn.provider === "claude"</code> at line 171) separated from Muse&rsquo;s sibling rule (<code>printsPage</code> in <code>SignIn.js:50</code>), and forwards 6 separate signals to 6 <code>BarWidget</code> handlers (<code>BarWidget.qml:517-522</code>). Because transitions and view predicates live in QML, <code>SettingsPopup.test.mjs</code> regex-slices <code>yielding</code>, <code>signInReady</code>, and <code>signInBusy</code> (lines 161, 242&ndash;243) and falls back to 9 identifier-existence greps (<code>assert.match(barWidget, /stoppingSignIn/)</code>, lines 192&ndash;200) rather than testing race behaviour.</dd>
+
+    <dt>Solution</dt>
+    <dd>Turn <code>SignIn.js</code> into a deep reducer plus view module: a session transition interface (<code>start</code>, <code>cancel</code>, <code>line</code>, <code>submitCode</code>, <code>openPaste</code>, <code>reopenUrl</code>, <code>clearError</code>, <code>exited</code>) owning the stopping and pending process transitions internally and returning <code>{ session, effects }</code> (<code>startProcess</code>, <code>stopProcess</code>, <code>writeStdin</code>, <code>openUrl</code>, <code>focusBrowser</code>, <code>finished</code>); plus a pure <code>SignIn.view(state)</code> returning <code>{ active, busy, yielding, showDownload, showBrowser, showCode, showPaste, showPasteLink, showReopen, showError, actions }</code> with the Claude paste-link rule beside <code>printsPage</code>. Collapse the 6 <code>SettingsPopup</code> sign-in signals into one <code>signInAction(kind, payload)</code> signal; <code>BarWidget.qml</code> becomes a thin effect runner.</dd>
+
+    <dt>Deletion test</dt>
+    <dd>Deleting the QML <code>stoppingSignIn</code>/<code>pendingSignIn</code> flags, direct state mutations, and 6 QML view predicates concentrates all sign-in races and Provider quirks inside <code>SignIn.js</code>.</dd>
+
+    <dt>Benefits</dt>
+    <dd><b>Locality:</b> cancel/restart races and Provider quirks live in one module. <b>Leverage:</b> one <code>SignIn.view</code> interface and one <code>signInAction</code> seam between popup and bar widget. <b>Testability:</b> replaces 3 regex-sliced QML bindings and 9 source-text greps with direct state-machine tests.</dd>
+  </dl>
+  <div class="ba">
+    <div class="pane before"><b>Before</b>SignIn.js (line parser + Muse rule)
+   &lt;-&gt; BarWidget.qml (stoppingSignIn,
+        pendingSignIn, openSignInPaste,
+        6 handler methods)
+   &lt;-&gt; SettingsPopup.qml (6 signals,
+        9 field checks, Claude rule)
+
+Tests: 3 regex slices + 9 grep checks</div>
+    <div class="pane after"><b>After</b>SignIn.js
+  transition(session, event) -&gt; {session, effects}
+  view(state) -&gt; flat flags &amp; actions
+  (owns stopping/pending + Claude &amp; Muse rules)
+
+BarWidget.qml: thin effect runner
+SettingsPopup.qml: 1 signInAction signal</div>
+  </div>
+  <div class="prov"><b>Provenance:</b> Seeded by <code>work/0-ideas.md</code>: <i>&ldquo;Replace remaining QML source slicing in <code>tests/unit/RecordsReader.test.mjs:8</code> and <code>tests/unit/SettingsPopup.test.mjs:21,27</code> with JS-module or offscreen QML tests.&rdquo;</i> Verified expansion in <code>tests/unit/SettingsPopup.test.mjs:161, 192-200, 242-243</code>.</div>
+</div>
+
+<div class="card">
+  <div class="head">
+    <h2>3. Deepen <code>Card.js</code> into a single card view-model adapter and structure <code>extraLines</code></h2>
+    <span class="tag strong">Strong</span>
+  </div>
+  <dl>
+    <dt>Files/modules involved</dt>
+    <dd><code>Card.js:1-91</code>, <code>Usage.js:145-149, 204</code>, <code>HoverCard.qml:24-26, 75-254</code>, <code>SettingsPopup.qml:665-855, 924</code>, <code>UpdateLabel.qml:15-35</code>, <code>ProviderItem.qml:20, 23</code>, <code>tests/unit/SettingsPopup.test.mjs:24-34, 116-156, 206-237</code>, <code>tests/unit/RecordsReader.test.mjs:134</code>.</dd>
+
+    <dt>Problem</dt>
+    <dd><code>Card.js</code> is a shallow helper collection: 11 small 3&ndash;10-line functions (<code>statusSummary</code>, <code>paceForWindow</code>, <code>isDriver</code>, <code>isBlocked</code>, <code>isCalmPercent</code>, <code>iconSize</code>, <code>resetCreditsText</code>, <code>primaryWindow</code>, <code>why</code>, <code>blocker</code>, <code>setupAction</code>) that <code>HoverCard.qml</code>, <code>SettingsPopup.qml</code>, and <code>UpdateLabel.qml</code> reassemble independently &mdash; so real bugs hide in how those helpers are called (low locality). Commit <code>0ef0ead</code> had to fix <code>HoverCard.qml</code> omitting the Cooked colour fallback (<code>winPace ? winPace.color : modelData.color</code>) and <code>UpdateLabel.qml</code> hiding age on fresh Failed refresh cards; <code>HoverCard.qml:24-26</code> still omits <code>!snapshot.error</code> on <code>cardWindows</code>/<code>cardExtraLines</code> while <code>SettingsPopup.qml:665-666</code> checks it; <code>SettingsPopup.qml:924</code> duplicates <code>Card.iconSize</code> inline. Both <code>HoverCard.qml:245</code> and <code>SettingsPopup.qml:843</code> re-parse <code>extraLines</code> strings with <code>/&mdash; 0% left\b/.test(modelData)</code> even though <code>Usage.js:145</code> already had <code>left === 0</code>. Because presentation logic lives in QML bindings, <code>SettingsPopup.test.mjs</code> regex-slices 4 QML files across 6 tests (lines 24&ndash;33, 116, 206, 220, 230) and <code>RecordsReader.test.mjs:134</code> regex-slices <code>HoverCard.qml</code>.</dd>
+
+    <dt>Solution</dt>
+    <dd>Expose one deep <code>Card.present(snapshot, { isAuto, overview, age, feedback, t })</code> adapter returning a pre-resolved model: <code>degraded</code>, <code>setupAction</code>, <code>summaryText</code> (one rule for blocker versus setup suppression versus empty summary), <code>update</code> (text, colour role, opacity &mdash; absorbing <code>UpdateLabel.qml</code>&rsquo;s <code>blockerShowsAge</code> and 15-minute quiet rule), <code>windows</code> (resolved <code>pace</code>, <code>paceLabel</code>, <code>paceColorRole</code>, <code>percentColorRole</code>, <code>dimmed</code>, <code>calmPercent</code>, <code>calmPace</code>, <code>driver</code>, <code>blocked</code>), <code>extraLines</code> (structured <code>{ text, exhausted, dimmed }</code> sourced from structured <code>Usage.js</code> data rather than regex matching), and <code>credits</code> (Banked reset credits). Reuse <code>Card.iconSize</code> in <code>SettingsPopup.qml:924</code> and move <code>ProviderItem.qml:23</code>&rsquo;s <code>labelColor</code> status-role rule into <code>Visibility.js</code> or <code>Pace.js</code>.</dd>
+
+    <dt>Deletion test</dt>
+    <dd>Removing per-surface assembly bindings from <code>HoverCard.qml</code>, <code>SettingsPopup.qml</code>, and <code>UpdateLabel.qml</code> prevents Hover card / Overview drift by construction and eliminates the remaining QML regex slices in <code>SettingsPopup.test.mjs</code> and <code>RecordsReader.test.mjs:134</code>.</dd>
+
+    <dt>Benefits</dt>
+    <dd><b>Locality:</b> Hover card, Overview, and <code>UpdateLabel</code> share one resolved model while keeping their distinct 2-line versus 1-line layouts. <b>Leverage:</b> QML binds flat display fields instead of chaining 11 helpers. <b>Testability:</b> direct JS unit tests replace 7 regex-sliced QML binding tests.</dd>
+  </dl>
+  <div class="ba">
+    <div class="pane before"><b>Before</b>Usage.js -&gt; string extraLines
+Card.js  -&gt; 11 micro-helpers
+  |- HoverCard.qml (reassembles, omits !error)
+  |- SettingsPopup.qml (reassembles, regex 0%)
+  |- UpdateLabel.qml (blockerShowsAge rule)
+  +- ProviderItem.qml (inline labelColor rule)</div>
+    <div class="pane after"><b>After</b>Usage.js -&gt; structured extraLines
+Card.present(snapshot, opts)
+  -&gt; { degraded, setupAction, summaryText,
+       update, windows[], extraLines[], credits }
+
+HoverCard.qml     --\
+SettingsPopup.qml ---+ bind flat fields only
+UpdateLabel.qml   --/</div>
+  </div>
+  <div class="prov"><b>Provenance:</b> Seeded by <code>work/0-ideas.md</code>: <i>&ldquo;Replace remaining QML source slicing in <code>tests/unit/RecordsReader.test.mjs:8</code> and <code>tests/unit/SettingsPopup.test.mjs:21,27</code> with JS-module or offscreen QML tests.&rdquo;</i> Verified links: <code>tests/unit/SettingsPopup.test.mjs:24-33</code> (moved from lines 21, 27), plus later slices at lines 116, 206, 220, 230 and <code>tests/unit/RecordsReader.test.mjs:134</code>.</div>
+</div>
+
+<div class="card">
+  <div class="head">
+    <h2>4. Consolidate multi-monitor host ownership and shell-wide state behind one coordinator seam</h2>
+    <span class="tag explore">Worth exploring</span>
+  </div>
+  <dl>
+    <dt>Files/modules involved</dt>
+    <dd><code>RefreshState.js:1-21</code>, <code>Refresh.js:126-133</code> (<code>detach</code>), <code>BarWidget.qml:75-78, 151-173, 185-187, 272-346, 514, 538-548</code>.</dd>
+
+    <dt>Problem</dt>
+    <dd><code>RefreshState.js</code> has outgrown its name into an open bag of 6 shell-wide mutable globals (<code>shared</code>, <code>signIn</code>, <code>paceHistory</code>, <code>lastFreshAutoNeeded</code>, <code>lastFreshSnapshot</code>, <code>widgets</code>) mutated directly across <code>BarWidget.qml</code>. Multi-monitor host ownership is fragmented: <code>widgets[0]</code> is indexed in three places with different fallbacks (<code>syncFromSettings:75</code>, <code>signInHost:185</code>, <code>onChange:514</code>); every monitor independently runs both the 30-second poll timer (<code>BarWidget.qml:540</code>) and <code>resetWakeTimer</code> (<code>BarWidget.qml:316</code>), duplicating blocking <code>FileView.reload() + text()</code> reads on every wake or window reset; <code>Refresh.detach</code> (<code>Refresh.js:126</code>) mixes settings <code>saveQueue</code> hand-off into <code>Refresh.js</code>, while <code>BarWidget.qml:328-334</code> tears down <code>signInProcess</code> inline and silently drops <code>postSignInRefreshTimer</code> if monitor 0 disconnects during the 1.5 s post-sign-in window.</dd>
+
+    <dt>Solution</dt>
+    <dd>After Cards 1 and 2 pull snapshot memory and sign-in transitions out of <code>BarWidget.qml</code>, deepen <code>RefreshState.js</code> into a focused shell-coordinator seam (e.g., <code>ShellState.js</code>) owning host election (<code>host()</code>, <code>isHost(widget)</code>), host-only scheduling for the poll and reset-wake timers, and one unified <code>detach(widget, now)</code> covering settings <code>saveQueue</code>, <code>ownsRefresh</code>, and sign-in/post-sign-in hand-off. <code>Refresh.js</code> drops its knowledge of <code>saveQueue</code>.</dd>
+
+    <dt>Deletion test</dt>
+    <dd>Consolidating the three <code>widgets[0]</code> lookups and split destruction logic removes cross-module coupling between <code>Refresh.js</code> and settings, stops redundant multi-monitor disk reads, and makes unplug hand-off testable in one place.</dd>
+
+    <dt>Benefits</dt>
+    <dd><b>Locality:</b> one host-election and unplug policy. <b>Leverage:</b> <code>Refresh.js</code> stays pure refresh scheduling and backoff; surviving monitors take over timers and pending hand-offs deterministically.</dd>
+  </dl>
+  <div class="ba">
+    <div class="pane before"><b>Before</b>RefreshState.js (6 open mutable globals)
+BarWidget.qml:
+  3x ad-hoc widgets[0] lookups
+  every monitor runs poll + resetWakeTimer
+  onDestruction splits signIn / saveQueue / refresh
+Refresh.js: detach() knows about saveQueue</div>
+    <div class="pane after"><b>After</b>ShellState.js (coordinator seam)
+  host() / isHost(widget)
+  host-only poll + resetWake scheduling
+  unified detach(widget, now)
+Refresh.js: pure refresh &amp; backoff only</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="head">
+    <h2>5. Unify offscreen QML sandbox staging and move <code>RecordsReader.reloadUsage</code> testing into <code>scripts/qml-test</code></h2>
+    <span class="tag explore">Worth exploring</span>
+  </div>
+  <dl>
+    <dt>Files/modules involved</dt>
+    <dd><code>scripts/qml-test:14</code>, <code>scripts/panel-look:21</code>, <code>scripts/hover-look:16</code>, <code>tests/qml/OffscreenPanel.qml</code>, <code>tests/qml/panel-look/OffscreenPanel.qml</code>, <code>tests/qml/shell.qml</code>, <code>tests/unit/RecordsReader.test.mjs:8-48</code>.</dd>
+
+    <dt>Problem</dt>
+    <dd>Three scripts hand-maintain overlapping <code>cp</code> lists of every <code>.js</code> and <code>.qml</code> module (<code>scripts/qml-test:14</code> and <code>scripts/panel-look:21</code> duplicate the same 16-file list; <code>scripts/hover-look:16</code> maintains an 8-file subset), so adding or renaming a module repeatedly requires patching 2&ndash;3 scripts (seen in commits <code>70c38c4</code>, <code>9da49a8</code>, and <code>0ef0ead</code>). <code>OffscreenPanel.qml</code> is duplicated across <code>tests/qml/</code> and <code>tests/qml/panel-look/</code>, drifting whenever <code>KeyboardPanel</code> gains a property (commit <code>5246b0f</code> had to add <code>yielding</code> to both). Separately, <code>RecordsReader.test.mjs:8-48</code> still regex-slices <code>RecordsReader.qml</code> only to mock <code>FileView.reload()</code>/<code>text()</code>, even though <code>tests/qml/shell.qml</code> already instantiates a real <code>RecordsReader</code> offscreen.</dd>
+
+    <dt>Solution</dt>
+    <dd>Extract one small staging helper (or stage root <code>*.js</code> and non-<code>BarWidget</code> <code>*.qml</code> automatically) with one shared <code>OffscreenPanel.qml</code> (with a <code>framed: bool</code> toggle), and test <code>RecordsReader.reloadUsage</code> against real temporary JSON files in <code>tests/qml/shell.qml</code>, removing the last QML function slicer in <code>RecordsReader.test.mjs:8</code>.</dd>
+
+    <dt>Deletion test</dt>
+    <dd>Deleting the three manual file manifests and duplicate <code>OffscreenPanel.qml</code> concentrates sandbox setup in one place; new modules work across all QML checks automatically.</dd>
+
+    <dt>Benefits</dt>
+    <dd><b>Locality:</b> one sandbox definition and one <code>OffscreenPanel</code> adapter. <b>Testability:</b> removes the final QML regex slicer (<code>RecordsReader.qml</code>) and exercises real <code>FileView</code> reload semantics.</dd>
+  </dl>
+  <div class="ba">
+    <div class="pane before"><b>Before</b>scripts/qml-test:   16-file cp list
+scripts/panel-look: 16-file cp list
+scripts/hover-look:  8-file cp list
+2x OffscreenPanel.qml (kept in sync by hand)
+RecordsReader.test.mjs: regex-slices QML</div>
+    <div class="pane after"><b>After</b>1 shared staging helper (auto *.js / *.qml)
+1 shared OffscreenPanel.qml (framed: bool)
+tests/qml/shell.qml: real-file reloadUsage
+  test inside scripts/qml-test</div>
+  </div>
+  <div class="prov"><b>Provenance:</b> Seeded by <code>work/0-ideas.md</code>: <i>&ldquo;Replace remaining QML source slicing in <code>tests/unit/RecordsReader.test.mjs:8</code> and <code>tests/unit/SettingsPopup.test.mjs:21,27</code> with JS-module or offscreen QML tests.&rdquo;</i> Verified link: <code>tests/unit/RecordsReader.test.mjs:8-48</code>.</div>
+</div>
+
+<div class="card muted">
+  <h3>Observations checked, discarded, and minor cleanup</h3>
+  <ul>
+    <li><b><code>work/0-ideas.md</code> QML slicing line:</b> Verified and seeded Cards 1, 2, 3, and 5. The friction expanded since the note was written into <code>tests/unit/Lifecycle.test.mjs:8</code> and additional slices in <code>tests/unit/SettingsPopup.test.mjs</code>.</li>
+    <li><b><code>work/0-ideas.md</code> live Hover card check line:</b> <i>&ldquo;No check opens the hover card on the live bar: <code>scripts/hover-look</code> renders it offscreen and <code>scripts/bar-look</code> captures only the bar strip, so pointer activation and placement stay unverified.&rdquo;</i> Verified against <code>scripts/hover-look</code> and <code>scripts/bar-look</code>. Discarded as a deepening card because it is a live-verification coverage gap rather than a module-seam refactor; tracked here as a coverage gap.</li>
+    <li><b>Other <code>work/0-ideas.md</code> lines:</b> Session-to-week exchange rate, idle clock check, Banked reset credits bar expiry/wording, upstream <code>omacom/omarchy#18567</code>, asset licences, and <code>publish.yaml</code> were discarded as product, UX, or release items rather than architectural friction.</li>
+    <li><b>Minor cleanup (not a standalone card):</b> <code>PanelCursor.js:72</code> and <code>SettingsPopup.qml:215</code> still carry an unused <code>displayOptions: []</code> parameter left over from removing <code>showPace</code> in item 020.</li>
+  </ul>
+</div>
+
+<div class="card muted">
+  <h3>Kept as they are (and why splitting <code>SettingsPopup.qml</code> by tab is not recommended)</h3>
+  <ul>
+    <li><b><code>Settings.js</code>, <code>Usage.js</code>, <code>PanelCursor.js</code>, <code>Shortcut.js</code>, <code>Pace.js</code>, <code>PillPress.js</code>, <code>PaceGauge.qml</code>, <code>ProviderHeader.qml</code>, <code>ThemeColors.qml</code>, <code>BarClickTarget.qml</code>:</b> Each is a deep or minimal-adapter module; deleting any of them would spread its logic back into callers.</li>
+    <li><b>Why not split <code>SettingsPopup.qml</code> (1,080 lines) purely by tab:</b> Once Cards 2 and 3 move sign-in transitions/view flags into <code>SignIn.js</code> and card assembly into <code>Card.js</code>, the remaining QML is declarative layout tightly coupled to <code>CursorButton</code> registration on <code>root</code>. Splitting single-caller tabs into separate QML files purely for file length fails the deletion test &mdash; it moves complexity across extra files without concentrating it.</li>
+  </ul>
+</div>
+
+<div class="rec">
+  <h3>Top recommendation</h3>
+  <p>Work in order: <b>1 (<code>Visibility.js</code> publication seam)</b> &rarr; <b>2 (<code>SignIn.js</code> reducer and view)</b> &rarr; <b>3 (<code>Card.js</code> view-model adapter and structured <code>extraLines</code>)</b>. Together, Cards 1&ndash;3 eliminate every QML regex slice in <code>Lifecycle.test.mjs</code> and <code>SettingsPopup.test.mjs</code> (plus the <code>BarWidget.qml</code> and <code>HoverCard.qml</code> slices in <code>RecordsReader.test.mjs</code>) while removing the highest-churn bug seams from recent commits. Cards <b>4</b> (multi-monitor coordinator) and <b>5</b> (QML sandbox unification and <code>RecordsReader</code> offscreen test) follow cleanly afterward.</p>
+  <p class="ask">Which of these would you like to explore?</p>
+</div>
+</body>
+</html>
