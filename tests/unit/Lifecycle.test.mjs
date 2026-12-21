@@ -246,3 +246,104 @@ test('pinned (On) provider surfaces failed: true for Hover/Overview while keepin
   assert.equal(pill.sessionPace, reading.sessionPace)
   assert.equal(pill.weeklyPace, reading.weeklyPace)
 })
+
+test('exhaustive cross-window state matrix enforces signal, degraded card, and calm-percent invariants', () => {
+  const english = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
+  const t = (key, fallback) => english[key] || fallback
+  const base = Date.UTC(2026, 11, 21, 20, 0, 0)
+  const after = hours => new Date(base + hours * hour).toISOString()
+
+  const sessionStates = [
+    { name: 'cooked', percent: 1, resetsAt: after(3) },
+    { name: 'severe', percent: 0.95, resetsAt: after(3) },
+    { name: 'mild', percent: 0.55, resetsAt: after(3) },
+    { name: 'onPace', percent: 0.30, resetsAt: after(3.5) },
+    { name: 'nudge', percent: 0.10, resetsAt: after(0.5) },
+  ]
+  const weeklyStates = [
+    { name: 'cooked', percent: 1, resetsAt: after(7) },
+    { name: 'low', percent: 0.95, resetsAt: after(12) },
+    { name: 'severe', percent: 0.65, resetsAt: after(84) },
+    { name: 'mild', percent: 0.55, resetsAt: after(84) },
+    { name: 'onPace', percent: 0.50, resetsAt: after(84) },
+    { name: 'slacking', percent: 0.35, resetsAt: after(84) },
+    { name: 'hoarding', percent: 0.15, resetsAt: after(84) },
+  ]
+
+  let cases = 0
+  for (const s of sessionStates) for (const w of weeklyStates)
+  for (const isAuto of [true, false]) for (const health of ['fresh', 'failed-1', 'failed-2', 'stale']) {
+    cases++
+    const h = harness(base)
+    const settings = h.Settings.read({
+      providers: ['claude'],
+      autoProviders: isAuto ? ['claude'] : [],
+      sessionMode: 'full',
+      numberMode: 'auto',
+      countdownMode: 'auto',
+    })
+    const rec = {
+      schemaVersion: 1, ready: true,
+      limitsFetchedAt: health === 'stale' ? base - 2 * hour : base,
+      limits: [
+        { label: 'Session (5-hour)', percent: s.percent, resetsAt: s.resetsAt },
+        { label: 'Weekly (7-day)', percent: w.percent, resetsAt: w.resetsAt },
+      ],
+    }
+    if (health === 'failed-1' || health === 'failed-2') {
+      h.state.history.claude = {
+        at: base + 1000, failed: true, failures: health === 'failed-1' ? 1 : 2, fetchedAt: base, delay: 300000,
+      }
+      h.widget.refreshHistory = h.state.history
+    }
+    const reading = h.snapFrom('claude', rec)
+    const snap = h.widget.pillSnapshot('claude', settings, { claude: reading })
+    const [sWin, wWin] = snap.windows
+    const label = `${s.name}/${w.name}/${isAuto ? 'auto' : 'on'}/${health}`
+
+    if (health === 'fresh') {
+      if (wWin.left === 0 && sWin.left > 0) {
+        assert.equal(sWin.blockedByWeekly, true, label)
+        assert.equal(sWin.pace, null, label)
+        assert.equal(sWin.color, '', label)
+        assert.equal(snap.pillLayout.showSessionPace, false, label)
+        if (isAuto) assert.equal(snap.pillLayout.driver?.kind, 'weekly', label)
+      }
+      const weeklyRed = wWin.left > 0 && (wWin.left < 10 || wWin.pace?.balanceStep === -2)
+      if (weeklyRed && sWin.pace?.balanceStep === 0) {
+        assert.notEqual(sWin.pace.color, 'onPace', label)
+      }
+      if (sWin.left === 0 && wWin.pace?.balanceStep === 2) {
+        assert.notEqual(wWin.pace.color, 'surplus', label)
+      }
+      for (const win of snap.windows) {
+        const calm = h.Card.isCalmPercent(snap, win, isAuto)
+        if (win.left === 0 || win.color || win.nudge || h.Card.isDriver(snap, win, isAuto)) {
+          assert.equal(calm, false, `${label} ${win.label}`)
+        }
+        if (win.pace && [-2, -1, 2].includes(win.pace.balanceStep)) {
+          assert.equal(calm, false, `${label} ${win.label} step ${win.pace.balanceStep}`)
+        }
+      }
+    } else if (health === 'stale') {
+      assert.equal(snap.stale, true, label)
+      const blocker = h.Card.blocker(snap, '2h', t)
+      if (wWin.left === 0 && sWin.left > 0) assert.match(blocker, /^Weekly:/, label)
+    } else {
+      // failed-1 / failed-2
+      assert.equal(snap.failed, true, label)
+      const blocker = h.Card.blocker(snap, '5m', t)
+      assert.doesNotMatch(blocker, /No fresh reading/, label)
+      assert.match(blocker, /Could not read usage\./, label)
+      if (wWin.left === 0 && sWin.left > 0) assert.match(blocker, /^Weekly:/, label)
+      if (!isAuto) {
+        assert.equal(snap.pillLayout.question, false, label)
+        assert.equal(snap.pillLayout.showSessionPace, reading.sessionPace !== null, label)
+        assert.equal(snap.pillLayout.showWeeklyPace, reading.weeklyPace !== null, label)
+        assert.equal(snap.sessionPace, reading.sessionPace, label)
+        assert.equal(snap.weeklyPace, reading.weeklyPace, label)
+      }
+    }
+  }
+  assert.equal(cases, sessionStates.length * weeklyStates.length * 2 * 4)
+})

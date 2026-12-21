@@ -48,12 +48,14 @@ It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-hover.XXXXXXXX` folder.
 Check the bound shortcut stays on one line without clipping (`shortcut.png`), reset credits show
 their expiry (`credits.png`), stale data places the blocker above dimmed last-known windows without
 a duplicate age line (`stale.png`), and the session nudge appears cleanly (`nudge.png`).
-In `nudge.png`, `hoarding.png`, `mild.png`, `severe.png`, `cooked.png` and `weekly-cooked.png` exactly one window label is emphasised
-(the 5-hour row, or Weekly for Hoarding and `weekly-cooked.png`); in `pinned.png` none is. In `weekly-cooked.png` the 5-hour row is dimmed with `Grounded` and no gauge.
+In `nudge.png`, `hoarding.png`, `mild.png`, `severe.png`, `cooked.png`, `weekly-cooked.png`, `weekly-low.png` and `session-cooked-hoarding.png` exactly one window label is emphasised
+(the 5-hour row, or Weekly for Hoarding, `weekly-cooked.png` and `weekly-low.png`); in `pinned.png` none is. In `weekly-cooked.png` the 5-hour row is dimmed with `Grounded` and no gauge.
 
-Run `scripts/panel-look [--theme-dir <dir>]` on Omarchy to capture Overview and Settings offscreen.
+Run `scripts/panel-look [--theme-dir <dir>]` on Omarchy to capture Overview, Settings and the bar-pill contact sheet offscreen.
 It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-panel.XXXXXXXX` folder with `overview.png`,
-`overview-stale.png`, `overview-weekly-cooked.png`, `overview-empty.png`, `overview-focus.png`, `settings.png`, and `settings-focus.png`.
+`overview-stale.png`, `overview-weekly-cooked.png`, `overview-empty.png`, `overview-focus.png`, `settings.png`, `settings-focus.png`, and `pills.png`.
+
+Changes touching pace, freshness, visibility or card hierarchy must verify cross-window pairs in `tests/unit/Lifecycle.test.mjs` and inspect the affected offscreen capture matrix (`scripts/hover-look` and `scripts/panel-look`).
 
 Run `node --test tests/unit/Design.test.mjs` (also in the gate's unit stage).
 [Design.test.mjs](../../tests/unit/Design.test.mjs) counts these patterns per QML file:
