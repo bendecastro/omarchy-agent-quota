@@ -158,6 +158,13 @@ KeyboardPanel {
     return providerSnapshots && providerSnapshots[id] ? providerSnapshots[id] : null
   }
 
+  function runSetup(provider, snap) {
+    const cmd = Card.setupCommand(provider, snap)
+    if (!cmd) return
+    Util.execArgv(cmd)
+    close()
+  }
+
   readonly property TextMetrics paceLabelMetrics: TextMetrics {
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -173,6 +180,7 @@ KeyboardPanel {
   property var cursor: ({ row: "header", action: activeTab === "settings" ? "overview" : "settings", goal: null })
   readonly property var cursorRows: PanelCursor.layout({
     activeTab, shortcutAction, orderedProviders, enabledProviders, modeChoices,
+    setupProviders: enabledProviders.filter(id => Card.setupAction(snapshotFor(id)) !== ""),
     displayOptions: [],
     settings: [sessionChoices, detailChoices].map(group =>
       ({ row: group.cursorRow, choices: group.choices }))
@@ -330,6 +338,7 @@ KeyboardPanel {
           readonly property var cardWindows: snap && !snap.error && Array.isArray(snap.windows) ? snap.windows : []
           readonly property var cardExtraLines: snap && !snap.error && Array.isArray(snap.extraLines) ? snap.extraLines : []
           readonly property bool isDegraded: !!(snap && (snap.stale || snap.failed))
+          readonly property string setupKind: Card.setupAction(snap)
           width: overviewTab.width
           spacing: Style.space(4)
 
@@ -387,14 +396,37 @@ KeyboardPanel {
             textFormat: Text.PlainText
             text: overviewCard.snap && (overviewCard.snap.stale || overviewCard.snap.failed)
               ? Card.blocker(overviewCard.snap, overviewUpdate.age, root.t)
-              : overviewCard.cardWindows.length === 0
-                ? Card.statusSummary(overviewCard.snap, root.t)
-                : ""
+              : overviewCard.setupKind === "setup" && !(overviewCard.snap && overviewCard.snap.authHelpText)
+                ? ""
+                : overviewCard.cardWindows.length === 0
+                  ? Card.statusSummary(overviewCard.snap, root.t)
+                  : ""
             color: Commons.Color.popups.text
             opacity: 0.68
             wrapMode: Text.WordWrap
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
+          }
+
+          Item {
+            visible: overviewCard.setupKind !== ""
+            width: overviewCard.width
+            height: setupButton.implicitHeight
+
+            CursorButton {
+              id: setupButton
+              x: 23
+              cursorRow: overviewCard.modelData + ":setup"
+              action: "setup"
+              bordered: true
+              text: overviewCard.setupKind === "reauth"
+                ? root.t("overview.signInAgain", "Sign in again")
+                : root.t("overview.setupProvider", "Set up %1").arg(root.t("provider." + overviewCard.modelData, overviewCard.modelData))
+              fontSize: Style.font.caption
+              horizontalPadding: Style.space(7)
+              verticalPadding: Style.space(3)
+              onClicked: root.runSetup(overviewCard.modelData, overviewCard.snap)
+            }
           }
 
           Repeater {

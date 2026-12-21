@@ -53,7 +53,7 @@ In `nudge.png`, `hoarding.png`, `mild.png`, `severe.png`, `cooked.png`, `weekly-
 
 Run `scripts/panel-look [--theme-dir <dir>]` on Omarchy to capture Overview, Settings and the bar-pill contact sheet offscreen.
 It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-panel.XXXXXXXX` folder with `overview.png`,
-`overview-stale.png`, `overview-weekly-cooked.png`, `overview-empty.png`, `overview-focus.png`, `settings.png`, `settings-focus.png`, and `pills.png`.
+`overview-stale.png`, `overview-weekly-cooked.png`, `overview-setup.png`, `overview-empty.png`, `overview-focus.png`, `settings.png`, `settings-focus.png`, and `pills.png`.
 
 Changes touching pace, freshness, visibility or card hierarchy must verify cross-window pairs in `tests/unit/Lifecycle.test.mjs` and inspect the affected offscreen capture matrix (`scripts/hover-look` and `scripts/panel-look`).
 

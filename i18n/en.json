@@ -51,6 +51,8 @@
   "overview.failed": "Failed",
   "overview.auto": "Auto",
   "overview.autoHidden": "Auto · hidden",
+  "overview.signInAgain": "Sign in again",
+  "overview.setupProvider": "Set up %1",
   "credits.available": "⟳%1 available",
   "credits.expiresIn": " · expires in ",
   "hover.resetsIn": "Resets in ",

@@ -42,7 +42,12 @@ function layout(state) {
       control('header', 'refresh', enabled.length > 0), control('header', 'settings')
     ])]
     if (enabled.length > 0) {
-      for (var enabledId of enabled) result.push([control(enabledId, 'refresh')])
+      for (var enabledId of enabled) {
+        result.push([control(enabledId, 'refresh')])
+        if (Array.isArray(state.setupProviders) && state.setupProviders.includes(enabledId)) {
+          result.push([control(enabledId + ':setup', 'setup')])
+        }
+      }
     } else {
       result.push([control('emptySettings', 'settings')])
     }

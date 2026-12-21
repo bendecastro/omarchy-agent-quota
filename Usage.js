@@ -1,5 +1,6 @@
 const hour = 3600000
 const day = 24 * hour
+const providerNames = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', grok: 'Grok', muse: 'Muse' }
 
 function agentId(provider) {
   return provider === 'gemini' ? 'agy' : provider
@@ -83,7 +84,8 @@ function readingPace(history, key, reset, duration, fetchedAt, used) {
 
 function readRecord(provider, record, now, history, monitorSession) {
   const data = { provider, windows: [], extraLines: [], sessionPace: null, weeklyPace: null,
-    resetCredits: null, plan: '', stale: false, expiredAt: 0, status: 'setup', tooltip: 'Set up ' + provider + ' in Omarchy' }
+    resetCredits: null, plan: '', stale: false, expiredAt: 0, reauth: false, status: 'setup',
+    tooltip: 'Set up ' + (providerNames[provider] || provider) + ' in Omarchy' }
   if (!record) return data
   if (record.schemaVersion !== 1 || (record.id && record.id !== agentId(provider))) {
     data.status = 'error'
@@ -105,10 +107,21 @@ function readRecord(provider, record, now, history, monitorSession) {
 
   const limits = Array.isArray(record.limits) ? record.limits.slice(0, 64) : []
   if (!limits.length) {
-    if (/paused/i.test(record.usageStatusText) || (record.usageStatusText && !record.authHelpText)) {
+    const statusText = displayText(record.usageStatusText)
+    const authHelp = displayText(record.authHelpText, 240)
+    if (authHelp) data.authHelpText = authHelp
+    const signedOut = statusText === 'Sign-in expired' || statusText === 'Waiting for auth'
+    if (/paused/i.test(statusText) || (statusText && !authHelp && !signedOut)) {
       data.status = 'paused'
-      data.tooltip = displayText(record.usageStatusText) || 'Limits paused'
-    } else if (!record.authHelpText && data.plan) {
+      data.tooltip = statusText || 'Limits paused'
+    } else if (signedOut) {
+      data.status = 'setup'
+      data.reauth = true
+      data.tooltip = authHelp || statusText
+    } else if (authHelp) {
+      data.status = 'setup'
+      data.tooltip = authHelp
+    } else if (data.plan) {
       data.status = 'idle'
       data.tooltip = 'No active quota window'
     }
@@ -116,6 +129,8 @@ function readRecord(provider, record, now, history, monitorSession) {
   }
 
   data.authHelpText = displayText(record.authHelpText, 240)
+  const statusText = displayText(record.usageStatusText)
+  data.reauth = statusText === 'Sign-in expired' || statusText === 'Waiting for auth'
   const age = now - record.limitsFetchedAt
   data.stale = record.limitsStale === true || !Number.isFinite(record.limitsFetchedAt) || age < 0 || age >= hour
   const indices = { weekly: 0, session: 0 }
@@ -171,7 +186,7 @@ function readRecord(provider, record, now, history, monitorSession) {
 /**
  * Final display snapshot at `now` (epoch ms). ProviderItem adds shownOnBar when publishing.
  * - provider, plan, tooltip, status (setup/idle/paused/error/stale/critical/warning/normal),
- *   boolean setup, idle, stale, error (also true for no usable windows outside setup/idle/stale).
+ *   boolean setup, idle, stale, reauth, error (also true for no usable windows outside setup/idle/stale).
  * - authHelpText (optional): sanitised collector advice for records with limits.
  * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale),
  *   expiredAt (earliest expired monitored window reset epoch ms, or 0).

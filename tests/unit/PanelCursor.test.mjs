@@ -96,6 +96,20 @@ test('Overview has refresh/settings header and per-provider refresh rows, or emp
     ['header/settings'],
     ['emptySettings/settings'],
   ])
+  const withSetup = cursor.layout({ ...panel, activeTab: 'overview', setupProviders: ['a'] })
+  assert.deepEqual(Array.from(withSetup, line => Array.from(line, item => `${item.row}/${item.action}`)), [
+    ['header/refresh', 'header/settings'],
+    ['b/refresh'],
+    ['a/refresh'],
+    ['a:setup/setup'],
+  ])
+  for (const dy of [-1, 1]) {
+    let position = { row: 'header', action: 'settings' }
+    for (let i = 0; i < withSetup.length; i++) {
+      position = cursor.next({ rows: withSetup, cursor: position }, { dx: 0, dy })
+    }
+    assert.deepEqual([position.row, position.action], ['header', 'settings'])
+  }
 })
 
 test('vertical moves remember action and centre across toggles until a horizontal move', () => {

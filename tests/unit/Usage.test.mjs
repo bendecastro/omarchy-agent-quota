@@ -476,3 +476,40 @@ test('expiredAt records the earliest expired monitored window reset and stays 0 
   })
   assert.equal(sessionOnlyExpired.expiredAt, laterReset)
 })
+
+test('empty-limit records preserve auth help and distinguish lapsed sign-in from first-time setup', () => {
+  const missing = usage.snapshot('grok', null, now)
+  assert.equal(missing.status, 'setup')
+  assert.equal(missing.setup, true)
+  assert.equal(missing.reauth, false)
+  assert.equal(missing.tooltip, 'Set up Grok in Omarchy')
+
+  const unready = read({ ready: false }, 'muse')
+  assert.equal(unready.status, 'setup')
+  assert.equal(unready.reauth, false)
+  assert.equal(unready.tooltip, 'Set up Muse in Omarchy')
+
+  const expiredWithHelp = read({
+    limits: [],
+    usageStatusText: 'Sign-in expired',
+    authHelpText: "Grok's saved sign-in expired. Start Grok to refresh it.",
+  }, 'grok')
+  assert.equal(expiredWithHelp.status, 'setup')
+  assert.equal(expiredWithHelp.setup, true)
+  assert.equal(expiredWithHelp.reauth, true)
+  assert.equal(expiredWithHelp.authHelpText, "Grok's saved sign-in expired. Start Grok to refresh it.")
+  assert.equal(expiredWithHelp.tooltip, "Grok's saved sign-in expired. Start Grok to refresh it.")
+
+  const waitingNoHelp = read({ limits: [], usageStatusText: 'Waiting for auth' }, 'claude')
+  assert.equal(waitingNoHelp.status, 'setup')
+  assert.equal(waitingNoHelp.reauth, true)
+  assert.equal(waitingNoHelp.tooltip, 'Waiting for auth')
+
+  const helpOnly = read({ limits: [], authHelpText: 'Run login first.' }, 'codex')
+  assert.equal(helpOnly.status, 'setup')
+  assert.equal(helpOnly.reauth, false)
+  assert.equal(helpOnly.tooltip, 'Run login first.')
+
+  const withLimitsExpired = read({ usageStatusText: 'Sign-in expired' }, 'grok')
+  assert.equal(withLimitsExpired.reauth, true)
+})

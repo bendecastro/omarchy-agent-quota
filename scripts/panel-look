@@ -35,7 +35,7 @@ timeout 10 env -i LANG=C.UTF-8 PANEL_OUTPUT="$out" HOME="$tmp" XDG_RUNTIME_DIR="
 timeout 6 env -i LANG=C.UTF-8 PANEL_OUTPUT="$out" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   "$qs" -p "$tmp/pills.qml" >>"$tmp/log" 2>&1 || { cat "$tmp/log" >&2; exit 1; }
-for name in overview overview-stale overview-weekly-cooked overview-empty settings settings-focus overview-focus pills; do
+for name in overview overview-stale overview-weekly-cooked overview-setup overview-empty settings settings-focus overview-focus pills; do
   [[ -s $out/$name.png ]] || { cat "$tmp/log" >&2; echo "Missing $name.png" >&2; exit 1; }
 done
 rm -rf "$tmp"

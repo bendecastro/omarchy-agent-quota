@@ -22,6 +22,7 @@ SettingsPopup {
     "overview",
     "overview-stale",
     "overview-weekly-cooked",
+    "overview-setup",
     "overview-empty",
     "settings",
     "settings-focus",
@@ -145,6 +146,33 @@ SettingsPopup {
           sessionUsed: 0.42, sessionMinutes: 180,
           weeklyUsed: 0.35, weeklyMinutes: 4 * 1440
         })
+      }
+      panel.resetCursor()
+    } else if (name === "overview-setup") {
+      activeTab = "overview"
+      preferences = Settings.read({
+        providers: ["claude", "grok", "muse"],
+        autoProviders: ["claude", "grok", "muse"]
+      })
+      const now = Date.now()
+      const grokSnap = Usage.snapshot("grok", {
+        schemaVersion: 1, ready: true, limitsFetchedAt: now, limits: [],
+        usageStatusText: "Sign-in expired",
+        authHelpText: "Grok's saved sign-in expired. Start Grok to refresh it."
+      }, now)
+      grokSnap.pillLayout = Visibility.layout(grokSnap, { autoMode: true, sessionMode: "full", numberMode: "auto", countdownMode: "auto" }, now)
+      grokSnap.shownOnBar = grokSnap.pillLayout.shown
+      const museSnap = Usage.snapshot("muse", null, now)
+      museSnap.pillLayout = Visibility.layout(museSnap, { autoMode: true, sessionMode: "full", numberMode: "auto", countdownMode: "auto" }, now)
+      museSnap.shownOnBar = museSnap.pillLayout.shown
+      providerSnapshots = {
+        claude: makeSnap("claude", {
+          autoMode: true, plan: "Max", ageMinutes: 3,
+          sessionUsed: 0.30, sessionMinutes: 180,
+          weeklyUsed: 0.40, weeklyMinutes: 4 * 1440
+        }),
+        grok: grokSnap,
+        muse: museSnap
       }
       panel.resetCursor()
     } else if (name === "overview-empty") {
