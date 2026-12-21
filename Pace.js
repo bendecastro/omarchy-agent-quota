@@ -1,6 +1,6 @@
 function label(left, pace, t, blocked) {
   if (left === 0) return t("overview.cooked", "Cooked")
-  if (blocked) return t("overview.blocked", "Blocked")
+  if (blocked) return t("overview.grounded", "Grounded")
   if (pace) {
     switch (pace.balanceStep) {
       case -2: return t("overview.tokenmaxxing", "Tokenmaxxing")

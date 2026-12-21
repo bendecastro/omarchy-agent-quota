@@ -39,11 +39,11 @@ test('Overview and hover labels follow measured balance steps unless quota is ex
     }
     assert.equal(hoverLabel(0, null), 'Cooked')
     assert.equal(hoverLabel(50, null), '')
-    assert.equal(hoverLabel(83, null, true), 'Blocked')
+    assert.equal(hoverLabel(83, null, true), 'Grounded')
     assert.equal(hoverLabel(0, null, true), 'Cooked')
     assert.equal(overviewLabel(0, null), 'Cooked')
     assert.equal(overviewLabel(50, null), '')
-    assert.equal(overviewLabel(83, null, true), 'Blocked')
+    assert.equal(overviewLabel(83, null, true), 'Grounded')
     assert.equal(overviewLabel(0, null, true), 'Cooked')
     assert.equal(overviewLabel(50, { affordablePerHour: 1.234 }), '')
   }

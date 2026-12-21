@@ -22,3 +22,5 @@ Pace is shown by the gauge and word alone: the owner removed pace-advice prose l
 Labels live in `i18n/en.json` and `Pace.js`; translations must keep the tone. Tests check that hover text has no numeric pace or hourly rates.
 
 **Amendment (2026-12-20):** Stale and failed blocker diagnoses now render above dimmed last-known windows on the hover card and directly inside Overview cards using input-neutral refresh wording (`Refresh to update.` / `Refresh to retry.`), paired with a keyboard-accessible refresh button per provider in Overview.
+
+**Amendment (2026-12-21):** A non-empty 5-hour window while every tracked weekly window is Cooked shows `Grounded` instead of its pace label (see [ADR 0001](0001-pace-as-balance.md)).

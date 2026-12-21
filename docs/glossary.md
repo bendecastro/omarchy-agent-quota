@@ -14,7 +14,7 @@ detail. Use these terms in code, issues and docs.
 - **Slacking**: a weekly surplus of at least 7 points; behind schedule but not yet a call to act.
 - **Hoarding**: a weekly surplus of at least 7 points with quota left at least 1.5 times time left; catching up needs effort now.
 - **Cooked**: no quota left in a window; overrides any balance step.
-- **Blocked**: a non-empty 5-hour window while every tracked weekly window is Cooked; its pace gauge is hidden and its row is dimmed with the label Blocked.
+- **Grounded**: a non-empty 5-hour window while every tracked weekly window is Cooked; its pace gauge is hidden and its row is dimmed with the label Grounded.
 - **Deficit**: negative pace, spending faster than the window allows; severe at -20 points or by projected run-out.
 - **Projected run-out**: the share of remaining time expected to pass without quota at the estimated rate.
 - **Surplus**: positive pace, quota that will go to waste unless spent before reset; for weekly windows see Slacking and Hoarding, for sub-day windows large at +20 points.

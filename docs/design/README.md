@@ -49,7 +49,7 @@ Check the bound shortcut stays on one line without clipping (`shortcut.png`), re
 their expiry (`credits.png`), stale data places the blocker above dimmed last-known windows without
 a duplicate age line (`stale.png`), and the session nudge appears cleanly (`nudge.png`).
 In `nudge.png`, `hoarding.png`, `mild.png`, `severe.png`, `cooked.png` and `weekly-cooked.png` exactly one window label is emphasised
-(the 5-hour row, or Weekly for Hoarding and `weekly-cooked.png`); in `pinned.png` none is. In `weekly-cooked.png` the 5-hour row is dimmed with `Blocked` and no gauge.
+(the 5-hour row, or Weekly for Hoarding and `weekly-cooked.png`); in `pinned.png` none is. In `weekly-cooked.png` the 5-hour row is dimmed with `Grounded` and no gauge.
 
 Run `scripts/panel-look [--theme-dir <dir>]` on Omarchy to capture Overview and Settings offscreen.
 It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-panel.XXXXXXXX` folder with `overview.png`,
