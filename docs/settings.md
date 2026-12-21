@@ -21,8 +21,8 @@ IDs, but not booleans. Defaults below come from [manifest.json](../manifest.json
 
 | Setting (key) | Type | Choices (stored values) | Default |
 | --- | --- | --- | --- |
-| Providers (`providers`) | multiselect (array) | Codex (`codex`), Claude (`claude`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Codex, Claude, Gemini, Muse |
-| Auto-show providers (`autoProviders`) | multiselect (array) | Codex (`codex`), Claude (`claude`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Codex, Claude, Gemini, Muse |
+| Providers (`providers`) | multiselect (array) | Claude (`claude`), Codex (`codex`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Claude, Codex, Gemini, Grok, Muse |
+| Auto-show providers (`autoProviders`) | multiselect (array) | Claude (`claude`), Codex (`codex`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Claude, Codex, Gemini, Grok, Muse |
 | Percentages (`numberMode`) | enum (string) | Auto (`auto`), Off (`off`), On (`on`) | Auto |
 | Reset countdowns (`countdownMode`) | enum (string) | Auto (`auto`), Off (`off`), On (`on`) | Auto |
 | 5-hour window (`sessionMode`) | enum (string) | Off (`off`), Gauge (`bar`), Full (`full`) | Full |

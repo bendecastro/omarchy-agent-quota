@@ -8,6 +8,10 @@ const Settings = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Settings.js', import.meta.url), 'utf8'), Settings)
 
 test('defaults match every manifest setting and ignore retired switches', () => {
+  const expected = ['claude', 'codex', 'gemini', 'grok', 'muse']
+  assert.deepEqual(structuredClone(Settings.supportedProviders), expected)
+  assert.deepEqual(defaults.providers, expected)
+  assert.deepEqual(defaults.autoProviders, expected)
   assert.deepEqual(structuredClone(Settings.read()), defaults)
   assert.deepEqual(structuredClone(Settings.read({ showCountdowns: false, showSession: false, showPace: false, iconPosition: 'left' })), defaults)
   for (const { key, defaultValue } of schema) assert.deepEqual(defaults[key], defaultValue)

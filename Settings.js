@@ -1,5 +1,5 @@
-var supportedProviders = ["codex", "claude", "gemini", "grok", "muse"]
-const defaultProviders = ["codex", "claude", "gemini", "muse"]
+var supportedProviders = ["claude", "codex", "gemini", "grok", "muse"]
+const defaultProviders = ["claude", "codex", "gemini", "grok", "muse"]
 const modes = ["auto", "off", "on"]
 const fields = {
   numberMode: { fallback: "auto", choices: modes },

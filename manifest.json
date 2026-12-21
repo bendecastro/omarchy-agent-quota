@@ -5,7 +5,7 @@
   "version": "2.8.0",
   "author": "bendecastro",
   "license": "MIT",
-  "description": "Quiet AI quota bar for Codex, Claude, Gemini, Grok & Muse. On Auto, nothing on the bar means don’t worry: a pace gauge appears when you risk wasting or outrunning quota, and numbers join in when it’s time to act. Hover or click anytime. Uses Omarchy’s built-in usage data.",
+  "description": "Quiet AI quota bar for Claude, Codex, Gemini, Grok & Muse. On Auto, nothing on the bar means don’t worry: a pace gauge appears when you risk wasting or outrunning quota, and numbers join in when it’s time to act. Hover or click anytime. Uses Omarchy’s built-in usage data.",
   "kinds": [
     "bar-widget"
   ],
@@ -14,21 +14,23 @@
   },
   "barWidget": {
     "displayName": "Agent Quota",
-    "description": "Quiet AI quota bar for Codex, Claude, Gemini, Grok & Muse. On Auto, nothing on the bar means don’t worry: a pace gauge appears when you risk wasting or outrunning quota, and numbers join in when it’s time to act. Hover or click anytime. Uses Omarchy’s built-in usage data.",
+    "description": "Quiet AI quota bar for Claude, Codex, Gemini, Grok & Muse. On Auto, nothing on the bar means don’t worry: a pace gauge appears when you risk wasting or outrunning quota, and numbers join in when it’s time to act. Hover or click anytime. Uses Omarchy’s built-in usage data.",
     "category": "Status",
     "allowMultiple": false,
     "defaultSection": "left",
     "defaults": {
       "providers": [
-        "codex",
         "claude",
+        "codex",
         "gemini",
+        "grok",
         "muse"
       ],
       "autoProviders": [
-        "codex",
         "claude",
+        "codex",
         "gemini",
+        "grok",
         "muse"
       ],
       "numberMode": "auto",
@@ -43,19 +45,20 @@
         "label": "Providers",
         "description": "Subscriptions to display and their order. On shows a setup indicator for unconfigured providers. Auto hides them. Off removes the provider from the bar.",
         "defaultValue": [
-          "codex",
           "claude",
+          "codex",
           "gemini",
+          "grok",
           "muse"
         ],
         "options": [
           {
-            "value": "codex",
-            "label": "Codex"
-          },
-          {
             "value": "claude",
             "label": "Claude"
+          },
+          {
+            "value": "codex",
+            "label": "Codex"
           },
           {
             "value": "gemini",
@@ -77,19 +80,20 @@
         "label": "Auto-show providers",
         "description": "Show for exhausted quota, a major pace deficit in any window, weekly quota under 10% left, any 5-hour pace deficit, weekly Hoarding (quota left at least 1.5 times time left), or an idle active subscription (except Muse). With 5-hour details enabled, also show a purple surplus in the last hour of a 5-hour window while the week is behind.",
         "defaultValue": [
-          "codex",
           "claude",
+          "codex",
           "gemini",
+          "grok",
           "muse"
         ],
         "options": [
           {
-            "value": "codex",
-            "label": "Codex"
-          },
-          {
             "value": "claude",
             "label": "Claude"
+          },
+          {
+            "value": "codex",
+            "label": "Codex"
           },
           {
             "value": "gemini",

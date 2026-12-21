@@ -3,7 +3,7 @@
 Canonical names for this project's domain concepts: one line each, no implementation
 detail. Use these terms in code, issues and docs.
 
-- **Provider**: one AI subscription shown on the bar (Codex, Claude, Gemini, Grok, Muse).
+- **Provider**: one AI subscription shown on the bar (Claude, Codex, Gemini, Grok, Muse).
 - **Pill**: one provider's group on the bar: logo, 5-hour and weekly gauges, optional text.
 - **5-hour window**: the provider's short rolling usage window; settings call it "5-hour window" (Full, Gauge, Off).
 - **Weekly window**: the provider's 7-day quota window.

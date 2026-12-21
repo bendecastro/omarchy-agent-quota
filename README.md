@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-313244?style=flat-square&labelColor=1e1e2e)](LICENSE)<br>
 <sub>Built with <a href="https://github.com/bendecastro/agent-concepts"><strong>Agent Concepts</strong></a> — pressure-tested skills for coding agents.</sub>
 
-Quiet AI quota bar for Codex, Claude, Gemini, Grok and Muse. On Auto, nothing on the bar means don’t worry: a pace gauge appears when you risk wasting or outrunning quota, and numbers join in when it’s time to act. Hover or click anytime.
+Quiet AI quota bar for Claude, Codex, Gemini, Grok and Muse. On Auto, nothing on the bar means don’t worry: a pace gauge appears when you risk wasting or outrunning quota, and numbers join in when it’s time to act. Hover or click anytime.
 
 ![Agent Quota preview](preview.png)
 
@@ -68,4 +68,4 @@ omarchy plugin remove bc.agent-quota
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Provider logos (Codex/OpenAI, Claude/Anthropic, Gemini/Google, Grok/xAI, Muse/Meta) are trademarks of their respective owners and are included solely to identify those services.
+MIT — see [LICENSE](LICENSE). Provider logos (Claude/Anthropic, Codex/OpenAI, Gemini/Google, Grok/xAI, Muse/Meta) are trademarks of their respective owners and are included solely to identify those services.
