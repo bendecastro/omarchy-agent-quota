@@ -173,7 +173,7 @@ function readRecord(provider, record, now, history, monitorSession) {
  * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale).
  * - windows (sessions before weekly): kind ('session'|'weekly'), index within kind, pace, durationMs, resetsInMs
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
- *   resetColor (always plain), nudge (boolean).
+ *   resetColor (always plain), nudge (boolean), blockedByWeekly (boolean).
  * - sessionPace, weeklyPace: worst step per kind, null or {balanceStep: -2..2, color}; extraLines: string[].
  * - resetCredits: null or {count, expiryText, expiryColor}; empty strings without near expiry.
  */
@@ -190,11 +190,20 @@ function snapshot(provider, record, now, history = {}, monitorSession = true) {
   for (const win of data.windows) {
     if (data.stale) win.pace = null
     win.nudge = sessionNudge(win, data)
+    win.blockedByWeekly = false
   }
   if (!data.stale) {
+    const weeklyWindows = data.windows.filter(win => win.kind === 'weekly')
+    const weeklyCooked = weeklyWindows.length > 0 && weeklyWindows.every(win => win.left === 0)
     data.sessionPace = null
     data.weeklyPace = null
     for (const win of data.windows) {
+      if (weeklyCooked && win.kind === 'session' && win.left > 0) {
+        win.blockedByWeekly = true
+        win.pace = null
+        win.color = ''
+        continue
+      }
       if (!win.pace) continue
       if (win.nudge) {
         win.pace = Object.assign({}, win.pace, { color: 'surplus' })

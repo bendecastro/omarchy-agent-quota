@@ -21,6 +21,10 @@ function isDriver(snap, win, isAuto) {
     && reasonWindow.kind === win.kind && reasonWindow.index === win.index)
 }
 
+function isBlocked(snap, win) {
+  return !!(snap && !snap.failed && !snap.stale && win && win.blockedByWeekly)
+}
+
 function iconSize(provider) {
   return provider === 'gemini' ? 17 : provider === 'muse' ? 16 : 14
 }

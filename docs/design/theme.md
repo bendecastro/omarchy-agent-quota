@@ -27,3 +27,4 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 - `onPace` (on pace, and non-nudge 5-hour surplus displayed as `On pace`) uses the active theme’s `green` (`color2`), falling back to plain text if missing.
 - `surplus` (weekly `Hoarding` and the 5-hour last-hour nudge) uses the active theme’s `magenta` (`color5`), falling back to `Commons.Color.accent` if absent or identical to `Commons.Color.urgent`.
 - Unfilled segments use the pill label or popup text colour at 0.22 opacity.
+- Session windows blocked by a Cooked weekly window clear their alert colour and use plain text dimmed to 0.6 opacity (see [ADR 0001](../decisions/0001-pace-as-balance.md)).

@@ -45,6 +45,7 @@ BarClickTarget {
     readonly property bool showNum: modelData.showNumber
     readonly property bool showCd: modelData.showCountdown
     visible: winLabel.windowData !== null && (showNum || showCd)
+    opacity: winLabel.windowData && winLabel.windowData.blockedByWeekly ? 0.6 : 1.0
     spacing: 0
 
     Text {

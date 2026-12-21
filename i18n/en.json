@@ -42,6 +42,7 @@
   "overview.slacking": "Slacking",
   "overview.hoarding": "Hoarding",
   "overview.cooked": "Cooked",
+  "overview.blocked": "Blocked",
   "overview.empty": "No quota data yet. Run the agent or refresh to start tracking.",
   "overview.noProviders": "No providers enabled. Choose providers in Settings to track your AI quotas.",
   "overview.openSettings": "Open Settings",

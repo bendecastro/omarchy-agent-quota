@@ -9,11 +9,12 @@ FloatingWindow {
   visible: true
   Item { id: target }
   property int index: 0
-  readonly property var cases: ["shortcut", "credits", "stale", "nudge", "hoarding", "mild", "severe", "cooked", "pinned"]
+  readonly property var cases: ["shortcut", "credits", "stale", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "pinned"]
   // Session and weekly percent used and minutes to reset that give each case its reason.
   readonly property var usedAndReset: ({
     nudge: [0.42, 35, 0.35, 5760], hoarding: [0.1, 180, 0.05, 5760], mild: [0.45, 180, 0.35, 5760],
-    severe: [0.6, 180, 0.35, 5760], cooked: [1, 180, 0.35, 5760], pinned: [0.6, 180, 0.35, 5760]
+    severe: [0.6, 180, 0.35, 5760], cooked: [1, 180, 0.35, 5760], "weekly-cooked": [0.17, 212, 1, 442],
+    pinned: [0.6, 180, 0.35, 5760]
   })
   readonly property string scenario: cases[index]
 

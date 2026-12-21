@@ -20,13 +20,13 @@ test('Overview and hover labels follow measured balance steps unless quota is ex
     popup.root = popup
     vm.runInContext(source.match(/^  function \w+\(.*?\) \{[^]*?^  }/gm).join('\n'), popup)
     const binding = hover.match(/text: (Pace\.label\(.*\))/)[1]
-    function hoverLabel(left, winPace) {
-      popup.winCard = { modelData: { left }, winPace }
+    function hoverLabel(left, winPace, blocked = false) {
+      popup.winCard = { modelData: { left }, winPace, blocked }
       return vm.runInContext(binding, popup)
     }
     const overviewBinding = source.match(/text: (Pace\.label\(.*\))/)[1]
-    function overviewLabel(left, winPace) {
-      popup.winRow = { modelData: { left }, winPace }
+    function overviewLabel(left, winPace, blocked = false) {
+      popup.winRow = { modelData: { left }, winPace, blocked }
       return vm.runInContext(overviewBinding, popup)
     }
     const labels = ['Tokenmaxxing', 'Vibecoding', 'On pace', 'Slacking', 'Hoarding']
@@ -39,8 +39,12 @@ test('Overview and hover labels follow measured balance steps unless quota is ex
     }
     assert.equal(hoverLabel(0, null), 'Cooked')
     assert.equal(hoverLabel(50, null), '')
+    assert.equal(hoverLabel(83, null, true), 'Blocked')
+    assert.equal(hoverLabel(0, null, true), 'Cooked')
     assert.equal(overviewLabel(0, null), 'Cooked')
     assert.equal(overviewLabel(50, null), '')
+    assert.equal(overviewLabel(83, null, true), 'Blocked')
+    assert.equal(overviewLabel(0, null, true), 'Cooked')
     assert.equal(overviewLabel(50, { affordablePerHour: 1.234 }), '')
   }
 })

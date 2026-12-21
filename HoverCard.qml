@@ -92,9 +92,10 @@ PopupCard {
         readonly property var winPace: Card.paceForWindow(root.snapshot, modelData)
         // With a driver, only the other labels step back; danger colours keep full strength.
         readonly property bool quiet: root.hasDriver && !Card.isDriver(root.snapshot, modelData, root.isAuto)
+        readonly property bool blocked: Card.isBlocked(root.snapshot, modelData)
         width: column.width
         spacing: 2
-        opacity: root.snapshot && (root.snapshot.stale || root.snapshot.failed) ? 0.6 : 1.0
+        opacity: (root.snapshot && (root.snapshot.stale || root.snapshot.failed)) || winCard.blocked ? 0.6 : 1.0
 
         Item {
           width: winCard.width
@@ -106,10 +107,10 @@ PopupCard {
             textFormat: Text.PlainText
             text: winCard.modelData.label
             color: Commons.Color.popups.text
-            opacity: winCard.quiet ? 0.65 : 1.0
+            opacity: winCard.quiet && !winCard.blocked ? 0.65 : 1.0
             font.family: Style.font.family
             font.pixelSize: Style.font.body
-            font.bold: !winCard.quiet
+            font.bold: !winCard.quiet && !winCard.blocked
           }
 
           Row {
@@ -140,7 +141,7 @@ PopupCard {
               visible: text !== ""
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
-              text: Pace.label(winCard.modelData.left, winCard.winPace, root.t)
+              text: Pace.label(winCard.modelData.left, winCard.winPace, root.t, winCard.blocked)
               color: Pace.color(winCard.winPace?.color, Commons.Color, Commons.Color.popups.text, root.palette)
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -157,7 +158,7 @@ PopupCard {
             textFormat: Text.PlainText
             text: root.t("hover.resetsIn", "Resets in ")
             color: Commons.Color.popups.text
-            opacity: 0.65
+            opacity: winCard.blocked ? 0.85 : 0.65
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
           }
@@ -175,7 +176,7 @@ PopupCard {
             textFormat: Text.PlainText
             text: " · " + String(winCard.modelData.resetAtText || "")
             color: Commons.Color.popups.text
-            opacity: 0.65
+            opacity: winCard.blocked ? 0.85 : 0.65
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
           }

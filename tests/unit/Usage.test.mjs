@@ -382,3 +382,71 @@ test('weekly Hoarding needs 7 points and 1.5 times time left; Slacking is plain'
   const earlySession = read({ limits: [{ ...session, percent: 0, resetsAt: after(3.5) }] })
   assert.deepEqual({ ...earlySession.sessionPace }, { balanceStep: 0, color: 'onPace' })
 })
+
+test('weekly Cooked blocks non-empty session windows without mutating pace history', () => {
+  const history = {}
+  const weekCooked = { ...weekly, percent: 1, resetsAt: after(7.37) }
+  const weekHealthy = { ...weekly, percent: .35, resetsAt: after(84) }
+  const poll = limits => usage.snapshot('claude', { ...record, limits }, now, history)
+
+  // Test across remaining percentages (8%, 15%, 83%) and session balance steps (-2..+2).
+  for (const [percent, resetsHours] of [
+    [.92, 4],     // 8% left, severe (-2)
+    [.85, 3],     // 15% left, severe (-2)
+    [.55, 3],     // 45% left, mild (-1)
+    [.17, 3.53],  // 83% left, on pace (0)
+    [.10, .5],    // 90% left, last-hour surplus (+2)
+  ]) {
+    const shortLimit = { ...session, percent, resetsAt: after(resetsHours) }
+    const data = poll([shortLimit, weekCooked])
+    const [short, week] = data.windows
+    assert.equal(short.blockedByWeekly, true, `percent ${percent}`)
+    assert.equal(short.pace, null, `percent ${percent}`)
+    assert.equal(short.color, '', `percent ${percent}`)
+    assert.equal(data.sessionPace, null, `percent ${percent}`)
+    assert.equal(week.blockedByWeekly, false)
+    assert.equal(week.left, 0)
+    assert.equal(week.color, 'urgent')
+    assert.equal(week.pace.balanceStep, -2)
+  }
+
+  // Cached history is untouched: restoring weekly quota restores the 5-hour pace.
+  const nearlyReset = { ...session, percent: .6, resetsAt: after(.5) }
+  const blocked = poll([nearlyReset, weekCooked])
+  assert.equal(blocked.windows[0].blockedByWeekly, true)
+  assert.equal(blocked.sessionPace, null)
+  const restored = poll([nearlyReset, weekHealthy])
+  assert.equal(restored.windows[0].blockedByWeekly, false)
+  assert.equal(restored.sessionPace.color, 'surplus')
+  assert.equal(restored.sessionPace.balanceStep, 2)
+
+  // When 5-hour itself is 0% left, it stays Cooked and unblocked.
+  const bothCooked = poll([{ ...session, percent: 1, resetsAt: after(3) }, weekCooked])
+  assert.equal(bothCooked.windows[0].blockedByWeekly, false)
+  assert.equal(bothCooked.windows[0].color, 'urgent')
+  assert.equal(bothCooked.windows[0].pace.balanceStep, -2)
+  assert.equal(bothCooked.sessionPace.balanceStep, -2)
+
+  // Stale readings never mark windows blockedByWeekly.
+  const stale = usage.snapshot('claude', { ...record, limitsStale: true, limits: [{ ...session, percent: .17, resetsAt: after(3.5) }, weekCooked] }, now)
+  assert.equal(stale.stale, true)
+  assert.equal(stale.windows[0].blockedByWeekly, false)
+  assert.equal(stale.windows[1].blockedByWeekly, false)
+
+  // Scoped sub-limits in extraLines neither prevent nor trigger blocking.
+  const withSubLimitLeft = poll([
+    { ...session, percent: .17, resetsAt: after(3.5) },
+    weekCooked,
+    { ...weekly, label: 'Fable Weekly', percent: .74, resetsAt: after(7.37) },
+  ])
+  assert.equal(withSubLimitLeft.windows[0].blockedByWeekly, true)
+  assert.equal(withSubLimitLeft.sessionPace, null)
+
+  const withSubLimitCooked = poll([
+    { ...session, percent: .17, resetsAt: after(3.5) },
+    weekHealthy,
+    { ...weekly, label: 'Fable Weekly', percent: 1, resetsAt: after(7.37) },
+  ])
+  assert.equal(withSubLimitCooked.windows[0].blockedByWeekly, false)
+  assert.ok(withSubLimitCooked.sessionPace !== null)
+})

@@ -385,8 +385,10 @@ KeyboardPanel {
               required property var modelData
               readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData)
               readonly property bool driver: Card.isDriver(overviewCard.snap, modelData, root.providerMode(overviewCard.modelData) === "auto")
+              readonly property bool blocked: Card.isBlocked(overviewCard.snap, modelData)
               width: overviewCard.width
               height: 18
+              opacity: winRow.blocked ? 0.6 : 1.0
 
               Text {
                 anchors.left: parent.left
@@ -395,7 +397,7 @@ KeyboardPanel {
                 textFormat: Text.PlainText
                 text: winRow.modelData.label
                 color: Commons.Color.popups.text
-                opacity: winRow.driver ? 1.0 : 0.72
+                opacity: winRow.driver || winRow.blocked ? 1.0 : 0.72
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
                 font.bold: winRow.driver
@@ -422,7 +424,7 @@ KeyboardPanel {
                   textFormat: Text.PlainText
                   text: "(" + winRow.modelData.resetText + ")"
                   color: Commons.Color.popups.text
-                  opacity: 0.7
+                  opacity: winRow.blocked ? 0.85 : 0.7
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -430,7 +432,8 @@ KeyboardPanel {
                 PaceGauge {
                   size: PaceGauge.Card
                   fallbackColor: Commons.Color.popups.text
-                  visible: winRow.winPace !== null
+                  visible: winRow.winPace !== null || winRow.blocked
+                  opacity: winRow.winPace !== null ? 1 : 0
                   anchors.verticalCenter: parent.verticalCenter
                   pace: winRow.winPace
                   palette: root.palette
@@ -441,7 +444,7 @@ KeyboardPanel {
                   width: Math.ceil(root.paceLabelMetrics.advanceWidth)
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
-                  text: Pace.label(winRow.modelData.left, winRow.winPace, root.t)
+                  text: Pace.label(winRow.modelData.left, winRow.winPace, root.t, winRow.blocked)
                   color: Pace.color(winRow.winPace ? winRow.winPace.color : winRow.modelData.color, Commons.Color, Commons.Color.popups.text, root.palette)
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption

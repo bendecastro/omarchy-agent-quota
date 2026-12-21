@@ -113,12 +113,33 @@ test('only actionable session surplus turns mauve; missing or exhausted weekly q
     const result = Visibility.layout(snapshot, settings, now)
     // Half the week gone: the week is behind from 57% left; severe from 38% left.
     const nudge = percent !== null && percent <= .43
-    assert.equal(snapshot.sessionPace.color, nudge ? 'surplus' : 'onPace')
-    assert.equal(snapshot.sessionPace.balanceStep, nudge ? 2 : 0)
+    const weeklyCooked = percent === 1
+    if (weeklyCooked) {
+      assert.equal(snapshot.sessionPace, null)
+      assert.equal(result.showSessionPace, false)
+    } else {
+      assert.equal(snapshot.sessionPace.color, nudge ? 'surplus' : 'onPace')
+      assert.equal(snapshot.sessionPace.balanceStep, nudge ? 2 : 0)
+    }
     assert.equal(result.sessions[0].showNumber, nudge)
     assert.equal(result.sessions[0].showCountdown, nudge)
     assert.equal(result.autoNeeded, nudge || percent >= .62)
   }
+})
+
+test('fresh weekly Cooked hides 5-hour pace gauge and keeps Weekly as sole Auto driver', () => {
+  const after = minutes => new Date(now + minutes * 60000).toISOString()
+  const snapshot = Usage.snapshot('claude', { schemaVersion: 1, ready: true, limitsFetchedAt: now, limits: [
+    { label: '5-hour', percent: .17, resetsAt: after(212) },
+    { label: 'Weekly', percent: 1, resetsAt: after(442) },
+  ] }, now)
+  const result = Visibility.layout(snapshot, settings, now)
+  assert.equal(result.showSessionPace, false)
+  assert.equal(result.showWeeklyPace, true)
+  assert.equal(result.reason, 'cooked')
+  assert.equal(result.driver, snapshot.windows[1])
+  assert.equal(result.sessions[0].showNumber, false)
+  assert.equal(result.sessions[0].showCountdown, false)
 })
 
 test('weekly Slacking stays hidden; Hoarding reveals without details more than a day out', () => {

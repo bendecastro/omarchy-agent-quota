@@ -124,3 +124,14 @@ test('isDriver marks only the Auto window whose reason made the pill appear', ()
   assert.equal(card.isDriver({}, win, true), false)
   assert.equal(card.isDriver({ pillLayout: { reason: 'cooked', driver: null, shown: true } }, win, true), false)
 })
+
+test('isBlocked marks only non-stale, non-failed windows flagged blockedByWeekly', () => {
+  for (const snap of [null, {}, { stale: true }, { failed: true }, { stale: false, failed: false }]) {
+    for (const blockedByWeekly of [undefined, false, true]) {
+      const win = blockedByWeekly === undefined ? {} : { blockedByWeekly }
+      const expected = !!(snap && !snap.stale && !snap.failed && blockedByWeekly)
+      assert.equal(card.isBlocked(snap, win), expected, JSON.stringify({ snap, win }))
+    }
+  }
+  assert.equal(card.isBlocked({}, null), false)
+})

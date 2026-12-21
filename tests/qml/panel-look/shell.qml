@@ -21,6 +21,7 @@ SettingsPopup {
   readonly property var cases: [
     "overview",
     "overview-stale",
+    "overview-weekly-cooked",
     "overview-empty",
     "settings",
     "settings-focus",
@@ -109,6 +110,30 @@ SettingsPopup {
           autoMode: false, plan: "Pro", ageMinutes: 2,
           sessionUsed: 0.30, sessionMinutes: 210,
           weeklyUsed: 0.40, weeklyMinutes: 3 * 1440
+        })
+      }
+      panel.resetCursor()
+    } else if (name === "overview-weekly-cooked") {
+      activeTab = "overview"
+      preferences = Settings.read({
+        providers: ["claude", "codex", "gemini"],
+        autoProviders: ["claude", "gemini"]
+      })
+      providerSnapshots = {
+        claude: makeSnap("claude", {
+          autoMode: true, plan: "Max", ageMinutes: 3,
+          sessionUsed: 0.17, sessionMinutes: 212,
+          weeklyUsed: 1.0, weeklyMinutes: 442
+        }),
+        codex: makeSnap("codex", {
+          autoMode: false, plan: "Plus", ageMinutes: 2,
+          sessionUsed: 0.85, sessionMinutes: 180,
+          weeklyUsed: 1.0, weeklyMinutes: 1440
+        }),
+        gemini: makeSnap("gemini", {
+          autoMode: true, plan: "Pro", ageMinutes: 4,
+          sessionUsed: 0.42, sessionMinutes: 180,
+          weeklyUsed: 0.35, weeklyMinutes: 4 * 1440
         })
       }
       panel.resetCursor()
