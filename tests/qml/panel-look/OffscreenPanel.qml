@@ -6,6 +6,7 @@ import qs.Ui
 Window {
   default property alias contentItem: contentHolder.children
   property bool open: true
+  property bool yielding: false
   property Item focusTarget
   property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(350)

@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import vm from 'node:vm'
 
 const SignIn = vm.createContext({})
@@ -62,11 +65,13 @@ test('parseLine strips ANSI and handles @@omarchy events, device codes, paste pr
   state = res.state
   assert.equal(state.url, 'https://accounts.x.ai/activate')
   assert.equal(res.openUrl, '') // grok opens browser itself
+  assert.equal(res.focusBrowser, true)
 
-  // Second URL never replaces first URL.
+  // Second URL never replaces first URL or refocuses browser.
   res = SignIn.parseLine(state, 'See https://example.invalid/other')
   state = res.state
   assert.equal(state.url, 'https://accounts.x.ai/activate')
+  assert.equal(res.focusBrowser, false)
 
   res = SignIn.parseLine(state, '@@omarchy paste Paste the code from Google')
   state = res.state
@@ -97,9 +102,11 @@ test('parseLine emits openUrl once only for muse', () => {
   let state = SignIn.start('muse', false)
   let res = SignIn.parseLine(state, 'Go to https://muse.example.invalid/login')
   assert.equal(res.openUrl, 'https://muse.example.invalid/login')
+  assert.equal(res.focusBrowser, false)
   state = res.state
   res = SignIn.parseLine(state, 'Fallback https://muse.example.invalid/other')
   assert.equal(res.openUrl, '')
+  assert.equal(res.focusBrowser, false)
 })
 
 test('exited moves running sign-in to error and leaves other stages alone', () => {
@@ -111,4 +118,69 @@ test('exited moves running sign-in to error and leaves other stages alone', () =
   const idle = SignIn.initial()
   assert.deepEqual(structuredClone(SignIn.exited(idle, 'x')), structuredClone(idle))
   assert.deepEqual(structuredClone(SignIn.exited(failed, 'other')), structuredClone(failed))
+})
+
+test('focusBrowserCommand and openUrlCommand pass URL as data and try desktop-entry stem patterns', () => {
+  const focusCmd = Array.from(SignIn.focusBrowserCommand())
+  assert.equal(focusCmd[0], 'bash')
+  assert.equal(focusCmd[1], '-c')
+  assert.match(focusCmd[2], /omarchy-cmd-default-browser/)
+  assert.match(focusCmd[2], /omarchy-hyprland-focus-app/)
+  for (const pat of ['^${s}$', '^${s##*.}$', '^${s%-browser}$', '^${s%-bin}$', '^${s%-stable}$']) {
+    assert.ok(focusCmd[2].includes(pat), `missing pattern ${pat}`)
+  }
+
+  assert.equal(SignIn.openUrlCommand(''), null)
+  const openCmd = Array.from(SignIn.openUrlCommand('https://accounts.x.ai/activate'))
+  assert.equal(openCmd[0], 'bash')
+  assert.equal(openCmd[1], '-c')
+  assert.match(openCmd[2], /omarchy-launch-browser "\$1"/)
+  assert.equal(openCmd[3], 'open-signin')
+  assert.equal(openCmd[4], 'https://accounts.x.ai/activate')
+
+  const dir = mkdtempSync(join(tmpdir(), 'quota-signin-'))
+  try {
+    const log = join(dir, 'calls.log')
+    const writeStub = (name, body) => {
+      const p = join(dir, name)
+      writeFileSync(p, `#!/usr/bin/env bash\n${body}\n`)
+      chmodSync(p, 0o755)
+    }
+    writeStub('omarchy-cmd-default-browser', 'echo helium.desktop')
+    writeStub('omarchy-launch-browser', `printf 'launch:%s\\n' "$1" >> "${log}"`)
+    writeStub('omarchy-hyprland-focus-app', `printf 'focus:%s\\n' "$1" >> "${log}"\n[[ "$1" == "^helium$" ]]`)
+
+    execFileSync(openCmd[0], openCmd.slice(1), {
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HYPRLAND_INSTANCE_SIGNATURE: 'test' },
+    })
+    assert.equal(
+      readFileSync(log, 'utf8'),
+      'launch:https://accounts.x.ai/activate\nfocus:^helium$\n',
+    )
+
+    writeFileSync(log, '')
+    writeStub('omarchy-cmd-default-browser', 'echo org.example.foo-browser.desktop')
+    writeStub('omarchy-hyprland-focus-app', `printf 'focus:%s\\n' "$1" >> "${log}"\n[[ "$1" == "^foo$" ]]`)
+    // Check fallback when full desktop id and suffix do not match; note ${s##*.} runs before ${s%-browser}.
+    try {
+      execFileSync(focusCmd[0], focusCmd.slice(1), {
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HYPRLAND_INSTANCE_SIGNATURE: 'test' },
+      })
+    } catch {
+      // Expected: ^foo$ is not produced by the listed patterns; check the attempted pattern list.
+    }
+    assert.equal(
+      readFileSync(log, 'utf8'),
+      [
+        'focus:^org.example.foo-browser$',
+        'focus:^foo-browser$',
+        'focus:^org.example.foo$',
+        'focus:^org.example.foo-browser$',
+        'focus:^org.example.foo-browser$',
+        '',
+      ].join('\n'),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

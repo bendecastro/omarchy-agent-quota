@@ -22,6 +22,7 @@ KeyboardPanel {
   property var providerSnapshots: ({})
   property var preferences: Settings.read()
   property var palette: null
+  yielding: root.inSignIn && root.signIn.stage === "running" && root.signIn.phase === "signin" && !root.signIn.needsPaste && !root.signIn.checkingCode
 
   property string shortcutRecords: ""
   readonly property var shortcut: Shortcut.parse(shortcutRecords)
@@ -203,7 +204,8 @@ KeyboardPanel {
     const res = SignIn.parseLine(signIn, line)
     const provider = signIn.provider
     signIn = res.state
-    if (res.openUrl) Util.execArgv(["omarchy-launch-browser", res.openUrl])
+    if (res.openUrl) Util.execArgv(SignIn.openUrlCommand(res.openUrl))
+    else if (res.focusBrowser) Util.execArgv(SignIn.focusBrowserCommand())
     if (res.finished) {
       if (provider) refreshProvider(provider)
       setActiveTab("overview")
@@ -223,7 +225,8 @@ KeyboardPanel {
   }
 
   function reopenSignInUrl() {
-    if (signIn.url !== "") Util.execArgv(["omarchy-launch-browser", signIn.url])
+    const cmd = SignIn.openUrlCommand(signIn.url)
+    if (cmd) Util.execArgv(cmd)
   }
 
   function runSetup(provider, snap) {
@@ -725,9 +728,9 @@ KeyboardPanel {
             width: overviewCard.width
             leftPadding: 23
             textFormat: Text.PlainText
-            text: overviewCard.snap && (overviewCard.snap.stale || overviewCard.snap.failed)
+            text: overviewCard.isDegraded
               ? Card.blocker(overviewCard.snap, overviewUpdate.age, root.t)
-              : overviewCard.setupKind === "setup" && !(overviewCard.snap && overviewCard.snap.authHelpText)
+              : overviewCard.setupKind !== ""
                 ? ""
                 : overviewCard.cardWindows.length === 0
                   ? Card.statusSummary(overviewCard.snap, root.t)

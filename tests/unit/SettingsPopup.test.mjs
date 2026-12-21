@@ -107,3 +107,78 @@ test('HoverCard omits permanent click-hint tutorial and renders blocker before w
   assert.ok(blockerIndex > 0, 'missing Card.blocker in HoverCard')
   assert.ok(blockerIndex < repeaterIndex, 'Card.blocker must render above cardWindows')
 })
+
+test('Overview suppresses summary prose for fresh setup and reauth cards while keeping degraded and plain summaries', () => {
+  const overview = source.split('id: overviewTab')[1]
+  const match = overview.match(/text: (overviewCard\.[^]*?)\n\s+color:/)
+  assert.ok(match, 'missing overviewCard summary text binding')
+  const expr = match[1]
+  const evalSummary = overviewCard => vm.runInNewContext(expr, {
+    overviewCard,
+    overviewUpdate: { age: '2m ago' },
+    root: { t: key => key },
+    Card: {
+      blocker: () => 'blocker-text',
+      statusSummary: () => 'status-summary',
+    },
+  })
+  assert.equal(evalSummary({
+    isDegraded: false,
+    setupKind: 'reauth',
+    snap: { authHelpText: "Grok's saved sign-in expired. Start Grok to refresh it." },
+    cardWindows: [],
+  }), '')
+  assert.equal(evalSummary({
+    isDegraded: false,
+    setupKind: 'setup',
+    snap: { authHelpText: 'Set up Muse in Omarchy' },
+    cardWindows: [],
+  }), '')
+  assert.equal(evalSummary({
+    isDegraded: true,
+    setupKind: 'reauth',
+    snap: { stale: true, authHelpText: 'expired' },
+    cardWindows: [],
+  }), 'blocker-text')
+  assert.equal(evalSummary({
+    isDegraded: false,
+    setupKind: '',
+    snap: { usageStatusText: 'No active quota window' },
+    cardWindows: [],
+  }), 'status-summary')
+  assert.equal(evalSummary({
+    isDegraded: false,
+    setupKind: '',
+    snap: {},
+    cardWindows: [{ left: 80 }],
+  }), '')
+})
+
+test('SettingsPopup yields during browser sign-in and uses SignIn browser commands', () => {
+  const yieldingMatch = source.match(/^\s*yielding:\s*(.+)$/m)
+  assert.ok(yieldingMatch, 'missing yielding binding on KeyboardPanel')
+  const evalYielding = root => vm.runInNewContext(yieldingMatch[1], { root })
+  assert.equal(evalYielding({
+    inSignIn: true,
+    signIn: { stage: 'running', phase: 'signin', needsPaste: false, checkingCode: false },
+  }), true)
+  assert.equal(evalYielding({
+    inSignIn: true,
+    signIn: { stage: 'running', phase: 'signin', needsPaste: true, checkingCode: false },
+  }), false)
+  assert.equal(evalYielding({
+    inSignIn: true,
+    signIn: { stage: 'running', phase: 'signin', needsPaste: false, checkingCode: true },
+  }), false)
+  assert.equal(evalYielding({
+    inSignIn: true,
+    signIn: { stage: 'running', phase: 'get', needsPaste: false, checkingCode: false },
+  }), false)
+  assert.equal(evalYielding({
+    inSignIn: false,
+    signIn: { stage: '', phase: '', needsPaste: false, checkingCode: false },
+  }), false)
+  assert.match(source, /SignIn\.openUrlCommand\(/)
+  assert.match(source, /SignIn\.focusBrowserCommand\(\)/)
+  assert.doesNotMatch(source, /"omarchy-launch-browser"/)
+})

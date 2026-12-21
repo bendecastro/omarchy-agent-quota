@@ -1,5 +1,22 @@
 const agentIds = { claude: 'claude', codex: 'codex', gemini: 'agy', grok: 'grok', muse: 'muse' }
 
+const focusBrowserScript =
+  '[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exit 0\n' +
+  'b=$(omarchy-cmd-default-browser 2>/dev/null) || exit 0\n' +
+  's=${b%.desktop}\n' +
+  'for p in "^${s}$" "^${s##*.}$" "^${s%-browser}$" "^${s%-bin}$" "^${s%-stable}$"; do\n' +
+  '  omarchy-hyprland-focus-app "$p" && exit 0\n' +
+  'done'
+
+function focusBrowserCommand() {
+  return ['bash', '-c', focusBrowserScript]
+}
+
+function openUrlCommand(url) {
+  if (!url) return null
+  return ['bash', '-c', 'omarchy-launch-browser "$1"\n' + focusBrowserScript, 'open-signin', url]
+}
+
 function initial() {
   return {
     provider: '',
@@ -58,6 +75,7 @@ function parseLine(state, rawLine) {
   const text = String(rawLine || '').replace(/\u001b\[[0-9;]*m/g, '')
   const next = Object.assign({}, state)
   let openUrl = ''
+  let focusBrowser = false
   let finished = false
   const tagged = text.match(/^@@omarchy (status|progress|paste|key|done|error) (.*)$/)
   if (tagged) {
@@ -79,14 +97,14 @@ function parseLine(state, rawLine) {
       next.status = payload
     } else if (kind === 'done') {
       finished = true
-      return { state: initial(), openUrl: '', finished }
+      return { state: initial(), openUrl: '', focusBrowser: false, finished }
     } else if (kind === 'error') {
       next.stage = 'error'
       next.checkingCode = false
       next.needsPaste = false
       next.error = payload
     }
-    return { state: next, openUrl, finished }
+    return { state: next, openUrl, focusBrowser, finished }
   }
   const code = text.match(/(?:^|code:)\s*([A-Z0-9]{4}-[A-Z0-9]{4})\s*$/)
   if (code) {
@@ -102,6 +120,7 @@ function parseLine(state, rawLine) {
   if (url && !next.url) {
     next.url = url[1]
     if (printsPage(next.provider)) openUrl = url[1]
+    else focusBrowser = true
   }
-  return { state: next, openUrl, finished }
+  return { state: next, openUrl, focusBrowser, finished }
 }

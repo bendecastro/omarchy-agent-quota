@@ -6,6 +6,7 @@ Window {
   default property alias contentItem: contentHolder.children
   Item { id: contentHolder; anchors.fill: parent }
   property bool open: true
+  property bool yielding: false
   property Item focusTarget
   property int contentWidth
   property int contentHeight
