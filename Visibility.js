@@ -1,10 +1,20 @@
-const priority = ['', 'hoarding', 'nudge', 'mild', 'severe', 'cooked']
+const priority = ['', 'hoarding', 'nudge', 'mild', 'low', 'severe', 'cooked']
 
 function monitorsSession(settings) {
   return settings.sessionMode !== 'off'
 }
 
+const halfHour = 1800000
 const hour = 3600000
+
+function hasZeroLeft(snapshot) {
+  return Array.isArray(snapshot.windows) && snapshot.windows.some(win => win.left === 0)
+}
+
+function staleLimit(snapshot, settings) {
+  const hasSession = Array.isArray(snapshot.windows) && snapshot.windows.some(win => win.kind === 'session')
+  return monitorsSession(settings) && hasSession ? halfHour : hour
+}
 
 // Only a reading that is not stale, failed or error says whether Auto needed the pill.
 function rememberFresh(memory, provider, usage, layout) {
@@ -12,21 +22,26 @@ function rememberFresh(memory, provider, usage, layout) {
 }
 
 // A stale reading whose last fresh layout needed nothing usually means a 5-hour
-// window reset after the last fetch; the next poll repairs it. A failing refresh
-// shows at once and anything else after the hour Usage.js allows a reading.
-function calmStale(snapshot, now, lastFreshAutoNeeded, refreshFailed) {
+// window reset after the last fetch; the next poll repairs it. A second failed
+// refresh shows at once, and a single failure stays bounded by the staleness limit.
+function calmStale(snapshot, settings, now, lastFreshAutoNeeded, refreshFailures) {
   const age = now - snapshot.limitsFetchedAt
+  const maxAge = refreshFailures > 0 ? staleLimit(snapshot, settings) : hour
   return !!snapshot.stale && !snapshot.failed && !snapshot.error && lastFreshAutoNeeded === false
-    && age >= 0 && age < hour && !snapshot.windows.some(win => win.left === 0) && refreshFailed !== true
+    && age >= 0 && age < maxAge && !hasZeroLeft(snapshot) && refreshFailures < 2
 }
 
 // Usage has already computed resetsInMs and nudges at now.
-function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, refreshFailed = false) {
-  const question = !!(settings.autoMode && (snapshot.stale || snapshot.failed || snapshot.error))
+function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, refreshFailures) {
+  const failures = typeof refreshFailures === 'number' ? refreshFailures : (refreshFailures || snapshot.failed ? 2 : 0)
+  const age = now - snapshot.limitsFetchedAt
+  const failedQuestion = !!snapshot.failed
+    && (failures >= 2 || hasZeroLeft(snapshot) || !(age >= 0 && age < staleLimit(snapshot, settings)))
+  const question = !!(settings.autoMode && (snapshot.stale || failedQuestion || snapshot.error))
   if (question) {
-    const shown = !!(snapshot.failed || snapshot.error)
-      || (now >= graceUntil && !calmStale(snapshot, now, lastFreshAutoNeeded, refreshFailed))
-    return { question, shown, reason: snapshot.error ? 'error' : snapshot.failed ? 'failed' : 'stale', driver: snapshot.windows[0],
+    const shown = !!(failedQuestion || snapshot.error)
+      || (now >= graceUntil && !calmStale(snapshot, settings, now, lastFreshAutoNeeded, failures))
+    return { question, shown, reason: snapshot.error ? 'error' : failedQuestion ? 'failed' : 'stale', driver: snapshot.windows[0],
       autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
       showWeeklyPace: false }
   }
@@ -42,13 +57,15 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
     // Any monitored deficit about to stop agents reveals, whatever the week's pace (ADR 0002).
     const severe = pace?.balanceStep === -2
     const mild = !isWeek && pace?.balanceStep === -1
+    const weeklyLow = isWeek && win.left > 0 && win.left < 10
     const hoarding = isWeek && pace?.balanceStep === 2 && weekStep === 2
     const hoardingLastDay = hoarding && win.resetsInMs > 0 && win.resetsInMs < 86400000
-    const urgent = win.left === 0 || severe || win.nudge === true || hoardingLastDay
+    const urgent = win.left === 0 || severe || weeklyLow || win.nudge === true || hoardingLastDay
     const details = isWeek || settings.sessionMode === 'full'
     const showNumber = details && enabled(settings.numberMode, urgent)
     const showCountdown = details && win.resetsInMs > 0 && enabled(settings.countdownMode, urgent)
-    const cause = win.left === 0 ? 'cooked' : severe ? 'severe' : mild ? 'mild'
+    const cause = win.left === 0 ? 'cooked' : severe ? 'severe'
+      : weeklyLow && (showNumber || showCountdown) ? 'low' : mild ? 'mild'
       : win.nudge && (showNumber || showCountdown) ? 'nudge' : hoarding ? 'hoarding' : ''
     if (priority.indexOf(cause) > priority.indexOf(reason)) {
       reason = cause

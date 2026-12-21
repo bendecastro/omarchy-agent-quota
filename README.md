@@ -14,9 +14,9 @@ Quiet AI quota bar for Codex, Claude, Gemini, Grok and Muse. On Auto, nothing on
 Auto mode keeps your bar quiet unless something needs attention:
 
 - **Hidden:** Your latest reading is fresh and nothing needs doing now. When every provider is hidden, a single brain icon remains so you can still open the Overview.
-- **Pill with gauges:** A provider appears when action is due: quota is empty, you are spending far faster than your weekly pace, you are spending faster than a 5-hour window allows, a 5-hour window ends within the hour with quota to spend while your week is behind, or you are hoarding: weekly quota left is at least 1.5 times the time left.
+- **Pill with gauges:** A provider appears when action is due: quota is empty, you are spending far faster than your weekly pace, your weekly quota is under 10% left, you are spending faster than a 5-hour window allows, a 5-hour window ends within the hour with quota to spend while your week is behind, or you are hoarding: weekly quota left is at least 1.5 times the time left.
 - **Numbers and countdowns:** Percentages and reset timers join in for the same causes, except when you are only spending a little faster than a 5-hour window allows, and for hoarding only when the weekly reset is under 24 hours away.
-- **`?`:** The reading is stale or a refresh failed. Hover for the reason (including any sign-in prompt from Omarchy’s collector), or middle-click to refresh.
+- **`?`:** The reading is stale, invalid, or two consecutive refreshes failed (one failure shows immediately if a window is empty or past the staleness limit; hover and Overview show the failure right away). Hover for the reason (including any sign-in prompt from Omarchy’s collector), or middle-click to refresh.
 
 Each five-bar gauge is anchored at the center: **purple growing up** shows surplus quota to spend before reset (plain at Slacking, a small weekly surplus), **green in the middle** means on pace, and **peach or red growing down** means spending too fast. All colors follow your active Omarchy theme.
 

@@ -30,11 +30,13 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
   it shows the lowest balance step. Hover and Overview show each window’s own pace.
 - Shows reset countdowns and banked reset credits.
 - Auto mode: a provider appears only when action is due (exhausted quota, a severe deficit in
-  any window, a 5-hour Vibecoding deficit, a 5-hour surplus in its last hour while the week is
-  behind, weekly Hoarding, a stale or failed reading, or an idle active subscription except Muse).
+  any window, weekly quota under 10% left, a 5-hour Vibecoding deficit, a 5-hour surplus in its
+  last hour while the week is behind, weekly Hoarding, a stale reading, a second consecutive
+  failed refresh or an immediate failure on a Cooked/stale/error reading, or an idle active
+  subscription except Muse).
   Percentages and countdowns appear for the same causes except 5-hour Vibecoding, weekly Hoarding
   only with its reset under 24 hours away. Rules in [ADR 0002](decisions/0002-auto-visibility.md).
-  Stale and failed readings show a warning-colour
+  Stale and confirmed failed readings show a warning-colour
   question mark instead of balances; hover explains the stale or failed reading.
 - Hover card with details; click opens an Overview, right-click opens Settings.
 - Shows a setup indicator (On mode) for a provider with no cached data yet, and marks stale or
@@ -53,12 +55,13 @@ banked reset credits. Limits are fetched through Omarchy when older than 5 minut
   `~/.local/state/omarchy/agents/usage/`). Gemini uses `agy.json`. Only the active
   account's top-level limits, plan and available reset credits are shown, never identities.
 - Read on file change and every poll. Batch agents with unknown or over-300-second-old
-  `limitsFetchedAt` into one Omarchy update at a time. Double retry delays up to 900 seconds
-  for stale or unchanged results. Manual refresh respects a 180-second minimum per agent.
+  `limitsFetchedAt` into one Omarchy update at a time. Retry once at 300 seconds, then double
+  retry delays up to 900 seconds for stale or unchanged results. Manual refresh respects a 180-second minimum per agent.
   Omarchy owns authentication and collection. Suppress stale pace in all modes. Measure age
   from `limitsFetchedAt` using the monitored windows in [ADR 0002](decisions/0002-auto-visibility.md).
-  If a refresh fails but the last reading is still fresh, Auto hides its gauges and shows the
-  last values and their age on hover. On keeps its gauges.
+  If a refresh fails twice in a row (or once when a window is at 0% or past the staleness limit)
+  while the last reading is still fresh, Auto hides its gauges and shows the
+  last values and their age on hover; Hover and Overview show the failure immediately. On keeps its gauges.
 - Show only reported windows and credits. Model-specific limits are extra lines, not
   weekly pace inputs. Unsupported record versions show an error.
 - English only for now (`i18n/en.json`).

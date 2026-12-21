@@ -34,8 +34,11 @@ function finished(history, agents, before, after, now) {
     const record = after[id] || {}
     const unchanged = record.limitsFetchedAt === before[id].limitsFetchedAt && !freshWithin(record, now, collectorReuseMs)
     const failed = overdue(record, now) || record.limitsStale || unchanged
-    const delay = history[id] ? history[id].delay : maxAge
-    next[id] = { at: now, failed: !!failed, fetchedAt: record.limitsFetchedAt, delay: failed ? Math.min(900000, delay * 2) : maxAge }
+    const prev = history[id]
+    const prevFailures = prev?.failed ? (prev.failures ?? 1) : 0
+    const failures = failed ? prevFailures + 1 : 0
+    const delay = !failed ? maxAge : failures === 1 ? maxAge : Math.min(900000, (prev ? prev.delay : maxAge) * 2)
+    next[id] = { at: now, failed: !!failed, failures, fetchedAt: record.limitsFetchedAt, delay }
   }
   return next
 }

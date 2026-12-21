@@ -100,7 +100,7 @@ test('blocker returns empty for healthy readings, driver why with windows, and s
 })
 
 test('isDriver marks only the Auto window whose reason made the pill appear', () => {
-  const driverReasons = ['hoarding', 'nudge', 'mild', 'severe', 'cooked']
+  const driverReasons = ['hoarding', 'nudge', 'mild', 'low', 'severe', 'cooked']
   const reasons = ['', ...driverReasons, 'stale', 'failed', 'error']
   const driver = { kind: 'session', index: 0 }
   const windows = [

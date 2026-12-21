@@ -12,7 +12,7 @@ function paceForWindow(snap, win) {
 }
 
 // Auto pills show because of one window; pinned pills show because the user chose On.
-const driverReasons = ['hoarding', 'nudge', 'mild', 'severe', 'cooked']
+const driverReasons = ['hoarding', 'nudge', 'mild', 'low', 'severe', 'cooked']
 
 function isDriver(snap, win, isAuto) {
   const layout = snap && snap.pillLayout

@@ -21,13 +21,14 @@ test('batch only overdue or unknown agents and never overlap', () => {
   }
 })
 
-test('stale or unchanged results double the delay up to 900s; forcing still waits 180s per agent', () => {
+test('stale or unchanged results retry once at 300s then double up to 900s; forcing still waits 180s per agent', () => {
   const aged = { codex: { limitsFetchedAt: now - 180000 } }
   for (const result of [missing, aged, { codex: { limitsFetchedAt: now - 400000 } },
     { codex: { limitsFetchedAt: now + 1, limitsStale: true } }]) {
     let history = {}
-    for (const delay of [600, 900, 900]) {
+    for (const [index, delay] of [300, 600, 900, 900].entries()) {
       history = refresh.finished(history, ['codex'], aged, result, now)
+      assert.equal(history.codex.failures, index + 1)
       for (let seconds = 0; seconds <= 901; seconds++) {
         for (const force of [true, false]) {
           const cmd = refresh.command(missing, history, now + seconds * 1000, force, false)
@@ -37,6 +38,7 @@ test('stale or unchanged results double the delay up to 900s; forcing still wait
       assert.ok(refresh.command({ agy: {} }, history, now, true, false).includes('agy'))
     }
     history = refresh.finished(history, ['codex'], missing, fresh, now)
+    assert.equal(history.codex.failures, 0)
     assert.ok(refresh.command(fresh, history, now + 300001, false, false).includes('codex'))
     assert.equal(refresh.command(fresh, history, now + 179999, true, false).length, 0)
     assert.ok(refresh.command(fresh, history, now + 180000, true, false).includes('codex'))
@@ -67,7 +69,14 @@ test('widgets on several monitors share one reservation and one history', () => 
   assert.equal(shared.running, false)
   assert.equal(refresh.claim(shared, records, now + 1000, true).length, 0, 'second monitor must respect the 180s floor')
   assert.equal(refresh.claim(shared, records, now + 1000, false).length, 0, 'failed run backoff applies to every monitor')
-  assert.equal(refresh.claim(shared, records, now + 600001, false).length, 3)
+  assert.equal(shared.history.codex.failures, 1)
+  assert.equal(refresh.claim(shared, records, now + 299999, false).length, 0)
+  const retry = refresh.claim(shared, records, now + 300000, false)
+  assert.equal(retry.length, 3)
+  refresh.release(shared, retry, records, records, now + 300000)
+  assert.equal(shared.history.codex.failures, 2)
+  assert.equal(refresh.claim(shared, records, now + 300000 + 599999, false).length, 0)
+  assert.equal(refresh.claim(shared, records, now + 300000 + 600000, false).length, 3)
 })
 
 test('monitors see the same running agents, then the outcome of each record', () => {
@@ -131,9 +140,15 @@ test('only destroying the refresh owner releases the batch and notifies survivin
   assert.equal(state.shared.running, false)
   assert.equal(survivor.running, false)
   assert.equal(survivor.feedback.codex, 'failed')
+  assert.equal(state.shared.history.codex.failures, 1)
   assert.equal(refresh.claim(state.shared, missing, now + 179999, true).length, 0)
-  assert.equal(refresh.claim(state.shared, missing, now + 599999, false).length, 0)
-  assert.ok(refresh.claim(state.shared, missing, now + 600000, false).includes('codex'))
+  assert.equal(refresh.claim(state.shared, missing, now + 299999, false).length, 0)
+  const retry = refresh.claim(state.shared, missing, now + 300000, false)
+  assert.ok(retry.includes('codex'))
+  refresh.release(state.shared, retry, missing, missing, now + 300000)
+  assert.equal(state.shared.history.codex.failures, 2)
+  assert.equal(refresh.claim(state.shared, missing, now + 300000 + 599999, false).length, 0)
+  assert.ok(refresh.claim(state.shared, missing, now + 300000 + 600000, false).includes('codex'))
 })
 
 test('only a pending save with a surviving monitor needs a new writer', () => {

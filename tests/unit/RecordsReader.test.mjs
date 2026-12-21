@@ -66,22 +66,30 @@ test('every mode combination keeps Off out of Overview and hidden Auto out of th
   }
 })
 
-test('an unchanged failed refresh keeps Auto visible until a newer reading arrives', () => {
+test('an unchanged failed refresh shows ? on Auto after two failures (or at 0% left) until a newer reading arrives', () => {
   const Usage = load('Usage.js')
   const now = Date.now()
-  const refreshHistory = { codex: { failed: true, fetchedAt: now - 1000 } }
-  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js'), RefreshState: { lastFreshAutoNeeded: {} } })
   const settings = load('Settings.js').read({ providers: ['codex'], autoProviders: ['codex'] })
-  for (const limitsFetchedAt of [now - 1000, now]) {
-    const limits = [{ label: 'Weekly', percent: .5, resetsAt: new Date(now + 84 * 3600000).toISOString() }]
-    const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt }, now)
-    const snap = widget.pillSnapshot('codex', settings, { codex })
-    assert.equal(snap.pillLayout.question, limitsFetchedAt !== now)
-    assert.equal(snap.shownOnBar, limitsFetchedAt !== now)
+  const limits = percent => [{ label: 'Weekly', percent, resetsAt: new Date(now + 84 * 3600000).toISOString() }]
+  for (const [failures, percent, expectQuestion] of [[1, .5, false], [2, .5, true], [1, 1, true]]) {
+    const refreshHistory = { codex: { failed: true, failures, fetchedAt: now - 1000 } }
+    const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js'), RefreshState: { lastFreshAutoNeeded: {} } })
+    for (const limitsFetchedAt of [now - 1000, now]) {
+      const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits: limits(percent), limitsFetchedAt }, now)
+      const snap = widget.pillSnapshot('codex', settings, { codex })
+      const expected = expectQuestion && limitsFetchedAt !== now
+      assert.equal(snap.pillLayout.question, expected, JSON.stringify({ failures, percent, sameFetch: limitsFetchedAt !== now }))
+      assert.equal(snap.shownOnBar, expected || (percent === 1))
+      if (limitsFetchedAt !== now) {
+        assert.equal(snap.failed, true)
+        assert.equal(snap.sessionPace, expectQuestion ? null : codex.sessionPace)
+        assert.equal(snap.weeklyPace, expectQuestion ? null : codex.weeklyPace)
+      }
+    }
   }
 })
 
-test('a calm fresh reading lets its stale successor stay off the bar until a refresh fails', () => {
+test('a calm fresh reading lets its stale successor stay off the bar until a second failure', () => {
   const Usage = load('Usage.js')
   const now = Date.now()
   const refreshHistory = {}
@@ -98,7 +106,7 @@ test('a calm fresh reading lets its stale successor stay off the bar until a ref
   assert.equal(expired.stale, true)
   assert.equal(expired.shownOnBar, true)
   assert.equal(RefreshState.lastFreshAutoNeeded.codex, undefined)
-  refreshHistory.codex = { failed: true, fetchedAt: now - 300000 }
+  refreshHistory.codex = { failed: true, failures: 2, fetchedAt: now - 300000 }
   const failed = read(120, now - 300000)
   assert.equal(failed.failed, true)
   assert.equal(RefreshState.lastFreshAutoNeeded.codex, undefined)
@@ -107,7 +115,9 @@ test('a calm fresh reading lets its stale successor stay off the bar until a ref
   assert.equal(calm.shownOnBar, false)
   assert.equal(RefreshState.lastFreshAutoNeeded.codex, false)
   assert.equal(read(-1, now - 600000).shownOnBar, false)
-  refreshHistory.codex = { failed: true, fetchedAt: now - 600000 }
+  refreshHistory.codex = { failed: true, failures: 1, fetchedAt: now - 600000 }
+  assert.equal(read(-1, now - 600000).shownOnBar, false)
+  refreshHistory.codex = { failed: true, failures: 2, fetchedAt: now - 600000 }
   assert.equal(read(-1, now - 600000).shownOnBar, true)
 })
 

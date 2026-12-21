@@ -112,13 +112,17 @@ BarWidget {
     const reading = records[provider] || Usage.snapshot(provider, null, now)
     const last = refreshHistory[Usage.agentId(provider)]
     const autoMode = settings.autoProviders.includes(provider)
-    const failed = autoMode && last?.failed && last.fetchedAt === reading.limitsFetchedAt
-      && !reading.error && !reading.stale && !reading.setup && !reading.idle
-    const usage = failed ? Object.assign({}, reading, { failed: true, sessionPace: null, weeklyPace: null }) : reading
+    const sameFetch = !!last?.failed && last.fetchedAt === reading.limitsFetchedAt
+    const failed = autoMode && sameFetch && !reading.error && !reading.stale && !reading.setup && !reading.idle
+    const failures = sameFetch ? (last.failures ?? 2) : 0
+    const usage = failed ? Object.assign({}, reading, { failed: true }) : reading
     const layout = Visibility.layout(usage, Object.assign({}, settings, { autoMode }), now, graceUntil,
-      RefreshState.lastFreshAutoNeeded[provider], last?.failed === true)
+      RefreshState.lastFreshAutoNeeded[provider], failures)
     Visibility.rememberFresh(RefreshState.lastFreshAutoNeeded, provider, usage, layout)
-    return Object.assign({}, usage, { pillLayout: layout, shownOnBar: layout.shown })
+    const published = layout.question && usage.failed
+      ? Object.assign({}, usage, { sessionPace: null, weeklyPace: null })
+      : usage
+    return Object.assign({}, published, { pillLayout: layout, shownOnBar: layout.shown })
   }
 
   function overviewSnapshots(settings, records) {

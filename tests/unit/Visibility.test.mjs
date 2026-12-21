@@ -12,9 +12,9 @@ const settings = { autoMode: true, sessionMode: 'full', numberMode: 'auto', coun
 const steps = [null, -2, -1, 0, 1, 2]
 const pace = balanceStep => balanceStep === null ? null : { balanceStep, color: 'onPace' }
 
-test('Auto details and reveals follow exhaustion, severe deficits, 5-hour mild deficits, nudges and weekly Hoarding', () => {
+test('Auto details and reveals follow exhaustion, severe deficits, weekly under 10%, 5-hour mild deficits, nudges and weekly Hoarding', () => {
   for (const session of steps) for (const week of steps)
-  for (const left of [0, 1, 25, 26, 80]) for (const resetsInMs of [0, 1, 3599999, 3600000, 86399999, 86400000]) {
+  for (const left of [0, 1, 9, 10, 25, 26, 80]) for (const resetsInMs of [0, 1, 3599999, 3600000, 86399999, 86400000]) {
     const short = { kind: 'session', durationMs: 18000000, left, resetsInMs }
     const weekly = { kind: 'weekly', left, resetsInMs }
     const snapshot = { windows: [short, weekly], sessionPace: pace(session), weeklyPace: pace(week) }
@@ -23,7 +23,7 @@ test('Auto details and reveals follow exhaustion, severe deficits, 5-hour mild d
     const sessionSevere = session === -2
     const nudge = [1, 3599999].includes(resetsInMs) && session > 0 && [1, 2].includes(week)
     const sessionDetails = !left || sessionSevere || nudge
-    const weekDetails = !left || week === -2 || (week === 2 && resetsInMs > 0 && resetsInMs < 86400000)
+    const weekDetails = !left || left < 10 || week === -2 || (week === 2 && resetsInMs > 0 && resetsInMs < 86400000)
     const result = Visibility.layout(snapshot, settings, now)
     for (const [win, details] of [[result.sessions[0], sessionDetails], [result.weekly[0], weekDetails]]) {
       assert.equal(win.showNumber, details)
@@ -31,6 +31,19 @@ test('Auto details and reveals follow exhaustion, severe deficits, 5-hour mild d
     }
     assert.equal(result.autoNeeded, sessionDetails || weekDetails || week === 2 || session === -1)
     assert.equal(result.shown, result.autoNeeded)
+  }
+})
+
+test('weekly under 10% reveals with reason low only when numbers or countdowns can show', () => {
+  const weeklyLow = { kind: 'weekly', index: 0, left: 9, resetsInMs: 86400000 }
+  const snapshot = { windows: [weeklyLow], sessionPace: null, weeklyPace: pace(0) }
+  for (const numberMode of ['off', 'auto', 'on']) for (const countdownMode of ['off', 'auto', 'on']) {
+    const result = Visibility.layout(snapshot, { ...settings, numberMode, countdownMode }, now)
+    const detailsShown = numberMode !== 'off' || countdownMode !== 'off'
+    assert.equal(result.autoNeeded, detailsShown)
+    assert.equal(result.shown, detailsShown)
+    assert.equal(result.reason, detailsShown ? 'low' : '')
+    assert.equal(result.driver, detailsShown ? weeklyLow : null)
   }
 })
 
@@ -137,14 +150,14 @@ test('Auto replaces stale and failed details with a question mark except during 
   }
 })
 
-test('a lone fresh window shows on Auto exactly when cooked, severe, a 5-hour mild deficit or weekly Hoarding', () => {
+test('a lone fresh window shows on Auto exactly when cooked, severe, weekly under 10%, a 5-hour mild deficit or weekly Hoarding', () => {
   for (const [label, hours] of [['5-hour', 5], ['Weekly', 168]]) {
     for (let elapsed = 0; elapsed < 100; elapsed++) for (let used = 0; used <= 100; used++) {
       const resetsAt = new Date(now + (100 - elapsed) * hours * 36000).toISOString()
       const snapshot = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limitsFetchedAt: now,
         limits: [{ label, percent: used / 100, resetsAt }] }, now)
       const step = (snapshot.sessionPace || snapshot.weeklyPace).balanceStep
-      const due = used === 100 || step === -2 || (hours === 5 && step === -1) || (hours === 168 && step === 2)
+      const due = used === 100 || step === -2 || (hours === 5 && step === -1) || (hours === 168 && (step === 2 || 100 - used < 10))
       assert.equal(Visibility.layout(snapshot, settings, now).shown, due, `${label}, used ${used}, elapsed ${elapsed}`)
     }
   }
@@ -182,7 +195,7 @@ test('the 2026-12-20 readings show Claude for Hoarding and hide Gemini and Codex
   assert.ok(at('2026-12-20T19:06:33Z') - readings.gemini.limitsFetchedAt < 3600000)
 })
 
-test('one monitored window explains the reveal: cooked, severe, mild, nudge, then Hoarding', () => {
+test('one monitored window explains the reveal: cooked, severe, low, mild, nudge, then Hoarding', () => {
   for (const [session, week, left, expected, driver] of [[-1, 2, 20, 'mild', 0], [-1, -2, 20, 'severe', 1],
     [-2, 2, 0, 'cooked', 0], [0, 2, 20, 'hoarding', 1], [-2, 0, 20, 'severe', 0], [-2, null, 20, 'severe', 0],
     [-2, 1, 20, 'severe', 0], [-2, 2, 20, 'severe', 0], [-1, -1, 20, 'mild', 0], [-1, 1, 20, 'mild', 0],
@@ -191,6 +204,13 @@ test('one monitored window explains the reveal: cooked, severe, mild, nudge, the
     const result = Visibility.layout({ windows, sessionPace: pace(session), weeklyPace: pace(week) }, settings, now)
     assert.equal(result.reason, expected, `session ${session}, week ${week}`)
     assert.equal(result.driver, driver === null ? null : windows[driver])
+  }
+  const lowWeek = { ...weekly, left: 9, resetsInMs: 1000 }
+  for (const [session, week, expected, driver] of [[-2, 0, 'severe', 0], [-1, 0, 'low', 1], [0, -2, 'severe', 1], [0, 2, 'low', 1]]) {
+    const windows = [{ ...short, nudge: false, left: 20 }, lowWeek]
+    const result = Visibility.layout({ windows, sessionPace: pace(session), weeklyPace: pace(week) }, settings, now)
+    assert.equal(result.reason, expected, `lowWeek session ${session}, week ${week}`)
+    assert.equal(result.driver, windows[driver])
   }
   assert.equal(Visibility.layout(nudged, settings, now).reason, 'nudge')
   // A mild 5-hour window outranks a nudging one.
@@ -232,24 +252,54 @@ test('Auto has no compact layout', () => {
   assert.doesNotMatch(readFileSync(new URL('../../ProviderItem.qml', import.meta.url), 'utf8'), /compact/)
 })
 
-test('Auto keeps a calm stale reading off the bar for under an hour unless danger or a failing refresh says otherwise', () => {
+test('Auto delays the ? pill until a second consecutive failure unless error, Cooked or past staleness', () => {
+  const halfHour = 1800000
   const hour = 3600000
+  for (const refreshFailures of [0, 1, 2])
   for (const remembered of [true, false, undefined])
-  for (const age of [-1, 0, 1, hour - 1, hour, hour + 1])
+  for (const age of [-1, 0, 5 * 60000, halfHour - 1, halfHour, hour - 1, hour])
   for (const zeroLeft of [false, true])
-  for (const refreshFailed of [false, true])
+  for (const hasSession of [false, true])
   for (const state of [{ stale: true }, { failed: true }, { error: true }])
   for (const graceUntil of [0, now + 1]) {
-    const snapshot = { ...state, limitsFetchedAt: now - age, sessionPace: null, weeklyPace: null,
-      windows: [{ kind: 'session', index: 0, left: zeroLeft ? 0 : 40 }, { kind: 'weekly', index: 0, left: 60 }] }
-    const calm = !!state.stale && remembered === false && age >= 0 && age < hour && !zeroLeft && !refreshFailed
-    const expected = !!(state.failed || state.error) || (!calm && now >= graceUntil)
-    const result = Visibility.layout(snapshot, settings, now, graceUntil, remembered, refreshFailed)
-    const label = JSON.stringify({ remembered, age, zeroLeft, refreshFailed, state, graceUntil })
-    assert.equal(result.question, true, label)
-    assert.equal(result.shown, expected, label)
-    assert.equal(result.autoNeeded, expected, label)
+    const windows = hasSession
+      ? [{ kind: 'session', index: 0, left: zeroLeft ? 0 : 40 }, { kind: 'weekly', index: 0, left: 60 }]
+      : [{ kind: 'weekly', index: 0, left: zeroLeft ? 0 : 60 }]
+    const snapshot = { ...state, limitsFetchedAt: now - age, sessionPace: null, weeklyPace: null, windows }
+    const staleLimit = hasSession ? halfHour : hour
+    const label = JSON.stringify({ refreshFailures, remembered, age, zeroLeft, hasSession, state, graceUntil })
+    const result = Visibility.layout(snapshot, settings, now, graceUntil, remembered, refreshFailures)
+    if (state.error) {
+      assert.equal(result.question, true, label)
+      assert.equal(result.shown, true, label)
+      assert.equal(result.reason, 'error', label)
+    } else if (state.failed) {
+      const confirmed = refreshFailures >= 2 || zeroLeft || !(age >= 0 && age < staleLimit)
+      assert.equal(result.question, confirmed, label)
+      assert.equal(result.shown, confirmed, label)
+      assert.equal(result.reason, confirmed ? 'failed' : '', label)
+    } else {
+      const maxAge = refreshFailures > 0 ? staleLimit : hour
+      const calm = remembered === false && age >= 0 && age < maxAge && !zeroLeft && refreshFailures < 2
+      const expected = !calm && now >= graceUntil
+      assert.equal(result.question, true, label)
+      assert.equal(result.shown, expected, label)
+      assert.equal(result.autoNeeded, expected, label)
+    }
   }
+})
+
+test('a single failed refresh keeps a visible non-Cooked Auto provider on its normal layout', () => {
+  const snapshot = { ...deficit, failed: true, limitsFetchedAt: now - 5 * 60000 }
+  const first = Visibility.layout(snapshot, settings, now, 0, true, 1)
+  assert.equal(first.question, false)
+  assert.equal(first.shown, true)
+  assert.equal(first.reason, 'severe')
+  assert.equal(first.showSessionPace, true)
+  const second = Visibility.layout(snapshot, settings, now, 0, true, 2)
+  assert.equal(second.question, true)
+  assert.equal(second.shown, true)
+  assert.equal(second.reason, 'failed')
 })
 
 test('only a reading that is not stale, failed or error updates the remembered Auto need', () => {
