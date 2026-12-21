@@ -181,66 +181,18 @@ KeyboardPanel {
     return list
   }
 
-  readonly property Process signInProcess: Process {
-    id: signInProcess
-    running: false
-    stdinEnabled: true
-    stdout: SplitParser { onRead: line => root.handleSignInLine(line) }
-    onExited: root.signIn = SignIn.exited(root.signIn, root.t("signin.unfinished", "Sign-in did not finish. Try again."))
-  }
-
-  function startSignIn(provider, reauth) {
-    const cmd = SignIn.command(provider, reauth)
-    if (!cmd) return
-    if (signInProcess.running) signInProcess.signal(15)
-    signIn = SignIn.start(provider, reauth)
-    signInProcess.command = cmd
-    signInProcess.running = true
-    resetCursor()
-  }
-
-  function cancelSignIn() {
-    if (signInProcess.running) signInProcess.signal(15)
-    signIn = SignIn.initial()
-    resetCursor()
-  }
-
-  function handleSignInLine(line) {
-    const res = SignIn.parseLine(signIn, line)
-    const provider = signIn.provider
-    signIn = res.state
-    if (res.openUrl) Util.execArgv(SignIn.openUrlCommand(res.openUrl))
-    else if (res.focusBrowser) Util.execArgv(SignIn.focusBrowserCommand())
-    if (res.finished) {
-      if (provider) refreshProvider(provider)
-      setActiveTab("overview")
-      resetCursor()
-    }
-  }
-
-  function submitSignInCode(code) {
-    if (!signInProcess.running || code.trim() === "") return
-    signInProcess.write(code.trim() + "\n")
-    signIn = SignIn.submitCode(signIn)
-    keys.forceActiveFocus()
-  }
-
-  function openSignInPaste() {
-    signIn = Object.assign({}, signIn, { phase: "signin", checkingCode: false, needsPaste: true })
-  }
-
-  function reopenSignInUrl() {
-    const cmd = SignIn.openUrlCommand(signIn.url)
-    if (cmd) Util.execArgv(cmd)
-  }
+  signal startSignIn(string provider, bool reauth)
+  signal cancelSignIn()
+  signal submitSignInCode(string code)
+  signal openSignInPaste()
+  signal reopenSignInUrl()
+  signal clearSignInError()
 
   function runSetup(provider, snap) {
     startSignIn(provider, Card.setupAction(snap) === "reauth")
   }
 
-  Component.onDestruction: {
-    if (signInProcess.running) signInProcess.signal(15)
-  }
+  onInSignInChanged: resetCursor()
 
   readonly property TextMetrics paceLabelMetrics: TextMetrics {
     font.family: Style.font.family
@@ -302,7 +254,7 @@ KeyboardPanel {
       target: root
       function onOpenChanged() {
         if (root.open) {
-          if (root.signIn.stage !== "running") root.signIn = SignIn.initial()
+          if (root.signIn.stage !== "running") root.clearSignInError()
           root.resetCursor()
         }
       }
@@ -618,7 +570,7 @@ KeyboardPanel {
               foreground: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.body
-              function submit() { root.submitSignInCode(text); text = "" }
+              function submit() { root.submitSignInCode(text); text = ""; keys.forceActiveFocus() }
               Keys.onReturnPressed: event => { submit(); event.accepted = true }
               Keys.onEnterPressed: event => { submit(); event.accepted = true }
               Keys.onEscapePressed: event => { root.cancelSignIn(); event.accepted = true }
@@ -758,6 +710,7 @@ KeyboardPanel {
 
           UpdateLabel {
             id: overviewUpdate
+            leftPadding: 23
             strings: root.strings
             snapshot: overviewCard.snap
             feedback: root.refreshFeedback

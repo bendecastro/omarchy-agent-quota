@@ -32,13 +32,40 @@ function resetDue(record, last, now) {
     && now - expiredAt < resetGraceMs
 }
 
-function command(records, history, now, force, running) {
+function clearAgent(state, agent) {
+  if (state.history) delete state.history[agent]
+  if (state.feedback) delete state.feedback[agent]
+}
+
+function nextResetWakeMs(records, history, now) {
+  let minDelay = 0
+  for (const id of Object.keys(records || {})) {
+    const record = records[id]
+    const expiredAt = record && record.expiredAt
+    const fetched = record && record.limitsFetchedAt
+    if (!Number.isFinite(expiredAt) || expiredAt <= 0 || !Number.isFinite(fetched) || fetched <= 0) continue
+    if (now >= expiredAt + resetGraceMs) continue
+    const last = history && history[id]
+    let target = 0
+    if (!last || last.at < expiredAt) {
+      if (fetched < expiredAt) target = Math.max(expiredAt + resetSettleMs, fetched + collectorReuseMs)
+    } else if (!last.failed && last.resetExpiredAt === expiredAt && (last.resetAttempts || 0) < 2) {
+      target = Math.max(last.at + resetRetryDelayMs, fetched + collectorReuseMs)
+    }
+    if (!target || target >= expiredAt + resetGraceMs || target - now > maxAge) continue
+    const delay = Math.max(100, target - now)
+    if (!minDelay || delay < minDelay) minDelay = delay
+  }
+  return minDelay
+}
+
+function command(records, history, now, force, running, bypassFloor = false) {
   if (running) return []
   const agents = Object.keys(records).filter(id => {
     const last = history[id]
     const dueForReset = resetDue(records[id], last, now)
-    if (!dueForReset && last && now - last.at < (force ? floorMs : last.delay)) return false
-    if (!dueForReset && force && freshWithin(records[id], now, floorMs)) return false
+    if (!bypassFloor && !dueForReset && last && now - last.at < (force ? floorMs : last.delay)) return false
+    if (!bypassFloor && !dueForReset && force && freshWithin(records[id], now, floorMs)) return false
     return force || dueForReset || overdue(records[id], now)
   })
   return agents.length ? ['omarchy-agent-usage-update', '--limits-only'].concat(agents) : []
@@ -66,8 +93,8 @@ function finished(history, agents, before, after, now) {
 
 // Every bar widget instance (one per monitor) passes the same state object, so
 // at most one update runs per shell and the history and backoff are shared.
-function claim(state, records, now, force) {
-  const next = command(records, state.history, now, force, state.running)
+function claim(state, records, now, force, bypassFloor = false) {
+  const next = command(records, state.history, now, force, state.running, bypassFloor)
   if (!next.length && !force) return next
   const feedback = state.running ? Object.assign({}, state.feedback) : {}
   for (const id of Object.keys(records)) {

@@ -142,7 +142,7 @@ PopupCard {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: Pace.label(winCard.modelData.left, winCard.winPace, root.t, winCard.blocked)
-              color: Pace.color(winCard.winPace?.color, Commons.Color, Commons.Color.popups.text, root.palette)
+              color: Pace.color(winCard.winPace ? winCard.winPace.color : winCard.modelData.color, Commons.Color, Commons.Color.popups.text, root.palette)
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }

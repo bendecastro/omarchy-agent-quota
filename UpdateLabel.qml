@@ -15,7 +15,7 @@ Text {
   readonly property string age: Usage.updateAge(snapshot?.limitsFetchedAt, now)
   readonly property double fetchedAt: Number(snapshot?.limitsFetchedAt)
   readonly property bool isOld: Number.isFinite(fetchedAt) && fetchedAt > 0 && (now - fetchedAt) >= 15 * 60000
-  readonly property bool blockerShowsAge: !!(snapshot && (snapshot.stale === true || snapshot.failed === true)
+  readonly property bool blockerShowsAge: !!(snapshot && snapshot.stale === true
     && Array.isArray(snapshot.windows) && snapshot.windows.length > 0 && age !== "")
   readonly property bool shouldShow: status !== "" || (!blockerShowsAge && (snapshot?.stale === true || snapshot?.failed === true || isOld))
 

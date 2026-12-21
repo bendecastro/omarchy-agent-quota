@@ -227,3 +227,67 @@ test('expired monitored window triggers immediate post-reset refresh after 10s s
   const postReset = { agy: { limitsFetchedAt: expiredAt, expiredAt } }
   assert.equal(refresh.command(postReset, priorOk, expiredAt + 20000, false, false).length, 0)
 })
+
+test('clearAgent clears only the targeted agent history and feedback', () => {
+  const state = {
+    history: { grok: { failed: true, failures: 2 }, codex: { failed: false, failures: 0 } },
+    feedback: { grok: 'failed', codex: 'updated' },
+  }
+  refresh.clearAgent(state, 'grok')
+  assert.equal(state.history.grok, undefined)
+  assert.equal(state.feedback.grok, undefined)
+  assert.deepEqual(state.history.codex, { failed: false, failures: 0 })
+  assert.equal(state.feedback.codex, 'updated')
+})
+
+test('bypassFloor skips floorMs and freshWithin guards while still preventing overlap', () => {
+  const recent = { grok: { limitsFetchedAt: now - 5000 } }
+  const recentFail = { grok: { at: now - 5000, failed: true, failures: 1, fetchedAt: now - 5000, delay: 300000 } }
+
+  // Without bypassFloor: blocked by floorMs and freshWithin.
+  assert.equal(refresh.command(recent, recentFail, now, true, false).length, 0)
+  // With bypassFloor: runs unless another batch is already running.
+  assert.deepEqual(
+    Array.from(refresh.command(recent, recentFail, now, true, false, true)),
+    ['omarchy-agent-usage-update', '--limits-only', 'grok'],
+  )
+  assert.equal(refresh.command(recent, recentFail, now, true, true, true).length, 0)
+
+  const state = { history: { ...recentFail }, running: false }
+  assert.deepEqual(
+    Array.from(refresh.claim(state, recent, now, true, true)),
+    ['omarchy-agent-usage-update', '--limits-only', 'grok'],
+  )
+  assert.equal(state.running, true)
+  assert.equal(state.feedback.grok, 'running')
+})
+
+test('nextResetWakeMs schedules settle and clock-skew wakes inside maxAge and stops otherwise', () => {
+  const expiredAt = now + 60000
+  const fetchedAt = now - 30000
+  const records = { agy: { limitsFetchedAt: fetchedAt, expiredAt } }
+  const priorOk = { agy: { at: fetchedAt, failed: false, failures: 0, fetchedAt, delay: 300000 } }
+
+  // Window expires in 60s -> wake at expiredAt + 10s = 70s from now.
+  assert.equal(refresh.nextResetWakeMs(records, priorOk, now), 70000)
+  // Already past expiredAt + 10s and inside 90s grace with no attempt -> clamp to 100ms.
+  assert.equal(refresh.nextResetWakeMs(records, priorOk, expiredAt + 12000), 100)
+
+  // Collector reuse guard (15s after fetchedAt) pushes wake if fetched right before reset.
+  const justFetched = { agy: { limitsFetchedAt: expiredAt - 1000, expiredAt } }
+  assert.equal(refresh.nextResetWakeMs(justFetched, priorOk, expiredAt), 14000)
+
+  // One non-failed skew attempt -> wake at last.at + 30s.
+  const skewed = { agy: { limitsFetchedAt: expiredAt + 10000, expiredAt } }
+  const afterSkew = { agy: { at: expiredAt + 10000, failed: false, failures: 0, fetchedAt: expiredAt + 10000, delay: 300000, resetExpiredAt: expiredAt, resetAttempts: 1 } }
+  assert.equal(refresh.nextResetWakeMs(skewed, afterSkew, expiredAt + 15000), 25000)
+
+  // Stop when attempts exhausted, failed, past grace window, or farther than maxAge.
+  const afterSkew2 = { agy: { ...afterSkew.agy, resetAttempts: 2 } }
+  assert.equal(refresh.nextResetWakeMs(skewed, afterSkew2, expiredAt + 45000), 0)
+  const afterFail = { agy: { ...afterSkew.agy, failed: true } }
+  assert.equal(refresh.nextResetWakeMs(skewed, afterFail, expiredAt + 15000), 0)
+  assert.equal(refresh.nextResetWakeMs(records, priorOk, expiredAt + 90000), 0)
+  const far = { agy: { limitsFetchedAt: fetchedAt, expiredAt: now + 300000 } } // target = now + 310000 > maxAge
+  assert.equal(refresh.nextResetWakeMs(far, priorOk, now), 0)
+})

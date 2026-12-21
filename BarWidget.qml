@@ -6,6 +6,7 @@ import "Usage.js" as Usage
 import "Visibility.js" as Visibility
 import "Refresh.js" as Refresh
 import "RefreshState.js" as RefreshState
+import "SignIn.js" as SignIn
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
@@ -172,15 +173,122 @@ BarWidget {
 
   property var refreshFeedback: ({})
   property bool refreshing: false
+  property var signInState: RefreshState.signIn.state || SignIn.initial()
+  property var pendingSignIn: null
+  property bool stoppingSignIn: false
+  property var postSignInRefresh: null
+
+  function showSignIn(state) {
+    signInState = state || SignIn.initial()
+  }
+
+  function signInHost() {
+    return RefreshState.widgets[0] || root
+  }
+
+  function startSignIn(provider, reauth) {
+    const cmd = SignIn.command(provider, reauth)
+    if (!cmd) return
+    const next = SignIn.start(provider, reauth)
+    if (signInProcess.running) {
+      pendingSignIn = { cmd }
+      stoppingSignIn = true
+      RefreshState.publishSignIn(next)
+      signInProcess.signal(15)
+    } else {
+      pendingSignIn = null
+      stoppingSignIn = false
+      RefreshState.publishSignIn(next)
+      signInProcess.command = cmd
+      signInProcess.running = true
+    }
+  }
+
+  function cancelSignIn() {
+    pendingSignIn = null
+    if (signInProcess.running) {
+      stoppingSignIn = true
+      signInProcess.signal(15)
+    }
+    RefreshState.publishSignIn(SignIn.initial())
+  }
+
+  function handleSignInLine(line) {
+    if (stoppingSignIn) return
+    const res = SignIn.parseLine(signInState, line)
+    const provider = signInState.provider
+    RefreshState.publishSignIn(res.state)
+    if (res.openUrl) Util.execArgv(SignIn.openUrlCommand(res.openUrl))
+    else if (res.focusBrowser) Util.execArgv(SignIn.focusBrowserCommand())
+    if (res.finished) {
+      for (const widget of RefreshState.widgets) widget.popupTab = "overview"
+      if (provider) {
+        const agent = Usage.agentId(provider)
+        Refresh.clearAgent(RefreshState.shared, agent)
+        delete RefreshState.lastFreshSnapshot[provider]
+        delete RefreshState.lastFreshAutoNeeded[provider]
+        RefreshState.publish()
+        reader.reloadUsage(preferences.providers, agent)
+        postSignInRefresh = { provider, agent, at: Date.now() }
+        postSignInRefreshTimer.restart()
+      }
+    }
+  }
+
+  function submitSignInCode(code) {
+    if (!signInProcess.running || stoppingSignIn || code.trim() === "") return
+    signInProcess.write(code.trim() + "\n")
+    RefreshState.publishSignIn(SignIn.submitCode(signInState))
+  }
+
+  function openSignInPaste() {
+    if (signInState.stage !== "running") return
+    RefreshState.publishSignIn(Object.assign({}, signInState, { phase: "signin", checkingCode: false, needsPaste: true }))
+  }
+
+  function reopenSignInUrl() {
+    const cmd = SignIn.openUrlCommand(signInState.url)
+    if (cmd) Util.execArgv(cmd)
+  }
+
+  function clearSignInError() {
+    if (signInState.stage !== "running") RefreshState.publishSignIn(SignIn.initial())
+  }
 
   function showRefresh(feedback, running) {
     refreshHistory = RefreshState.shared.history
     if (!running && graceUntil) graceUntil = Refresh.wakeUntil(lastTick, Date.now(), graceUntil, RefreshState.shared.completed)
     refreshFeedback = feedback
     refreshing = running
-    if (running) feedbackTimer.stop()
-    else feedbackTimer.restart()
+    if (running) {
+      feedbackTimer.stop()
+      resetWakeTimer.stop()
+    } else {
+      feedbackTimer.restart()
+      scheduleResetWake()
+    }
   }
+
+  function scheduleResetWake() {
+    if (RefreshState.shared.running) {
+      resetWakeTimer.stop()
+      return
+    }
+    const records = {}
+    for (const provider of preferences.providers) {
+      const snap = reader.snapshots[provider]
+      if (snap) records[Usage.agentId(provider)] = snap
+    }
+    const delay = Refresh.nextResetWakeMs(records, RefreshState.shared.history, Date.now())
+    if (delay > 0) {
+      resetWakeTimer.interval = delay
+      resetWakeTimer.restart()
+    } else {
+      resetWakeTimer.stop()
+    }
+  }
+
+  onProviderSnapshotsChanged: scheduleResetWake()
 
   Timer {
     id: feedbackTimer
@@ -188,12 +296,42 @@ BarWidget {
     onTriggered: root.refreshFeedback = ({})
   }
 
+  Timer {
+    id: postSignInRefreshTimer
+    interval: 1500
+    repeat: false
+    onTriggered: {
+      const pending = root.postSignInRefresh
+      root.postSignInRefresh = null
+      if (!pending) return
+      const records = reader.reloadUsage(root.preferences.providers, pending.agent)
+      const snap = records[pending.agent]
+      if (!snap || snap.reauth || snap.setup || snap.stale || !(snap.limitsFetchedAt >= pending.at)) {
+        root.refreshUsage(true, pending.agent, true)
+      }
+    }
+  }
+
+  Timer {
+    id: resetWakeTimer
+    repeat: false
+    onTriggered: root.refreshUsage(false, "")
+  }
+
   Component.onCompleted: {
     syncFromSettings()
     RefreshState.widgets.push(root)
+    signInState = RefreshState.signIn.state || SignIn.initial()
     if (RefreshState.shared.running) showRefresh(RefreshState.shared.feedback, true)
+    else scheduleResetWake()
   }
   Component.onDestruction: {
+    if (signInProcess.running) {
+      stoppingSignIn = true
+      pendingSignIn = null
+      signInProcess.signal(15)
+      RefreshState.publishSignIn(SignIn.initial())
+    }
     const next = Refresh.detach(RefreshState.widgets, root, RefreshState.shared, refreshProcess.command, Date.now())
     RefreshState.widgets = next.widgets
     if (next.writer) {
@@ -232,7 +370,8 @@ BarWidget {
           bar: root.bar
           provider: modelData
           usage: root.providerSnapshots[modelData] || root.pillSnapshot(modelData, root.preferences, reader.snapshots)
-          opacity: root.refreshFeedback[agentId] === "running" ? 0.65 : 1
+          opacity: root.refreshFeedback[agentId] === "running"
+            || (root.signInState.stage === "running" && root.signInState.provider === modelData) ? 0.65 : 1
           baseFontSize: root.baseFontSize
           preferences: root.preferences
           palette: themeColors.palette
@@ -370,17 +509,24 @@ BarWidget {
         providerSnapshots: root.providerSnapshots
         preferences: root.preferences
         palette: themeColors.palette
+        signIn: root.signInState
         onSetActiveTab: function(tab) { root.popupTab = tab }
         onChange: (key, value) => RefreshState.widgets[0].changeSetting(key, value)
         onRefreshAll: root.refreshUsage(true, "")
         onRefreshProvider: provider => root.refreshUsage(true, Usage.agentId(provider))
+        onStartSignIn: (provider, reauth) => root.signInHost().startSignIn(provider, reauth)
+        onCancelSignIn: () => root.signInHost().cancelSignIn()
+        onSubmitSignInCode: code => root.signInHost().submitSignInCode(code)
+        onOpenSignInPaste: () => root.signInHost().openSignInPaste()
+        onReopenSignInUrl: () => root.signInHost().reopenSignInUrl()
+        onClearSignInError: () => root.signInHost().clearSignInError()
       }
     }
   }
 
-  function refreshUsage(force, onlyAgent) {
+  function refreshUsage(force, onlyAgent, bypassFloor) {
     var records = reader.reloadUsage(preferences.providers, onlyAgent)
-    var command = Refresh.claim(RefreshState.shared, records, Date.now(), force)
+    var command = Refresh.claim(RefreshState.shared, records, Date.now(), force, !!bypassFloor)
     if (force || command.length) RefreshState.publish()
     if (!command.length) return
     beforeRefresh = records
@@ -412,6 +558,26 @@ BarWidget {
       var records = reader.reloadUsage(root.preferences.providers, "")
       Refresh.release(RefreshState.shared, command, root.beforeRefresh, records, Date.now())
       RefreshState.publish()
+    }
+  }
+
+  Process {
+    id: signInProcess
+    running: false
+    stdinEnabled: true
+    stdout: SplitParser { onRead: line => root.handleSignInLine(line) }
+    onExited: {
+      if (root.stoppingSignIn) {
+        root.stoppingSignIn = false
+        if (root.pendingSignIn) {
+          const next = root.pendingSignIn
+          root.pendingSignIn = null
+          signInProcess.command = next.cmd
+          signInProcess.running = true
+        }
+        return
+      }
+      RefreshState.publishSignIn(SignIn.exited(root.signInState, translations.t("signin.unfinished", "Sign-in did not finish. Try again.")))
     }
   }
 

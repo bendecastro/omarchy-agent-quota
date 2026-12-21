@@ -9,6 +9,9 @@ const english = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.met
 const Pace = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Pace.js', import.meta.url), 'utf8'), Pace)
 const hover = readFileSync(new URL('../../HoverCard.qml', import.meta.url), 'utf8')
+const barWidget = readFileSync(new URL('../../BarWidget.qml', import.meta.url), 'utf8')
+const updateLabel = readFileSync(new URL('../../UpdateLabel.qml', import.meta.url), 'utf8')
+const providerItem = readFileSync(new URL('../../ProviderItem.qml', import.meta.url), 'utf8')
 
 test('Overview and hover omit numeric pace and hourly rates', () => {
   assert.doesNotMatch(hover + source, /deltaPercent|affordablePerHour|fairSharePerHour|%\/h/)
@@ -186,9 +189,52 @@ test('SettingsPopup yields during browser sign-in and uses SignIn browser comman
     inSignIn: false,
     signIn: { stage: '', phase: '', url: '', code: '', needsPaste: false, checkingCode: false },
   }), false)
-  assert.match(source, /SignIn\.openUrlCommand\(/)
-  assert.match(source, /SignIn\.focusBrowserCommand\(\)/)
+  assert.match(barWidget, /SignIn\.openUrlCommand\(/)
+  assert.match(barWidget, /SignIn\.focusBrowserCommand\(\)/)
+  assert.match(barWidget, /stoppingSignIn/)
+  assert.match(barWidget, /pendingSignIn/)
+  assert.match(barWidget, /RefreshState\.publishSignIn\(/)
+  assert.match(barWidget, /Refresh\.clearAgent\(/)
+  assert.match(barWidget, /postSignInRefreshTimer/)
+  assert.match(barWidget, /resetWakeTimer/)
+  assert.match(barWidget, /Refresh\.nextResetWakeMs\(/)
   assert.doesNotMatch(source, /"omarchy-launch-browser"/)
+  assert.doesNotMatch(barWidget, /"omarchy-launch-browser"/)
+})
+
+test('HoverCard falls back to window colour for Cooked labels when pace is null', () => {
+  const match = hover.match(/text: Pace\.label\(winCard\.[\s\S]*?color: (Pace\.color\([^)]+\))/)
+  assert.ok(match, 'missing HoverCard pace label color binding')
+  const colorExpr = match[1]
+  const theme = { warning: 'caution', urgent: '#d35f5f', accent: '#e68e0d', popups: { text: '#ffffff' } }
+  const resolved = vm.runInNewContext(colorExpr, {
+    Pace,
+    Commons: { Color: theme },
+    root: { palette: null },
+    winCard: { winPace: null, modelData: { color: 'urgent' } },
+  })
+  assert.equal(resolved, '#d35f5f')
+})
+
+test('UpdateLabel hides age on stale cards with windows but keeps age on fresh failed cards', () => {
+  const match = updateLabel.match(/readonly property bool blockerShowsAge:\s*([^]*?)\n\s*readonly property bool shouldShow:/)
+  assert.ok(match, 'missing UpdateLabel blockerShowsAge binding')
+  const evalBlocker = snapshot => vm.runInNewContext(match[1], { snapshot, age: '20m' })
+  assert.equal(evalBlocker({ stale: true, failed: false, windows: [{ left: 50 }] }), true)
+  assert.equal(evalBlocker({ stale: false, failed: true, windows: [{ left: 50 }] }), false)
+  assert.equal(evalBlocker({ stale: true, failed: true, windows: [{ left: 50 }] }), true)
+  assert.equal(evalBlocker({ stale: true, failed: false, windows: [] }), false)
+})
+
+test('ProviderItem colours reauth pills urgent like setup, error, and stale', () => {
+  const match = providerItem.match(/readonly property color labelColor:\s*(.+)$/m)
+  assert.ok(match, 'missing ProviderItem labelColor binding')
+  const evalColor = usage => vm.runInNewContext(match[1], { usage, urgentTextColor: 'RED', normalTextColor: 'FG' })
+  assert.equal(evalColor({ setup: true }), 'RED')
+  assert.equal(evalColor({ reauth: true }), 'RED')
+  assert.equal(evalColor({ error: true }), 'RED')
+  assert.equal(evalColor({ stale: true }), 'RED')
+  assert.equal(evalColor({ setup: false, reauth: false, error: false, stale: false }), 'FG')
 })
 
 test('SettingsPopup shows busy state until sign-in page, code, or paste prompt arrives', () => {

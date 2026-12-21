@@ -9,7 +9,8 @@ const focusBrowserScript =
   '[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exit 0\n' +
   'b=$(omarchy-cmd-default-browser 2>/dev/null) || exit 0\n' +
   's=${b%.desktop}\n' +
-  'for p in "^${s}$" "^${s##*.}$" "^${s%-browser}$" "^${s%-bin}$" "^${s%-stable}$"; do\n' +
+  'short=${s##*.}\n' +
+  'for p in "^${s}$" "^${short}$" "^${short%-browser}$" "^${short%-bin}$" "^${short%-stable}$" "^${s%-browser}$" "^${s%-bin}$" "^${s%-stable}$"; do\n' +
   '  omarchy-hyprland-focus-app "$p" && exit 0\n' +
   'done'
 
@@ -122,9 +123,12 @@ function parseLine(state, rawLine) {
   }
   const url = text.match(/(https:\/\/\S+)/)
   if (url && !next.url) {
-    next.url = url[1]
-    if (printsPage(next.provider)) openUrl = url[1]
-    else focusBrowser = true
+    const cleanUrl = url[1].replace(/[.,;:!?)\]}"'>]+$/, '')
+    if (cleanUrl.length > 'https://'.length) {
+      next.url = cleanUrl
+      if (printsPage(next.provider)) openUrl = cleanUrl
+      else focusBrowser = true
+    }
   }
   return { state: next, openUrl, focusBrowser, finished }
 }

@@ -145,6 +145,14 @@ test('parseLine strips ANSI and handles @@omarchy events, device codes, paste pr
   assert.equal(state.url, 'https://accounts.x.ai/activate')
   assert.equal(res.focusBrowser, false)
 
+  // Trailing sentence/wrapping punctuation is stripped, and bare "https://." is ignored.
+  res = SignIn.parseLine(SignIn.start('grok', true), 'Visit (https://accounts.x.ai/activate).')
+  assert.equal(res.state.url, 'https://accounts.x.ai/activate')
+  assert.equal(res.focusBrowser, true)
+  res = SignIn.parseLine(SignIn.start('grok', true), 'Placeholder https://.')
+  assert.equal(res.state.url, '')
+  assert.equal(res.focusBrowser, false)
+
   res = SignIn.parseLine(state, '@@omarchy paste Paste the code from Google')
   state = res.state
   assert.equal(state.needsPaste, true)
@@ -198,7 +206,7 @@ test('focusBrowserCommand and openUrlCommand pass URL as data and try desktop-en
   assert.equal(focusCmd[1], '-c')
   assert.match(focusCmd[2], /omarchy-cmd-default-browser/)
   assert.match(focusCmd[2], /omarchy-hyprland-focus-app/)
-  for (const pat of ['^${s}$', '^${s##*.}$', '^${s%-browser}$', '^${s%-bin}$', '^${s%-stable}$']) {
+  for (const pat of ['^${s}$', '^${short}$', '^${short%-browser}$', '^${short%-bin}$', '^${short%-stable}$', '^${s%-browser}$', '^${s%-bin}$', '^${s%-stable}$']) {
     assert.ok(focusCmd[2].includes(pat), `missing pattern ${pat}`)
   }
 
@@ -233,22 +241,15 @@ test('focusBrowserCommand and openUrlCommand pass URL as data and try desktop-en
     writeFileSync(log, '')
     writeStub('omarchy-cmd-default-browser', 'echo org.example.foo-browser.desktop')
     writeStub('omarchy-hyprland-focus-app', `printf 'focus:%s\\n' "$1" >> "${log}"\n[[ "$1" == "^foo$" ]]`)
-    // Check fallback when full desktop id and suffix do not match; note ${s##*.} runs before ${s%-browser}.
-    try {
-      execFileSync(focusCmd[0], focusCmd.slice(1), {
-        env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HYPRLAND_INSTANCE_SIGNATURE: 'test' },
-      })
-    } catch {
-      // Expected: ^foo$ is not produced by the listed patterns; check the attempted pattern list.
-    }
+    execFileSync(focusCmd[0], focusCmd.slice(1), {
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HYPRLAND_INSTANCE_SIGNATURE: 'test' },
+    })
     assert.equal(
       readFileSync(log, 'utf8'),
       [
         'focus:^org.example.foo-browser$',
         'focus:^foo-browser$',
-        'focus:^org.example.foo$',
-        'focus:^org.example.foo-browser$',
-        'focus:^org.example.foo-browser$',
+        'focus:^foo$',
         '',
       ].join('\n'),
     )

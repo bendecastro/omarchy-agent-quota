@@ -49,6 +49,19 @@ Window {
     { name: "5h last-hour nudge (Gemini Auto)", provider: "gemini", snap: makeSnap("gemini", { autoMode: true, sessionUsed: 0.42, sessionMinutes: 35, weeklyUsed: 0.35, weeklyMinutes: 5760 }) },
     { name: "Pinned healthy Full + On (Claude On)", provider: "claude", snap: makeSnap("claude", { autoMode: false, sessionUsed: 0.30, sessionMinutes: 210, weeklyUsed: 0.40, weeklyMinutes: 5760, numberMode: "on", countdownMode: "on" }) },
     { name: "Pinned failed (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, failed: true, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.30, weeklyMinutes: 5760 }) },
+    { name: "Pinned reauth (Grok On)", provider: "grok", snap: (() => {
+      const now = Date.now()
+      const snap = Usage.snapshot("grok", {
+        schemaVersion: 1, ready: true, limitsFetchedAt: now, limits: [],
+        usageStatusText: "Sign-in expired",
+        authHelpText: "Grok's saved sign-in expired. Start Grok to refresh it."
+      }, now)
+      const prefs = Settings.read({ providers: ["grok"], autoProviders: [] })
+      snap.pillLayout = Visibility.layout(snap, Object.assign({}, prefs, { autoMode: false }), now)
+      snap.shownOnBar = snap.pillLayout.shown
+      snap.prefs = prefs
+      return snap
+    })() },
     { name: "Auto stale (Gemini Auto)", provider: "gemini", snap: makeSnap("gemini", { autoMode: true, ageMinutes: 90, sessionUsed: 0.42, sessionMinutes: 180, weeklyUsed: 0.35, weeklyMinutes: 5760 }) }
   ]
 
