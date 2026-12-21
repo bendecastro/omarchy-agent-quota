@@ -238,3 +238,61 @@ test('either Codex window can drive the gauge without changing the other row', (
     }
   }
 })
+
+test('pillSnapshot holds a visible Auto pill during the 90s post-reset grace until refresh lands or fails', () => {
+  const Usage = load('Usage.js')
+  const Visibility = load('Visibility.js')
+  const baseNow = Date.UTC(2026, 11, 21, 20, 50, 0)
+  const fetchedAt = baseNow - 2000
+  const resetsAt = baseNow + 21000
+  const weekReset = baseNow + 5 * 86400000
+  let currentNow = baseNow
+  const refreshHistory = {}
+  const RefreshState = { lastFreshAutoNeeded: {}, lastFreshSnapshot: {} }
+  const settings = load('Settings.js').read({ providers: ['gemini'], autoProviders: ['gemini'] })
+  const widget = load('BarWidget.qml', {
+    Usage, Visibility, RefreshState, refreshHistory, graceUntil: 0,
+    Date: { now: () => currentNow },
+  })
+  const makeRecord = (sessionReset, fetched, sessionUsed = 0.21, weekUsed = 0.16) =>
+    Usage.snapshot('gemini', {
+      schemaVersion: 1, ready: true, limitsFetchedAt: fetched,
+      limits: [
+        { label: 'Session (5-hour)', percent: sessionUsed, resetsAt: new Date(sessionReset).toISOString() },
+        { label: 'Weekly (7-day)', percent: weekUsed, resetsAt: new Date(weekReset).toISOString() },
+      ],
+    }, currentNow)
+
+  // Before reset: fresh reading is shown (nudge) and cached.
+  const before = widget.pillSnapshot('gemini', settings, { gemini: makeRecord(resetsAt, fetchedAt) })
+  assert.equal(before.pillLayout.question, false)
+  assert.equal(before.shownOnBar, true)
+  assert.equal(before.pillLayout.showSessionPace, true)
+  assert.equal(RefreshState.lastFreshSnapshot.gemini.limitsFetchedAt, fetchedAt)
+
+  // 30s after reset: within 90s grace and no failed refresh -> holds the fresh pill, no ?.
+  currentNow = resetsAt + 30000
+  const held = widget.pillSnapshot('gemini', settings, { gemini: makeRecord(resetsAt, fetchedAt) })
+  assert.equal(held.pillLayout.question, false)
+  assert.equal(held.shownOnBar, true)
+  assert.equal(held.pillLayout.showSessionPace, true)
+
+  // If a post-reset refresh fails (at >= expiredAt), grace ends and ? shows immediately.
+  refreshHistory.agy = { at: resetsAt + 35000, failed: true, failures: 1, fetchedAt, delay: 300000 }
+  const failed = widget.pillSnapshot('gemini', settings, { gemini: makeRecord(resetsAt, fetchedAt) })
+  assert.equal(failed.pillLayout.question, true)
+  assert.equal(failed.shownOnBar, true)
+
+  // Clear history and advance past 90s grace -> ? shows.
+  delete refreshHistory.agy
+  currentNow = resetsAt + 90000
+  const timedOut = widget.pillSnapshot('gemini', settings, { gemini: makeRecord(resetsAt, fetchedAt) })
+  assert.equal(timedOut.pillLayout.question, true)
+  assert.equal(timedOut.shownOnBar, true)
+
+  // Fresh post-reset reading arrives (calm, future reset) -> updates immediately.
+  const freshSnap = makeRecord(resetsAt + 5 * 3600000, currentNow, 0, 0.25)
+  const recovered = widget.pillSnapshot('gemini', settings, { gemini: freshSnap })
+  assert.equal(recovered.pillLayout.question, false)
+  assert.equal(recovered.shownOnBar, false)
+})

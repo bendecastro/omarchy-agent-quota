@@ -331,3 +331,38 @@ test('only a reading that is not stale, failed or error updates the remembered A
     assert.equal(memory.codex, Object.keys(state).length ? 'before' : autoNeeded, JSON.stringify(state))
   }
 })
+
+test('holdResetGrace keeps a freshly expired reading for 90s until a post-reset refresh runs or fails', () => {
+  const fetchedAt = now - 23000
+  const expiredAt = now
+  const sessionWin = { kind: 'session', index: 0, left: 82 }
+  const cachedFresh = { stale: false, failed: false, error: false, limitsFetchedAt: fetchedAt, windows: [sessionWin] }
+  const reading = {
+    stale: true, limitsStale: false, error: false, failed: false,
+    limitsFetchedAt: fetchedAt, expiredAt, windows: [sessionWin],
+  }
+  const priorOk = { at: fetchedAt, failed: false, fetchedAt }
+
+  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt, undefined), true)
+  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt, priorOk), true)
+  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 89999, priorOk), true)
+
+  // Ends at 90s past reset.
+  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 90000, priorOk), false)
+  // Ends before reset.
+  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt - 1, priorOk), false)
+  // Ends once a post-reset refresh ran.
+  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 5000, { at: expiredAt, failed: false, fetchedAt }), false)
+  // Ends if the fetched reading already failed refresh.
+  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 5000, { at: fetchedAt + 1000, failed: true, fetchedAt }), false)
+  // Rejects limitsStale, errors, failed, non-stale, missing/mismatched cachedFresh, and over-age readings.
+  assert.equal(Visibility.holdResetGrace({ ...reading, limitsStale: true }, cachedFresh, settings, expiredAt, priorOk), false)
+  assert.equal(Visibility.holdResetGrace({ ...reading, error: true }, cachedFresh, settings, expiredAt, priorOk), false)
+  assert.equal(Visibility.holdResetGrace({ ...reading, failed: true }, cachedFresh, settings, expiredAt, priorOk), false)
+  assert.equal(Visibility.holdResetGrace({ ...reading, stale: false }, cachedFresh, settings, expiredAt, priorOk), false)
+  assert.equal(Visibility.holdResetGrace({ ...reading, expiredAt: 0 }, cachedFresh, settings, expiredAt, priorOk), false)
+  assert.equal(Visibility.holdResetGrace(reading, null, settings, expiredAt, priorOk), false)
+  assert.equal(Visibility.holdResetGrace(reading, { ...cachedFresh, stale: true }, settings, expiredAt, priorOk), false)
+  assert.equal(Visibility.holdResetGrace(reading, { ...cachedFresh, limitsFetchedAt: fetchedAt - 1 }, settings, expiredAt, priorOk), false)
+  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, fetchedAt + 1800000, priorOk), false)
+})

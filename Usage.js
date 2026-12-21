@@ -83,7 +83,7 @@ function readingPace(history, key, reset, duration, fetchedAt, used) {
 
 function readRecord(provider, record, now, history, monitorSession) {
   const data = { provider, windows: [], extraLines: [], sessionPace: null, weeklyPace: null,
-    resetCredits: null, plan: '', stale: false, status: 'setup', tooltip: 'Set up ' + provider + ' in Omarchy' }
+    resetCredits: null, plan: '', stale: false, expiredAt: 0, status: 'setup', tooltip: 'Set up ' + provider + ' in Omarchy' }
   if (!record) return data
   if (record.schemaVersion !== 1 || (record.id && record.id !== agentId(provider))) {
     data.status = 'error'
@@ -145,7 +145,10 @@ function readRecord(provider, record, now, history, monitorSession) {
       kind, index: indices[kind]++, pace: null, durationMs: duration, label, left, color: remainingColor(left),
       resetsInMs: remaining > 0 ? remaining : 0, resetText: '', resetAtText: '', resetColor: '',
     }
-    if ((weekly || monitorSession) && remaining <= 0) data.stale = true
+    if ((weekly || monitorSession) && remaining <= 0) {
+      data.stale = true
+      if (Number.isFinite(reset) && (!data.expiredAt || reset < data.expiredAt)) data.expiredAt = reset
+    }
     if (remaining > 0) {
       win.resetText = countdown(remaining)
       win.resetAtText = resetAt(new Date(reset), remaining)
@@ -170,7 +173,8 @@ function readRecord(provider, record, now, history, monitorSession) {
  * - provider, plan, tooltip, status (setup/idle/paused/error/stale/critical/warning/normal),
  *   boolean setup, idle, stale, error (also true for no usable windows outside setup/idle/stale).
  * - authHelpText (optional): sanitised collector advice for records with limits.
- * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale).
+ * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale),
+ *   expiredAt (earliest expired monitored window reset epoch ms, or 0).
  * - windows (sessions before weekly): kind ('session'|'weekly'), index within kind, pace, durationMs, resetsInMs
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
  *   resetColor (always plain), nudge (boolean), blockedByWeekly (boolean).

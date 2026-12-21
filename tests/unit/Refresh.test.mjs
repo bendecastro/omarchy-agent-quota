@@ -171,3 +171,41 @@ test('wake grace starts only after a gap over two minutes and ends on completion
   assert.equal(refresh.wakeUntil(now + 150000, now + 180000, until), 0)
   assert.equal(refresh.wakeUntil(now, now + 30000, until, now + 1), 0)
 })
+
+test('expired monitored window triggers immediate post-reset refresh after 15s reuse guard, once per reset', () => {
+  const fetchedAt = now - 23000
+  const expiredAt = now
+  const records = { agy: { limitsFetchedAt: fetchedAt, expiredAt } }
+  const priorOk = { agy: { at: fetchedAt, failed: false, failures: 0, fetchedAt, delay: 300000 } }
+
+  // Before reset: respects normal delay.
+  assert.equal(refresh.command(records, priorOk, expiredAt - 1, false, false).length, 0)
+
+  // After reset, wait while now - limitsFetchedAt < 15000 (collector reuse guard).
+  const tooRecent = { agy: { limitsFetchedAt: expiredAt - 10000, expiredAt } }
+  assert.equal(refresh.command(tooRecent, priorOk, expiredAt + 4999, false, false).length, 0)
+  assert.deepEqual(
+    Array.from(refresh.command(tooRecent, priorOk, expiredAt + 5000, false, false)),
+    ['omarchy-agent-usage-update', '--limits-only', 'agy'],
+  )
+
+  // Once 15s past fetch, bypasses both 5m delay and force floor immediately after reset.
+  for (const force of [false, true]) {
+    assert.deepEqual(
+      Array.from(refresh.command(records, priorOk, expiredAt, force, false)),
+      ['omarchy-agent-usage-update', '--limits-only', 'agy'],
+    )
+  }
+
+  // After a post-reset refresh runs (last.at >= expiredAt), normal backoff applies again.
+  const afterFailed = { agy: { at: expiredAt + 1000, failed: true, failures: 1, fetchedAt, delay: 300000 } }
+  assert.equal(refresh.command(records, afterFailed, expiredAt + 30000, false, false).length, 0)
+  assert.deepEqual(
+    Array.from(refresh.command(records, afterFailed, expiredAt + 301000, false, false)),
+    ['omarchy-agent-usage-update', '--limits-only', 'agy'],
+  )
+
+  // Already fetched at or after reset: no bypass.
+  const postReset = { agy: { limitsFetchedAt: expiredAt, expiredAt } }
+  assert.equal(refresh.command(postReset, priorOk, expiredAt + 20000, false, false).length, 0)
+})

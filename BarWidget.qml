@@ -112,13 +112,22 @@ BarWidget {
     const reading = records[provider] || Usage.snapshot(provider, null, now)
     const last = refreshHistory[Usage.agentId(provider)]
     const autoMode = settings.autoProviders.includes(provider)
-    const sameFetch = !!last?.failed && last.fetchedAt === reading.limitsFetchedAt
-    const failed = autoMode && sameFetch && !reading.error && !reading.stale && !reading.setup && !reading.idle
+    const layoutSettings = Object.assign({}, settings, { autoMode })
+    if (!RefreshState.lastFreshSnapshot) RefreshState.lastFreshSnapshot = {}
+    if (!reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
+      RefreshState.lastFreshSnapshot[provider] = reading
+    }
+    const cachedFresh = RefreshState.lastFreshSnapshot[provider]
+    const effective = Visibility.holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
+    const sameFetch = !!last?.failed && last.fetchedAt === effective.limitsFetchedAt
+    const failed = autoMode && sameFetch && !effective.error && !effective.stale && !effective.setup && !effective.idle
     const failures = sameFetch ? (last.failures ?? 2) : 0
-    const usage = failed ? Object.assign({}, reading, { failed: true }) : reading
-    const layout = Visibility.layout(usage, Object.assign({}, settings, { autoMode }), now, graceUntil,
+    const usage = failed ? Object.assign({}, effective, { failed: true }) : effective
+    const layout = Visibility.layout(usage, layoutSettings, now, graceUntil,
       RefreshState.lastFreshAutoNeeded[provider], failures)
-    Visibility.rememberFresh(RefreshState.lastFreshAutoNeeded, provider, usage, layout)
+    if (effective === reading) {
+      Visibility.rememberFresh(RefreshState.lastFreshAutoNeeded, provider, usage, layout)
+    }
     const published = layout.question && usage.failed
       ? Object.assign({}, usage, { sessionPace: null, weeklyPace: null })
       : usage

@@ -6,6 +6,7 @@ function monitorsSession(settings) {
 
 const halfHour = 1800000
 const hour = 3600000
+const resetGraceMs = 90000
 
 function hasZeroLeft(snapshot) {
   return Array.isArray(snapshot.windows) && snapshot.windows.some(win => win.left === 0)
@@ -14,6 +15,18 @@ function hasZeroLeft(snapshot) {
 function staleLimit(snapshot, settings) {
   const hasSession = Array.isArray(snapshot.windows) && snapshot.windows.some(win => win.kind === 'session')
   return monitorsSession(settings) && hasSession ? halfHour : hour
+}
+
+function holdResetGrace(reading, cachedFresh, settings, now, lastRefresh) {
+  if (!reading || !reading.stale || reading.limitsStale || reading.error || reading.failed) return false
+  if (!cachedFresh || cachedFresh.stale || cachedFresh.failed || cachedFresh.error) return false
+  if (cachedFresh.limitsFetchedAt !== reading.limitsFetchedAt) return false
+  const expiredAt = reading.expiredAt
+  if (!Number.isFinite(expiredAt) || expiredAt <= 0 || now < expiredAt || now - expiredAt >= resetGraceMs) return false
+  const age = now - reading.limitsFetchedAt
+  if (!(age >= 0 && age < staleLimit(reading, settings))) return false
+  if (lastRefresh && (lastRefresh.at >= expiredAt || (lastRefresh.failed && lastRefresh.fetchedAt === reading.limitsFetchedAt))) return false
+  return true
 }
 
 // Only a reading that is not stale, failed or error says whether Auto needed the pill.

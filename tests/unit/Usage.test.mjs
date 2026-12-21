@@ -450,3 +450,29 @@ test('weekly Cooked blocks non-empty session windows without mutating pace histo
   assert.equal(withSubLimitCooked.windows[0].blockedByWeekly, false)
   assert.ok(withSubLimitCooked.sessionPace !== null)
 })
+
+test('expiredAt records the earliest expired monitored window reset and stays 0 otherwise', () => {
+  const freshSnap = read({ limits: [session, weekly] })
+  assert.equal(freshSnap.expiredAt, 0)
+
+  const unmonitoredExpired = usage.snapshot('codex', {
+    ...record,
+    limits: [{ ...session, resetsAt: after(-0.1) }, weekly],
+  }, now, {}, false)
+  assert.equal(unmonitoredExpired.expiredAt, 0)
+
+  const earlierReset = Date.parse(after(-0.5))
+  const laterReset = Date.parse(after(-0.1))
+  const bothExpired = read({
+    limits: [
+      { ...session, resetsAt: new Date(laterReset).toISOString() },
+      { ...weekly, resetsAt: new Date(earlierReset).toISOString() },
+    ],
+  })
+  assert.equal(bothExpired.expiredAt, earlierReset)
+
+  const sessionOnlyExpired = read({
+    limits: [{ ...session, resetsAt: new Date(laterReset).toISOString() }, weekly],
+  })
+  assert.equal(sessionOnlyExpired.expiredAt, laterReset)
+})

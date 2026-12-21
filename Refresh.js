@@ -17,13 +17,23 @@ function overdue(record, now) {
   return !Number.isFinite(fetched) || fetched <= 0 || fetched > now || now - fetched > maxAge
 }
 
+function resetDue(record, last, now) {
+  const expiredAt = record && record.expiredAt
+  const fetched = record && record.limitsFetchedAt
+  if (!Number.isFinite(expiredAt) || expiredAt <= 0 || expiredAt > now) return false
+  if (!Number.isFinite(fetched) || fetched <= 0 || fetched >= expiredAt) return false
+  if (now - fetched < collectorReuseMs) return false
+  return !last || last.at < expiredAt
+}
+
 function command(records, history, now, force, running) {
   if (running) return []
   const agents = Object.keys(records).filter(id => {
     const last = history[id]
-    if (last && now - last.at < (force ? floorMs : last.delay)) return false
-    if (force && freshWithin(records[id], now, floorMs)) return false
-    return force || overdue(records[id], now)
+    const dueForReset = resetDue(records[id], last, now)
+    if (!dueForReset && last && now - last.at < (force ? floorMs : last.delay)) return false
+    if (!dueForReset && force && freshWithin(records[id], now, floorMs)) return false
+    return force || dueForReset || overdue(records[id], now)
   })
   return agents.length ? ['omarchy-agent-usage-update', '--limits-only'].concat(agents) : []
 }
