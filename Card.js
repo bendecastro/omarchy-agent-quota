@@ -45,12 +45,31 @@ function resetCreditsText(credits, t) {
   return [available, expiry ? t('credits.expiresIn', ' · expires in ') : '', expiry]
 }
 
+function primaryWindow(snap) {
+  const windows = snap && Array.isArray(snap.windows) ? snap.windows : []
+  if (!windows.length) return null
+  let best = windows[0]
+  for (let i = 1; i < windows.length; i++) {
+    const win = windows[i]
+    const bestLeft = typeof best.left === 'number' ? best.left : Infinity
+    const winLeft = typeof win.left === 'number' ? win.left : Infinity
+    if (winLeft < bestLeft || (winLeft === 0 && bestLeft === 0 && win.kind === 'weekly' && best.kind !== 'weekly')) {
+      best = win
+    }
+  }
+  return best
+}
+
 function why(snap, win, age, t) {
   if (!snap || (!snap.failed && !snap.stale)) return ''
-  const driver = snap.windows[0]
+  const driver = primaryWindow(snap)
   if (!driver || driver.kind !== win.kind || driver.index !== win.index) return ''
-  let line = snap.failed && !snap.authHelpText ? t('why.failed', 'Could not read usage. Refresh to retry.') : ''
-  if (!line) {
+  let line = ''
+  if (snap.failed && !snap.stale) {
+    line = snap.authHelpText
+      ? t('why.failedWithAdvice', 'Could not read usage. ') + snap.authHelpText
+      : t('why.failed', 'Could not read usage. Refresh to retry.')
+  } else {
     const advice = snap.authHelpText || t('why.refresh', 'Refresh to update.')
     line = age ? t('why.stale', '').replace('%1', age).replace('%2', win.left + '%') + ' ' + advice : advice
   }
@@ -59,7 +78,7 @@ function why(snap, win, age, t) {
 
 function blocker(snap, age, t) {
   if (!snap || (!snap.failed && !snap.stale)) return ''
-  const driver = snap.windows && snap.windows[0]
+  const driver = primaryWindow(snap)
   if (!driver) return statusSummary(snap, t)
   return why(snap, driver, age, t)
 }

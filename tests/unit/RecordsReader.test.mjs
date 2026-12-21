@@ -137,7 +137,7 @@ test('failed refresh keeps the hover windows on Auto and leaves On gauges unchan
   assert.equal(snapshot.error, false)
   assert.equal(snapshot.limitsFetchedAt, now)
   const on = widget.pillSnapshot('codex', { ...settings, autoProviders: [] }, { codex })
-  assert.ok(!on.failed && !on.error && on.pillLayout.showSessionPace && on.pillLayout.showWeeklyPace)
+  assert.ok(on.failed && !on.error && on.pillLayout.showSessionPace && on.pillLayout.showWeeklyPace)
   assert.equal(on.sessionPace, codex.sessionPace)
   assert.equal(on.weeklyPace, codex.weeklyPace)
 })

@@ -242,11 +242,12 @@ PopupCard {
       model: root.cardExtraLines
       delegate: Text {
         required property string modelData
+        readonly property bool exhausted: /— 0% left\b/.test(modelData)
         width: column.width
         textFormat: Text.PlainText
         text: modelData
-        color: Commons.Color.popups.text
-        opacity: 0.65
+        color: exhausted ? Commons.Color.urgent : Commons.Color.popups.text
+        opacity: (root.snapshot && (root.snapshot.stale || root.snapshot.failed)) ? 0.6 : exhausted ? 1.0 : 0.65
         elide: Text.ElideRight
         font.family: Style.font.family
         font.pixelSize: Style.font.caption

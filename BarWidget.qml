@@ -120,7 +120,7 @@ BarWidget {
     const cachedFresh = RefreshState.lastFreshSnapshot[provider]
     const effective = Visibility.holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
     const sameFetch = !!last?.failed && last.fetchedAt === effective.limitsFetchedAt
-    const failed = autoMode && sameFetch && !effective.error && !effective.stale && !effective.setup && !effective.idle
+    const failed = sameFetch && !effective.error && !effective.stale && !effective.setup && !effective.idle
     const failures = sameFetch ? (last.failures ?? 2) : 0
     const usage = failed ? Object.assign({}, effective, { failed: true }) : effective
     const layout = Visibility.layout(usage, layoutSettings, now, graceUntil,

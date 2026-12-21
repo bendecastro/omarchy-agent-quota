@@ -1,6 +1,9 @@
 const maxAge = 300000
 const floorMs = 180000
 const collectorReuseMs = 15000
+const resetSettleMs = 10000
+const resetRetryDelayMs = 30000
+const resetGraceMs = 90000
 
 function wakeUntil(lastTick, now, until, completed = 0) {
   if (now - lastTick > 120000) until = now + floorMs
@@ -20,10 +23,13 @@ function overdue(record, now) {
 function resetDue(record, last, now) {
   const expiredAt = record && record.expiredAt
   const fetched = record && record.limitsFetchedAt
-  if (!Number.isFinite(expiredAt) || expiredAt <= 0 || expiredAt > now) return false
-  if (!Number.isFinite(fetched) || fetched <= 0 || fetched >= expiredAt) return false
-  if (now - fetched < collectorReuseMs) return false
-  return !last || last.at < expiredAt
+  if (!Number.isFinite(expiredAt) || expiredAt <= 0 || now < expiredAt + resetSettleMs) return false
+  if (!Number.isFinite(fetched) || fetched <= 0 || now - fetched < collectorReuseMs) return false
+  if (!last || last.at < expiredAt) return fetched < expiredAt
+  return !last.failed && last.resetExpiredAt === expiredAt
+    && (last.resetAttempts || 0) < 2
+    && now - last.at >= resetRetryDelayMs
+    && now - expiredAt < resetGraceMs
 }
 
 function command(records, history, now, force, running) {
@@ -48,7 +54,12 @@ function finished(history, agents, before, after, now) {
     const prevFailures = prev?.failed ? (prev.failures ?? 1) : 0
     const failures = failed ? prevFailures + 1 : 0
     const delay = !failed ? maxAge : failures === 1 ? maxAge : Math.min(900000, (prev ? prev.delay : maxAge) * 2)
-    next[id] = { at: now, failed: !!failed, failures, fetchedAt: record.limitsFetchedAt, delay }
+    const afterExp = record.expiredAt > 0 && now >= record.expiredAt ? record.expiredAt : 0
+    const beforeExp = before[id]?.expiredAt > 0 && now >= before[id].expiredAt ? before[id].expiredAt : 0
+    const trackedReset = afterExp || beforeExp
+    const resetAttempts = trackedReset ? (prev?.resetExpiredAt === trackedReset ? (prev.resetAttempts || 0) + 1 : 1) : 0
+    next[id] = { at: now, failed: !!failed, failures, fetchedAt: record.limitsFetchedAt, delay,
+      resetExpiredAt: trackedReset, resetAttempts }
   }
   return next
 }

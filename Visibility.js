@@ -20,13 +20,20 @@ function staleLimit(snapshot, settings) {
 function holdResetGrace(reading, cachedFresh, settings, now, lastRefresh) {
   if (!reading || !reading.stale || reading.limitsStale || reading.error || reading.failed) return false
   if (!cachedFresh || cachedFresh.stale || cachedFresh.failed || cachedFresh.error) return false
-  if (cachedFresh.limitsFetchedAt !== reading.limitsFetchedAt) return false
   const expiredAt = reading.expiredAt
   if (!Number.isFinite(expiredAt) || expiredAt <= 0 || now < expiredAt || now - expiredAt >= resetGraceMs) return false
-  const age = now - reading.limitsFetchedAt
+  const age = now - cachedFresh.limitsFetchedAt
   if (!(age >= 0 && age < staleLimit(reading, settings))) return false
-  if (lastRefresh && (lastRefresh.at >= expiredAt || (lastRefresh.failed && lastRefresh.fetchedAt === reading.limitsFetchedAt))) return false
-  return true
+  if (lastRefresh && lastRefresh.failed
+      && (lastRefresh.at >= expiredAt || lastRefresh.fetchedAt === cachedFresh.limitsFetchedAt || lastRefresh.fetchedAt === reading.limitsFetchedAt)) {
+    return false
+  }
+  if (lastRefresh && lastRefresh.at >= expiredAt) {
+    return !lastRefresh.failed && lastRefresh.resetExpiredAt === expiredAt
+      && (lastRefresh.resetAttempts || 0) < 2
+      && reading.limitsFetchedAt >= expiredAt
+  }
+  return cachedFresh.limitsFetchedAt === reading.limitsFetchedAt
 }
 
 // Only a reading that is not stale, failed or error says whether Auto needed the pill.

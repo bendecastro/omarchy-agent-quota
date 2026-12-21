@@ -79,7 +79,8 @@ test('stale and failed windows prefer collector advice, keeping the last reading
       for (const authHelpText of ['Open the provider app.', '']) {
         const snap = { windows: [win], stale: !failed, failed, authHelpText }
         const dated = 'No fresh reading for 42m. Last known: 37% left. '
-        const expected = failed && !authHelpText ? 'Could not read usage. Refresh to retry.'
+        const expected = failed
+          ? (authHelpText ? 'Could not read usage. ' + authHelpText : 'Could not read usage. Refresh to retry.')
           : (age ? dated : '') + (authHelpText || 'Refresh to update.')
         assert.equal(card.why(snap, win, age, t), 'Weekly: ' + expected)
       }
@@ -87,14 +88,20 @@ test('stale and failed windows prefer collector advice, keeping the last reading
   }
 })
 
-test('blocker returns empty for healthy readings, driver why with windows, and statusSummary without', () => {
+test('blocker returns empty for healthy readings, primaryWindow why with windows, and statusSummary without', () => {
   const win = { label: 'Weekly', left: 37 }
+  const session = { label: '5-hour', kind: 'session', left: 83 }
+  const cookedWeek = { label: 'Weekly', kind: 'weekly', left: 0 }
   assert.equal(card.blocker(null, '3m', t), '')
   assert.equal(card.blocker({ windows: [win] }, '3m', t), '')
   assert.equal(card.blocker({ windows: [win], stale: true }, '42m', t),
     'Weekly: No fresh reading for 42m. Last known: 37% left. Refresh to update.')
   assert.equal(card.blocker({ windows: [win], failed: true, authHelpText: 'Open the provider app.' }, '12m', t),
-    'Weekly: No fresh reading for 12m. Last known: 37% left. Open the provider app.')
+    'Weekly: Could not read usage. Open the provider app.')
+  assert.equal(card.blocker({ windows: [session, cookedWeek], failed: true }, '5m', t),
+    'Weekly: Could not read usage. Refresh to retry.')
+  assert.equal(card.blocker({ windows: [session, cookedWeek], stale: true }, '42m', t),
+    'Weekly: No fresh reading for 42m. Last known: 0% left. Refresh to update.')
   assert.equal(card.blocker({ windows: [], failed: true }, '12m', t), 'Could not read usage. Refresh to retry.')
   assert.equal(card.blocker({ windows: [], stale: true, authHelpText: 'Sign in again.' }, '12m', t), 'Sign in again.')
 })

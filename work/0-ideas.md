@@ -12,6 +12,5 @@ Last reviewed: 2026-12-15 (4 ideas)
 - Learn the session-to-week exchange rate (weekly points one full 5-hour window costs) from how both windows move, so a nudge can tell whether the remaining windows could still spend the week (audit 2026-12-20; only if the half-day rule proves noisy).
 - No check opens the hover card on the live bar: `scripts/hover-look` renders it offscreen and `scripts/bar-look` captures only the bar strip, so pointer activation and placement stay unverified.
 - Show banked reset credits on the bar only when their expiry is near; otherwise hover and Overview (design critique 2026-12-20, finding 11).
-- Overview says "No fresh reading for 12m" for a fresh reading whose refresh failed; use failed wording plus the collector's advice (`Card.js`, design critique 2026-12-20, finding 15).
 - Check the reset-credits glyph and the word "available" on the real host; consider "2 reset credits" (design critique 2026-12-20, finding 16).
 - Idle reveal: check per provider whether an idle subscription's clock is running before keeping or dropping it (audit 2026-12-20).

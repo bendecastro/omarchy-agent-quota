@@ -198,7 +198,10 @@ function snapshot(provider, record, now, history = {}, monitorSession = true) {
   }
   if (!data.stale) {
     const weeklyWindows = data.windows.filter(win => win.kind === 'weekly')
+    const sessionWindows = data.windows.filter(win => win.kind === 'session')
     const weeklyCooked = weeklyWindows.length > 0 && weeklyWindows.every(win => win.left === 0)
+    const sessionCooked = sessionWindows.length > 0 && sessionWindows.every(win => win.left === 0)
+    const weeklyRed = !weeklyCooked && weeklyWindows.some(win => (win.left > 0 && win.left < 10) || win.pace?.balanceStep === -2)
     data.sessionPace = null
     data.weeklyPace = null
     for (const win of data.windows) {
@@ -213,6 +216,11 @@ function snapshot(provider, record, now, history = {}, monitorSession = true) {
         win.pace = Object.assign({}, win.pace, { color: 'surplus' })
       } else if (win.kind === 'session' && win.pace.balanceStep > 0) {
         win.pace = { balanceStep: 0, color: 'onPace' }
+      }
+      if (weeklyRed && win.kind === 'session' && win.pace.balanceStep === 0 && win.pace.color === 'onPace') {
+        win.pace = { balanceStep: 0, color: '' }
+      } else if (sessionCooked && win.kind === 'weekly' && win.pace.balanceStep === 2 && win.pace.color === 'surplus') {
+        win.pace = { balanceStep: 2, color: '' }
       }
       const gauge = win.kind === 'weekly' ? 'weeklyPace' : 'sessionPace'
       if (!data[gauge] || win.pace.balanceStep < data[gauge].balanceStep) data[gauge] = win.pace

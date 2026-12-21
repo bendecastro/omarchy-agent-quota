@@ -172,40 +172,58 @@ test('wake grace starts only after a gap over two minutes and ends on completion
   assert.equal(refresh.wakeUntil(now, now + 30000, until, now + 1), 0)
 })
 
-test('expired monitored window triggers immediate post-reset refresh after 15s reuse guard, once per reset', () => {
+test('expired monitored window triggers immediate post-reset refresh after 10s settle and 15s reuse guard, with one clock-skew retry', () => {
   const fetchedAt = now - 23000
   const expiredAt = now
   const records = { agy: { limitsFetchedAt: fetchedAt, expiredAt } }
   const priorOk = { agy: { at: fetchedAt, failed: false, failures: 0, fetchedAt, delay: 300000 } }
 
-  // Before reset: respects normal delay.
+  // Before reset + 10s settle buffer: respects normal delay.
   assert.equal(refresh.command(records, priorOk, expiredAt - 1, false, false).length, 0)
+  assert.equal(refresh.command(records, priorOk, expiredAt + 9999, false, false).length, 0)
 
   // After reset, wait while now - limitsFetchedAt < 15000 (collector reuse guard).
-  const tooRecent = { agy: { limitsFetchedAt: expiredAt - 10000, expiredAt } }
-  assert.equal(refresh.command(tooRecent, priorOk, expiredAt + 4999, false, false).length, 0)
+  const tooRecent = { agy: { limitsFetchedAt: expiredAt - 1000, expiredAt } }
+  assert.equal(refresh.command(tooRecent, priorOk, expiredAt + 13999, false, false).length, 0)
   assert.deepEqual(
-    Array.from(refresh.command(tooRecent, priorOk, expiredAt + 5000, false, false)),
+    Array.from(refresh.command(tooRecent, priorOk, expiredAt + 14000, false, false)),
     ['omarchy-agent-usage-update', '--limits-only', 'agy'],
   )
 
-  // Once 15s past fetch, bypasses both 5m delay and force floor immediately after reset.
+  // Once settled and 15s past fetch, bypasses both 5m delay and force floor immediately.
   for (const force of [false, true]) {
     assert.deepEqual(
-      Array.from(refresh.command(records, priorOk, expiredAt, force, false)),
+      Array.from(refresh.command(records, priorOk, expiredAt + 10000, force, false)),
       ['omarchy-agent-usage-update', '--limits-only', 'agy'],
     )
   }
 
-  // After a post-reset refresh runs (last.at >= expiredAt), normal backoff applies again.
-  const afterFailed = { agy: { at: expiredAt + 1000, failed: true, failures: 1, fetchedAt, delay: 300000 } }
-  assert.equal(refresh.command(records, afterFailed, expiredAt + 30000, false, false).length, 0)
+  // After a failed post-reset refresh, normal backoff applies again.
+  const afterFailed = { agy: { at: expiredAt + 10000, failed: true, failures: 1, fetchedAt, delay: 300000, resetExpiredAt: expiredAt, resetAttempts: 1 } }
+  assert.equal(refresh.command(records, afterFailed, expiredAt + 45000, false, false).length, 0)
   assert.deepEqual(
-    Array.from(refresh.command(records, afterFailed, expiredAt + 301000, false, false)),
+    Array.from(refresh.command(records, afterFailed, expiredAt + 310000, false, false)),
     ['omarchy-agent-usage-update', '--limits-only', 'agy'],
   )
 
-  // Already fetched at or after reset: no bypass.
+  // Clock skew: Attempt 1 succeeded with a new fetchedAt >= expiredAt but still expiredAt -> allow ONE retry after 30s inside 90s grace.
+  const skewed = { agy: { limitsFetchedAt: expiredAt + 10000, expiredAt } }
+  const afterSkew = refresh.finished(priorOk, ['agy'], records, skewed, expiredAt + 10000)
+  assert.equal(afterSkew.agy.failed, false)
+  assert.equal(afterSkew.agy.resetExpiredAt, expiredAt)
+  assert.equal(afterSkew.agy.resetAttempts, 1)
+  assert.equal(refresh.command(skewed, afterSkew, expiredAt + 39999, false, false).length, 0)
+  assert.deepEqual(
+    Array.from(refresh.command(skewed, afterSkew, expiredAt + 40000, false, false)),
+    ['omarchy-agent-usage-update', '--limits-only', 'agy'],
+  )
+  // After Attempt 2 still returns expiredAt, stop retrying until normal backoff.
+  const skewed2 = { agy: { limitsFetchedAt: expiredAt + 40000, expiredAt } }
+  const afterSkew2 = refresh.finished(afterSkew, ['agy'], skewed, skewed2, expiredAt + 40000)
+  assert.equal(afterSkew2.agy.resetAttempts, 2)
+  assert.equal(refresh.command(skewed2, afterSkew2, expiredAt + 75000, false, false).length, 0)
+
+  // Already fetched at or after reset with no prior skew attempt: no bypass.
   const postReset = { agy: { limitsFetchedAt: expiredAt, expiredAt } }
   assert.equal(refresh.command(postReset, priorOk, expiredAt + 20000, false, false).length, 0)
 })

@@ -28,6 +28,7 @@
   "why.stale": "No fresh reading for %1. Last known: %2 left.",
   "why.refresh": "Refresh to update.",
   "why.failed": "Could not read usage. Refresh to retry.",
+  "why.failedWithAdvice": "Could not read usage. ",
   "mode.auto": "Auto",
   "mode.off": "Off",
   "setting.detailMode": "Bar details",

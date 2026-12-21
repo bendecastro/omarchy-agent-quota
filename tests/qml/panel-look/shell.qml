@@ -104,7 +104,11 @@ SettingsPopup {
         claude: makeSnap("claude", {
           autoMode: true, plan: "Max", ageMinutes: 12,
           failed: true,
-          authHelpText: "Open Claude to refresh your session."
+          authHelpText: "Open Claude to refresh your session.",
+          limits: [
+            { label: "5-hour", percent: 0.17, resetsAt: new Date(Date.now() + 212 * 60000).toISOString() },
+            { label: "Weekly", percent: 1.0, resetsAt: new Date(Date.now() + 442 * 60000).toISOString() }
+          ]
         }),
         gemini: makeSnap("gemini", {
           autoMode: false, plan: "Pro", ageMinutes: 2,
@@ -122,13 +126,19 @@ SettingsPopup {
       providerSnapshots = {
         claude: makeSnap("claude", {
           autoMode: true, plan: "Max", ageMinutes: 3,
-          sessionUsed: 0.17, sessionMinutes: 212,
-          weeklyUsed: 1.0, weeklyMinutes: 442
+          limits: [
+            { label: "5-hour", percent: 0.17, resetsAt: new Date(Date.now() + 212 * 60000).toISOString() },
+            { label: "Weekly", percent: 1.0, resetsAt: new Date(Date.now() + 442 * 60000).toISOString() },
+            { label: "Fable Weekly", percent: 0.74, resetsAt: new Date(Date.now() + 442 * 60000).toISOString() }
+          ]
         }),
         codex: makeSnap("codex", {
           autoMode: false, plan: "Plus", ageMinutes: 2,
-          sessionUsed: 0.85, sessionMinutes: 180,
-          weeklyUsed: 1.0, weeklyMinutes: 1440
+          limits: [
+            { label: "5-hour", percent: 0.85, resetsAt: new Date(Date.now() + 180 * 60000).toISOString() },
+            { label: "Weekly", percent: 1.0, resetsAt: new Date(Date.now() + 1440 * 60000).toISOString() },
+            { label: "Spark Weekly", percent: 1.0, resetsAt: new Date(Date.now() + 1440 * 60000).toISOString() }
+          ]
         }),
         gemini: makeSnap("gemini", {
           autoMode: true, plan: "Pro", ageMinutes: 4,

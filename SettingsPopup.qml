@@ -327,7 +327,9 @@ KeyboardPanel {
           required property int index
           required property string modelData
           readonly property var snap: root.snapshotFor(modelData)
-          readonly property var cardWindows: snap && !snap.stale && !snap.failed && !snap.error && Array.isArray(snap.windows) ? snap.windows : []
+          readonly property var cardWindows: snap && !snap.error && Array.isArray(snap.windows) ? snap.windows : []
+          readonly property var cardExtraLines: snap && !snap.error && Array.isArray(snap.extraLines) ? snap.extraLines : []
+          readonly property bool isDegraded: !!(snap && (snap.stale || snap.failed))
           width: overviewTab.width
           spacing: Style.space(4)
 
@@ -378,6 +380,23 @@ KeyboardPanel {
             provider: overviewCard.modelData
           }
 
+          Text {
+            visible: text !== ""
+            width: overviewCard.width
+            leftPadding: 23
+            textFormat: Text.PlainText
+            text: overviewCard.snap && (overviewCard.snap.stale || overviewCard.snap.failed)
+              ? Card.blocker(overviewCard.snap, overviewUpdate.age, root.t)
+              : overviewCard.cardWindows.length === 0
+                ? Card.statusSummary(overviewCard.snap, root.t)
+                : ""
+            color: Commons.Color.popups.text
+            opacity: 0.68
+            wrapMode: Text.WordWrap
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+
           Repeater {
             model: overviewCard.cardWindows
             delegate: Item {
@@ -387,9 +406,10 @@ KeyboardPanel {
               readonly property bool driver: Card.isDriver(overviewCard.snap, modelData, root.providerMode(overviewCard.modelData) === "auto")
               readonly property bool blocked: Card.isBlocked(overviewCard.snap, modelData)
               readonly property bool calmPercent: Card.isCalmPercent(overviewCard.snap, modelData, root.providerMode(overviewCard.modelData) === "auto")
+              readonly property bool calmPace: !!(winPace && !winPace.color && !driver && !blocked)
               width: overviewCard.width
               height: 18
-              opacity: winRow.blocked ? 0.6 : 1.0
+              opacity: overviewCard.isDegraded || winRow.blocked ? 0.6 : 1.0
 
               Text {
                 anchors.left: parent.left
@@ -398,7 +418,7 @@ KeyboardPanel {
                 textFormat: Text.PlainText
                 text: winRow.modelData.label
                 color: Commons.Color.popups.text
-                opacity: winRow.driver || winRow.blocked ? 1.0 : 0.72
+                opacity: winRow.driver || winRow.blocked || overviewCard.isDegraded ? 1.0 : 0.72
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
                 font.bold: winRow.driver
@@ -414,7 +434,7 @@ KeyboardPanel {
                   textFormat: Text.PlainText
                   text: winRow.modelData.left + "%"
                   color: Pace.color(winRow.modelData.color, Commons.Color)
-                  opacity: winRow.calmPercent && !winRow.blocked ? 0.72 : 1.0
+                  opacity: winRow.calmPercent && !winRow.blocked && !overviewCard.isDegraded ? 0.72 : 1.0
                   font.family: Style.font.family
                   font.pixelSize: Style.font.body
                   font.bold: !winRow.calmPercent
@@ -426,7 +446,7 @@ KeyboardPanel {
                   textFormat: Text.PlainText
                   text: "(" + winRow.modelData.resetText + ")"
                   color: Commons.Color.popups.text
-                  opacity: winRow.blocked ? 0.85 : 0.7
+                  opacity: winRow.blocked || overviewCard.isDegraded ? 0.85 : 0.7
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -435,19 +455,20 @@ KeyboardPanel {
                   size: PaceGauge.Card
                   fallbackColor: Commons.Color.popups.text
                   visible: winRow.winPace !== null || winRow.blocked
-                  opacity: winRow.winPace !== null ? 1 : 0
+                  opacity: winRow.winPace !== null ? (winRow.calmPace ? 0.72 : 1.0) : 0
                   anchors.verticalCenter: parent.verticalCenter
                   pace: winRow.winPace
                   palette: root.palette
                 }
 
                 Text {
-                  visible: text !== ""
+                  visible: text !== "" || (overviewCard.isDegraded && overviewCard.cardWindows.some(w => w.left === 0))
                   width: Math.ceil(root.paceLabelMetrics.advanceWidth)
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: Pace.label(winRow.modelData.left, winRow.winPace, root.t, winRow.blocked)
                   color: Pace.color(winRow.winPace ? winRow.winPace.color : winRow.modelData.color, Commons.Color, Commons.Color.popups.text, root.palette)
+                  opacity: winRow.calmPace ? 0.72 : 1.0
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -455,19 +476,21 @@ KeyboardPanel {
             }
           }
 
-          Text {
-            visible: overviewCard.cardWindows.length === 0
-            width: overviewCard.width
-            leftPadding: 23
-            textFormat: Text.PlainText
-            text: overviewCard.snap && (overviewCard.snap.stale || overviewCard.snap.failed)
-              ? Card.blocker(overviewCard.snap, overviewUpdate.age, root.t)
-              : Card.statusSummary(overviewCard.snap, root.t)
-            color: Commons.Color.popups.text
-            opacity: 0.68
-            wrapMode: Text.WordWrap
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
+          Repeater {
+            model: overviewCard.cardExtraLines
+            delegate: Text {
+              required property string modelData
+              readonly property bool exhausted: /— 0% left\b/.test(modelData)
+              width: overviewCard.width
+              leftPadding: 23
+              textFormat: Text.PlainText
+              text: modelData
+              color: exhausted ? Commons.Color.urgent : Commons.Color.popups.text
+              opacity: overviewCard.isDegraded ? 0.6 : exhausted ? 1.0 : 0.65
+              elide: Text.ElideRight
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
           }
 
           PanelSeparator {

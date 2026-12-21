@@ -28,4 +28,6 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 - `surplus` (weekly `Hoarding` and the 5-hour last-hour nudge) uses the active theme’s `magenta` (`color5`), falling back to `Commons.Color.accent` if absent or identical to `Commons.Color.urgent`.
 - Unfilled segments use the pill label or popup text colour at 0.22 opacity.
 - Session windows blocked by a Cooked weekly window clear their alert colour and use plain text dimmed to 0.6 opacity (see [ADR 0001](../decisions/0001-pace-as-balance.md)).
-- In Overview, calm plain percentages (`>=20%` left, non-driver `On pace`, `Slacking`, and `Grounded` rows) use regular weight at 0.72 opacity; alert-coloured (`<20%`), driver, and actionable-pace percentages stay bold at full opacity.
+- In Overview, calm plain percentages (`>=20%` left, non-driver `On pace`, `Slacking`, and `Grounded` rows) use regular weight at 0.72 opacity, and calm plain pace gauges/labels (such as `Slacking`) also dim to 0.72 opacity; alert-coloured (`<20%`), driver, and actionable-pace elements stay bold at full opacity.
+- Cross-window muting drops 5-hour `On pace` green to plain text when Weekly is in red danger, and drops Weekly `Hoarding` magenta to plain text when every tracked 5-hour window is Cooked (see [ADR 0001](../decisions/0001-pace-as-balance.md)).
+- Scoped `extraLines` highlight `— 0% left` in `Commons.Color.urgent` in both Hover and Overview (dimmed to 0.6 opacity on degraded cards).

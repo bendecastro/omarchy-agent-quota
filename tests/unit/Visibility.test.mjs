@@ -114,9 +114,13 @@ test('only actionable session surplus turns mauve; missing or exhausted weekly q
     // Half the week gone: the week is behind from 57% left; severe from 38% left.
     const nudge = percent !== null && percent <= .43
     const weeklyCooked = percent === 1
+    const weeklyRed = percent !== null && !weeklyCooked && (percent >= .62 || percent > .9)
     if (weeklyCooked) {
       assert.equal(snapshot.sessionPace, null)
       assert.equal(result.showSessionPace, false)
+    } else if (weeklyRed) {
+      assert.equal(snapshot.sessionPace.color, '')
+      assert.equal(snapshot.sessionPace.balanceStep, 0)
     } else {
       assert.equal(snapshot.sessionPace.color, nudge ? 'surplus' : 'onPace')
       assert.equal(snapshot.sessionPace.balanceStep, nudge ? 2 : 0)
@@ -351,8 +355,15 @@ test('holdResetGrace keeps a freshly expired reading for 90s until a post-reset 
   assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 90000, priorOk), false)
   // Ends before reset.
   assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt - 1, priorOk), false)
-  // Ends once a post-reset refresh ran.
+  // Ends once a post-reset refresh ran with no clock-skew retry pending.
   assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 5000, { at: expiredAt, failed: false, fetchedAt }), false)
+  // Holds while the single clock-skew retry is pending (resetAttempts < 2, !failed, reading fetched at/after reset).
+  const skewedReading = { ...reading, limitsFetchedAt: expiredAt + 10000 }
+  const skewAttempt1 = { at: expiredAt + 10000, failed: false, fetchedAt: expiredAt + 10000, resetExpiredAt: expiredAt, resetAttempts: 1 }
+  assert.equal(Visibility.holdResetGrace(skewedReading, cachedFresh, settings, expiredAt + 20000, skewAttempt1), true)
+  // Ends once clock-skew retry is exhausted (resetAttempts >= 2).
+  const skewAttempt2 = { at: expiredAt + 40000, failed: false, fetchedAt: expiredAt + 40000, resetExpiredAt: expiredAt, resetAttempts: 2 }
+  assert.equal(Visibility.holdResetGrace({ ...reading, limitsFetchedAt: expiredAt + 40000 }, cachedFresh, settings, expiredAt + 45000, skewAttempt2), false)
   // Ends if the fetched reading already failed refresh.
   assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 5000, { at: fetchedAt + 1000, failed: true, fetchedAt }), false)
   // Rejects limitsStale, errors, failed, non-stale, missing/mismatched cachedFresh, and over-age readings.
