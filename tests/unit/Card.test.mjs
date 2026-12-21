@@ -171,22 +171,11 @@ test('isCalmPercent softens only fresh, non-driver, plain-colour calm windows', 
   assert.equal(card.isCalmPercent(driverSnap, baseWin, false), true)
 })
 
-test('setupAction and setupCommand map lapsed sign-in and setup to Omarchy account-add commands', () => {
+test('setupAction distinguishes lapsed sign-in from first-time setup', () => {
   assert.equal(card.setupAction(null), '')
   assert.equal(card.setupAction({ setup: false, reauth: false }), '')
   assert.equal(card.setupAction({ setup: true, reauth: false }), 'setup')
   assert.equal(card.setupAction({ setup: true, reauth: true }), 'reauth')
   assert.equal(card.setupAction({ setup: false, reauth: true }), 'reauth')
-
-  assert.deepEqual(
-    Array.from(card.setupCommand('grok', { setup: true, reauth: true })),
-    ['omarchy-launch-floating-terminal-with-presentation', 'omarchy-agent-account-add --reauth :primary grok'],
-  )
-  assert.deepEqual(
-    Array.from(card.setupCommand('gemini', { setup: true, reauth: false })),
-    ['omarchy-launch-floating-terminal-with-presentation', 'omarchy-agent-account-add agy'],
-  )
-  assert.equal(card.setupCommand('grok', { setup: false, reauth: false }), null)
-  assert.equal(card.setupCommand('unknown', { setup: true, reauth: false }), null)
-  assert.equal(card.setupCommand('grok', { error: true, setup: false, reauth: false }), null)
+  assert.equal(card.setupAction({ error: true, setup: true, reauth: true }), '')
 })

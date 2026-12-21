@@ -11,7 +11,7 @@ mkdir -p "$cache"
 tmp=$(mktemp -d "$cache/quota-qml.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 ln -s "$shell"/{Commons,Ui,services} "$PWD/assets" "$tmp/"
-cp Shortcut.js Settings.js RecordsReader.qml Visibility.js Card.js ProviderHeader.qml PanelCursor.js Pace.js PaceGauge.qml ThemeColors.qml Usage.js UpdateLabel.qml ProviderItem.qml BarClickTarget.qml PillPress.js tests/qml/*.qml "$tmp/"
+cp Shortcut.js SignIn.js Settings.js RecordsReader.qml Visibility.js Card.js ProviderHeader.qml PanelCursor.js Pace.js PaceGauge.qml ThemeColors.qml Usage.js UpdateLabel.qml ProviderItem.qml BarClickTarget.qml PillPress.js tests/qml/*.qml "$tmp/"
 sed 's/^KeyboardPanel {/OffscreenPanel {/' SettingsPopup.qml > "$tmp/SettingsPopup.qml"
 grep -q '^OffscreenPanel {' "$tmp/SettingsPopup.qml" || { echo 'Cannot replace KeyboardPanel surface' >&2; exit 1; }
 mkdir -p "$tmp/.local/state/omarchy/current/theme"

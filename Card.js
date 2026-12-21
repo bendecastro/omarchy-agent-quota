@@ -83,21 +83,9 @@ function blocker(snap, age, t) {
   return why(snap, driver, age, t)
 }
 
-const accountAgentIds = { claude: 'claude', codex: 'codex', gemini: 'agy', grok: 'grok', muse: 'muse' }
-
 function setupAction(snap) {
   if (!snap || snap.error) return ''
   if (snap.reauth) return 'reauth'
   if (snap.setup) return 'setup'
   return ''
-}
-
-function setupCommand(provider, snap) {
-  const action = setupAction(snap)
-  const agent = accountAgentIds[provider]
-  if (!action || !agent) return null
-  const cmd = action === 'reauth'
-    ? 'omarchy-agent-account-add --reauth :primary ' + agent
-    : 'omarchy-agent-account-add ' + agent
-  return ['omarchy-launch-floating-terminal-with-presentation', cmd]
 }

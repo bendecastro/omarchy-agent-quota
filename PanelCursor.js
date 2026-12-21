@@ -37,6 +37,12 @@ function layout(state) {
     return items.filter(item => item.enabled || item.keepWhenDisabled)
   }
   var enabled = state.enabledProviders
+  if (state.activeTab === 'signin') {
+    var result = [[control('header', 'cancel')]]
+    var actions = Array.isArray(state.signInActions) ? state.signInActions : []
+    for (var action of actions) result.push([control('signin:' + action, action)])
+    return result
+  }
   if (state.activeTab !== 'settings') {
     var result = [navigable([
       control('header', 'refresh', enabled.length > 0), control('header', 'settings')

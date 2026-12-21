@@ -10,6 +10,7 @@ import qs.Ui
 import "PanelCursor.js" as PanelCursor
 import "Pace.js" as Pace
 import "Card.js" as Card
+import "SignIn.js" as SignIn
 
 KeyboardPanel {
   id: root
@@ -158,11 +159,79 @@ KeyboardPanel {
     return providerSnapshots && providerSnapshots[id] ? providerSnapshots[id] : null
   }
 
-  function runSetup(provider, snap) {
-    const cmd = Card.setupCommand(provider, snap)
+  property var signIn: SignIn.initial()
+  readonly property bool inSignIn: signIn.stage !== ""
+  readonly property bool pasteLinkShown: inSignIn && signIn.stage === "running" && signIn.phase === "signin"
+    && signIn.provider === "claude" && !signIn.needsPaste && !signIn.checkingCode
+  readonly property var signInActions: {
+    if (!inSignIn) return []
+    const list = []
+    if (signIn.stage === "running" && signIn.phase === "signin") {
+      if (pasteLinkShown) list.push("paste")
+      if (signIn.url !== "" && !signIn.checkingCode) list.push("reopen")
+    } else if (signIn.stage === "error") {
+      list.push("retry")
+    }
+    return list
+  }
+
+  readonly property Process signInProcess: Process {
+    id: signInProcess
+    running: false
+    stdinEnabled: true
+    stdout: SplitParser { onRead: line => root.handleSignInLine(line) }
+    onExited: root.signIn = SignIn.exited(root.signIn, root.t("signin.unfinished", "Sign-in did not finish. Try again."))
+  }
+
+  function startSignIn(provider, reauth) {
+    const cmd = SignIn.command(provider, reauth)
     if (!cmd) return
-    Util.execArgv(cmd)
-    close()
+    if (signInProcess.running) signInProcess.signal(15)
+    signIn = SignIn.start(provider, reauth)
+    signInProcess.command = cmd
+    signInProcess.running = true
+    resetCursor()
+  }
+
+  function cancelSignIn() {
+    if (signInProcess.running) signInProcess.signal(15)
+    signIn = SignIn.initial()
+    resetCursor()
+  }
+
+  function handleSignInLine(line) {
+    const res = SignIn.parseLine(signIn, line)
+    const provider = signIn.provider
+    signIn = res.state
+    if (res.openUrl) Util.execArgv(["omarchy-launch-browser", res.openUrl])
+    if (res.finished) {
+      if (provider) refreshProvider(provider)
+      setActiveTab("overview")
+      resetCursor()
+    }
+  }
+
+  function submitSignInCode(code) {
+    if (!signInProcess.running || code.trim() === "") return
+    signInProcess.write(code.trim() + "\n")
+    signIn = SignIn.submitCode(signIn)
+    keys.forceActiveFocus()
+  }
+
+  function openSignInPaste() {
+    signIn = Object.assign({}, signIn, { phase: "signin", checkingCode: false, needsPaste: true })
+  }
+
+  function reopenSignInUrl() {
+    if (signIn.url !== "") Util.execArgv(["omarchy-launch-browser", signIn.url])
+  }
+
+  function runSetup(provider, snap) {
+    startSignIn(provider, Card.setupAction(snap) === "reauth")
+  }
+
+  Component.onDestruction: {
+    if (signInProcess.running) signInProcess.signal(15)
   }
 
   readonly property TextMetrics paceLabelMetrics: TextMetrics {
@@ -179,8 +248,10 @@ KeyboardPanel {
   property var cursorButtons: []
   property var cursor: ({ row: "header", action: activeTab === "settings" ? "overview" : "settings", goal: null })
   readonly property var cursorRows: PanelCursor.layout({
-    activeTab, shortcutAction, orderedProviders, enabledProviders, modeChoices,
+    activeTab: inSignIn ? "signin" : activeTab,
+    shortcutAction, orderedProviders, enabledProviders, modeChoices,
     setupProviders: enabledProviders.filter(id => Card.setupAction(snapshotFor(id)) !== ""),
+    signInActions,
     displayOptions: [],
     settings: [sessionChoices, detailChoices].map(group =>
       ({ row: group.cursorRow, choices: group.choices }))
@@ -205,7 +276,11 @@ KeyboardPanel {
   }
 
   function resetCursor() {
-    navigate({ row: "header", action: activeTab === "settings" ? "overview" : "settings" })
+    if (inSignIn) {
+      navigate({ row: "header", action: "cancel" })
+    } else {
+      navigate({ row: "header", action: activeTab === "settings" ? "overview" : "settings" })
+    }
   }
 
   onActiveTabChanged: resetCursor()
@@ -214,14 +289,20 @@ KeyboardPanel {
 
   PanelKeyCatcher {
     id: keys
+    blocked: pasteField.visible && pasteField.activeFocus
     Connections {
       target: root
-      function onOpenChanged() { if (root.open) root.resetCursor() }
+      function onOpenChanged() {
+        if (root.open) {
+          if (root.signIn.stage !== "running") root.signIn = SignIn.initial()
+          root.resetCursor()
+        }
+      }
     }
     onMoveRequested: (dx, dy) => root.navigate({ dx, dy })
     onActivateRequested: if (root.cursorTarget && root.cursorTarget.enabled) root.cursorTarget.clicked()
-    onTabRequested: root.setActiveTab(root.activeTab === "overview" ? "settings" : "overview")
-    onCloseRequested: root.close()
+    onTabRequested: if (!root.inSignIn) root.setActiveTab(root.activeTab === "overview" ? "settings" : "overview")
+    onCloseRequested: if (root.inSignIn) root.cancelSignIn(); else root.close()
   }
 
   contentWidth: fittedContentWidth(Style.space(350))
@@ -234,10 +315,11 @@ KeyboardPanel {
 
     Item {
       width: parent.width
-      height: Math.max(titleText.implicitHeight, headerControls.implicitHeight)
+      height: Math.max(titleText.implicitHeight, signInHeader.implicitHeight, headerControls.implicitHeight)
 
       Text {
         id: titleText
+        visible: !root.inSignIn
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
@@ -249,6 +331,52 @@ KeyboardPanel {
       }
 
       Row {
+        id: signInHeader
+        visible: root.inSignIn
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(8)
+
+        Image {
+          readonly property int iconSize: root.signIn.provider ? Card.iconSize(root.signIn.provider) : 14
+          anchors.verticalCenter: parent.verticalCenter
+          width: iconSize
+          height: iconSize
+          source: root.signIn.provider ? Qt.resolvedUrl("assets/" + root.signIn.provider + ".svg") : ""
+          sourceSize.width: iconSize * 2
+          sourceSize.height: iconSize * 2
+          fillMode: Image.PreserveAspectFit
+          smooth: true
+          mipmap: true
+        }
+
+        Column {
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 1
+
+          Text {
+            textFormat: Text.PlainText
+            text: root.signIn.provider ? root.t("provider." + root.signIn.provider, root.signIn.provider) : ""
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.subtitle
+            font.bold: true
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            text: root.signIn.reauth
+              ? root.t("signin.signingInAgain", "Signing in again")
+              : root.t("signin.settingUp", "Setting up")
+            color: Commons.Color.popups.text
+            opacity: 0.65
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+        }
+      }
+
+      Row {
         id: headerControls
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
@@ -256,8 +384,23 @@ KeyboardPanel {
 
         CursorButton {
           cursorRow: "header"
+          action: "cancel"
+          visible: root.inSignIn
+          text: root.signIn.stage === "error"
+            ? root.t("signin.back", "Back")
+            : root.t("signin.cancel", "Cancel")
+          bordered: true
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(7)
+          verticalPadding: Style.space(3)
+          onClicked: root.cancelSignIn()
+        }
+
+        CursorButton {
+          cursorRow: "header"
           action: "refresh"
           id: refreshButton
+          visible: !root.inSignIn
           enabled: root.enabledProviders.length > 0
           opacity: enabled ? 1 : 0.35
           readonly property var results: Object.values(root.refreshFeedback)
@@ -292,7 +435,7 @@ KeyboardPanel {
           cursorRow: "header"
           id: settingsIconButton
           action: "settings"
-          visible: root.activeTab === "overview"
+          visible: !root.inSignIn && root.activeTab === "overview"
           iconText: "\uf013"
           iconSize: Style.font.body
           bordered: false
@@ -309,7 +452,7 @@ KeyboardPanel {
           cursorRow: "header"
           id: overviewButton
           action: "overview"
-          visible: root.activeTab === "settings"
+          visible: !root.inSignIn && root.activeTab === "settings"
           text: root.t("tab.overview", "Overview")
           bordered: true
           fontSize: Style.font.caption
@@ -323,8 +466,196 @@ KeyboardPanel {
     PanelSeparator {}
 
     Column {
+      id: signInTab
+      visible: root.inSignIn
+      width: parent.width
+      spacing: Style.space(10)
+
+      Column {
+        visible: root.signIn.stage === "running" && root.signIn.phase !== "signin"
+        width: parent.width
+        spacing: Style.space(6)
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.signIn.status || root.t("signin.starting", "Starting sign-in…")
+          color: Commons.Color.popups.text
+          opacity: 0.72
+          wrapMode: Text.WordWrap
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Rectangle {
+          visible: root.signIn.phase === "get"
+          width: parent.width
+          height: Style.space(6)
+          radius: height / 2
+          color: Qt.alpha(Commons.Color.popups.text, 0.16)
+
+          Rectangle {
+            width: Math.max(parent.height, parent.width * root.signIn.progress)
+            height: parent.height
+            radius: height / 2
+            color: Commons.Color.accent
+          }
+        }
+      }
+
+      Column {
+        visible: root.signIn.stage === "running" && root.signIn.phase === "signin"
+        width: parent.width
+        spacing: Style.space(10)
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.signIn.checkingCode
+            ? root.t("signin.checkingCode", "Checking code…")
+            : root.t("signin.loginBrowser", "Log in through your browser")
+          color: Commons.Color.popups.text
+          wrapMode: Text.WordWrap
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          font.bold: true
+        }
+
+        Column {
+          visible: root.signIn.code !== ""
+          width: parent.width
+          spacing: Style.space(4)
+
+          Text {
+            textFormat: Text.PlainText
+            text: root.t("signin.confirmCode", "Confirm this code in your browser")
+            color: Commons.Color.popups.text
+            opacity: 0.68
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            text: root.signIn.code
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.display
+            font.bold: true
+            font.letterSpacing: 2
+          }
+        }
+
+        Column {
+          visible: root.signIn.needsPaste
+          width: parent.width
+          spacing: Style.space(6)
+
+          Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            text: root.signIn.pasteHint || root.t("signin.pasteCode", "Paste the code from your browser")
+            color: Commons.Color.popups.text
+            opacity: 0.68
+            wrapMode: Text.WordWrap
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+
+          Row {
+            width: parent.width
+            spacing: Style.space(6)
+
+            TextField {
+              id: pasteField
+              width: Math.max(0, parent.width - pasteSubmit.implicitWidth - parent.spacing)
+              placeholderText: root.t("signin.placeholderCode", "Paste code")
+              password: true
+              foreground: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              function submit() { root.submitSignInCode(text); text = "" }
+              Keys.onReturnPressed: event => { submit(); event.accepted = true }
+              Keys.onEnterPressed: event => { submit(); event.accepted = true }
+              Keys.onEscapePressed: event => { root.cancelSignIn(); event.accepted = true }
+              onVisibleChanged: if (visible) forceActiveFocus()
+              Connections {
+                target: root
+                function onSignInChanged() {
+                  if (!root.signIn.needsPaste || root.signIn.stage !== "running") pasteField.text = ""
+                }
+              }
+            }
+
+            Button {
+              id: pasteSubmit
+              text: root.t("signin.submit", "Submit")
+              bordered: true
+              enabled: pasteField.text.trim() !== ""
+              fontSize: Style.font.caption
+              horizontalPadding: Style.space(8)
+              verticalPadding: Style.space(4)
+              onClicked: pasteField.submit()
+            }
+          }
+        }
+
+        CursorButton {
+          cursorRow: "signin:paste"
+          action: "paste"
+          visible: root.pasteLinkShown
+          text: root.t("signin.pasteCodeLink", "Paste a code")
+          bordered: true
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(7)
+          verticalPadding: Style.space(3)
+          onClicked: root.openSignInPaste()
+        }
+
+        CursorButton {
+          cursorRow: "signin:reopen"
+          action: "reopen"
+          visible: root.signIn.url !== "" && !root.signIn.checkingCode
+          text: root.t("signin.reopenSignIn", "Open the sign-in page again")
+          bordered: true
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(7)
+          verticalPadding: Style.space(3)
+          onClicked: root.reopenSignInUrl()
+        }
+      }
+
+      Column {
+        visible: root.signIn.stage === "error"
+        width: parent.width
+        spacing: Style.space(8)
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.signIn.error || root.t("signin.unfinished", "Sign-in did not finish. Try again.")
+          color: Commons.Color.urgent
+          wrapMode: Text.WordWrap
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
+
+        CursorButton {
+          cursorRow: "signin:retry"
+          action: "retry"
+          text: root.t("signin.tryAgain", "Try again")
+          bordered: true
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(7)
+          verticalPadding: Style.space(3)
+          onClicked: root.startSignIn(root.signIn.provider, root.signIn.reauth)
+        }
+      }
+    }
+
+    Column {
       id: overviewTab
-      visible: root.activeTab === "overview"
+      visible: !root.inSignIn && root.activeTab === "overview"
       width: parent.width
       spacing: Style.space(8)
 
@@ -562,7 +893,7 @@ KeyboardPanel {
 
     Column {
       id: settingsTab
-      visible: root.activeTab === "settings"
+      visible: !root.inSignIn && root.activeTab === "settings"
       width: parent.width
       spacing: Style.space(8)
 

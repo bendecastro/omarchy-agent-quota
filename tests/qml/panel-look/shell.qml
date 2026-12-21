@@ -23,6 +23,7 @@ SettingsPopup {
     "overview-stale",
     "overview-weekly-cooked",
     "overview-setup",
+    "overview-signin",
     "overview-empty",
     "settings",
     "settings-focus",
@@ -61,6 +62,12 @@ SettingsPopup {
     refreshFeedback = ({})
     refreshing = false
 
+    if (name !== "overview-signin") {
+      signIn = ({
+        provider: "", reauth: false, stage: "", phase: "", status: "", progress: 0,
+        code: "", url: "", needsPaste: false, pasteHint: "", checkingCode: false, error: ""
+      })
+    }
     if (name === "overview" || name === "overview-focus") {
       activeTab = "overview"
       preferences = Settings.read({
@@ -173,6 +180,20 @@ SettingsPopup {
         }),
         grok: grokSnap,
         muse: museSnap
+      }
+      panel.resetCursor()
+    } else if (name === "overview-signin") {
+      activeTab = "overview"
+      preferences = Settings.read({
+        providers: ["claude", "grok", "muse"],
+        autoProviders: ["claude", "grok", "muse"]
+      })
+      providerSnapshots = ({})
+      signIn = {
+        provider: "grok", reauth: true, stage: "running", phase: "signin",
+        status: "Sign in through your browser", progress: 0,
+        code: "6B2N-EYT2", url: "https://accounts.x.ai/activate",
+        needsPaste: false, pasteHint: "", checkingCode: false, error: ""
       }
       panel.resetCursor()
     } else if (name === "overview-empty") {

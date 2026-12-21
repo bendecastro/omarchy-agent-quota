@@ -112,6 +112,19 @@ test('Overview has refresh/settings header and per-provider refresh rows, or emp
   }
 })
 
+test('signin tab returns header cancel followed by active sign-in actions', () => {
+  const rows = cursor.layout({ ...panel, activeTab: 'signin', signInActions: ['paste', 'reopen'] })
+  assert.deepEqual(Array.from(rows, line => Array.from(line, item => `${item.row}/${item.action}`)), [
+    ['header/cancel'],
+    ['signin:paste/paste'],
+    ['signin:reopen/reopen'],
+  ])
+  const empty = cursor.layout({ ...panel, activeTab: 'signin', signInActions: [] })
+  assert.deepEqual(Array.from(empty, line => Array.from(line, item => `${item.row}/${item.action}`)), [
+    ['header/cancel'],
+  ])
+})
+
 test('vertical moves remember action and centre across toggles until a horizontal move', () => {
   const rows = cursor.layout(panel)
   const centerX = item => ({ auto: 150, toggle: 40, full: 100, bar: 150, off: 200 })[item.action]
