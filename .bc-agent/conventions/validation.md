@@ -49,6 +49,16 @@ It uses Quickshell and Omarchy shell with made-up snapshots and no desktop sessi
 A load failure or missing PNG fails the command. Inspect the printed folder by eye;
 this does not test pointer activation or placement on the live bar.
 
+Run `scripts/perf-look` before and after a performance change. It runs the real bar widget offscreen on
+made-up records at two sizes (1 monitor with small records, 3 monitors with large ones) and prints two tables:
+work counts, which do not depend on load, and timings against the agreed targets. `scripts/perf-look <commit>
+<commit>` compares two commits by taking turns between them. Timings count only when the CPU is under 25% busy
+(waiting for the disk counts as busy) before and after a run; `--wait <seconds>` limits the wait for that (default 300, `--wait 0` for counts only).
+Exit 0 means measured, including `missed`; 3 means the counts are valid but the timings are `not measured`; 1 is
+an error. It does not cover the live bar, the GPU or the layer-shell surface. Run it by hand, never from
+`scripts/gate`. It counts calls by matching `function <name>(` lines and stops if one is renamed: then update
+`count_calls` in the script.
+
 Live check for QML changes: the offscreen test does not cover the layer-shell surface, so before
 pushing run `scripts/bar-look`. It fast-forwards the installed plugin to this checkout's committed
 `HEAD` (no push needed), checks the installed commit equals `HEAD`, restarts the Omarchy shell, waits until the focused

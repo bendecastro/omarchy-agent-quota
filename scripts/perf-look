@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage='Usage: scripts/perf-look [--wait <seconds>] [<commit> [<commit>]]
+Measures the working tree, or one or two commits side by side.
+--wait limits the wait for a quiet machine (default 300). With 0, only the work counts are measured.
+Exit: 0 measured, 1 error, 3 counts only because the machine was not quiet.'
+wait_limit=300
+quiet_limit=25     # percent CPU busy
+minimum_runs=5     # per size; each run gives one sample of every "first" step
+run_limit=55       # seconds; under 58, when the age text on the cards changes and adds work
+
+die() { echo "perf-look: $*" >&2; exit 1; }
+
+commits=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) echo "$usage"; exit 0 ;;
+    --wait)
+      [[ "${2:-}" =~ ^(0|[1-9][0-9]{0,5})$ ]] || die '--wait needs a number of seconds'
+      wait_limit=$2
+      shift 2
+      ;;
+    -*) echo "$usage" >&2; exit 1 ;;
+    *) commits+=("$1"); shift ;;
+  esac
+done
+[[ ${#commits[@]} -le 2 ]] || { echo "$usage" >&2; exit 1; }
+
+shell=/usr/share/omarchy/shell
+if ! qs=$(command -v qs) || [[ ! -d $shell/Ui || ! -d $shell/Commons || ! -d $shell/services ]]; then
+  die 'requires Omarchy shell and Quickshell (qs)'
+fi
+cd "$(dirname "$0")/.."
+rig=$PWD/tests/qml/perf-look
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+mkdir -p "$cache"
+
+work=''
+run_pid=''
+stop_run() {
+  [[ -n "$run_pid" ]] || return 0
+  # timeout leads its own process group, which also holds the refresh stand-in after qs has gone.
+  kill -KILL -- "-$run_pid" 2>/dev/null || kill -KILL "$run_pid" 2>/dev/null || true
+  wait "$run_pid" 2>/dev/null || true
+  run_pid=''
+}
+cleanup() {
+  stop_run
+  [[ -z "$work" ]] || rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+work=$(mktemp -d "$cache/quota-perf.XXXXXXXX")
+
+mkdir "$work/bin"
+cat > "$work/bin/omarchy-agent-usage-update" <<'STUB'
+#!/usr/bin/bash
+echo started > "$HOME/refresh-started"
+exec /usr/bin/sleep 60
+STUB
+cat > "$work/bin/omarchy-menu-keybindings" <<'STUB'
+#!/usr/bin/bash
+printf 'SUPER + SHIFT + Q  → Quota\texec\tomarchy-shell shell toggle bc.agent-quota\n'
+STUB
+chmod +x "$work/bin"/*
+
+# count_calls <sandbox> <label> <file> <function> <counter>
+count_calls() {
+  local found
+  found=$(grep -c "^function $4(.*{\$" "$1/$3") || true
+  [[ "$found" == 1 ]] || die "$2: expected one 'function $4(' line in $3, found ${found:-no file}"
+  sed -i "s/^function $4(.*{\$/&\n  Perf.hit('$5')/" "$1/$3"
+}
+
+# stage <source tree> <sandbox> <label>
+stage() {
+  local tree=$1 box=$2 label=$3 file
+  [[ -f "$tree/scripts/lib/qml-sandbox.sh" ]] || die "$label: no scripts/lib/qml-sandbox.sh, so this commit is too old to measure"
+  # The tree's own copy, because it stages the tree it sits in.
+  ( source "$tree/scripts/lib/qml-sandbox.sh"; stage_qml_sandbox --rewrite-panel "$box" )
+  # Under its own name it would shadow Omarchy's BarWidget, which it extends.
+  cp "$tree/BarWidget.qml" "$box/QuotaWidget.qml"
+  cp -r "$tree/i18n" "$box/"
+  cp "$rig"/*.qml "$rig/Perf.js" "$box/"
+  sed -i 's/^OffscreenPanel {/PerfPanel {/' "$box/SettingsPopup.qml"
+  count_calls "$box" "$label" Usage.js snapshotFromText parsed
+  count_calls "$box" "$label" Visibility.js publishAll publishAll
+  count_calls "$box" "$label" Visibility.js publish publish
+  count_calls "$box" "$label" Card.js present present
+  for file in Usage.js Visibility.js Card.js; do
+    sed -i '1i .import "Perf.js" as Perf' "$box/$file"
+  done
+}
+
+labels=()
+if [[ ${#commits[@]} -eq 0 ]]; then
+  labels=("working tree ($(git describe --always --dirty --exclude '*'))")
+  stage "$PWD" "$work/box0" "${labels[0]}"
+else
+  for i in "${!commits[@]}"; do
+    sha=$(git rev-parse --verify --quiet --end-of-options "${commits[i]}^{commit}") || die "not a commit: ${commits[i]}"
+    labels+=("${sha:0:9}")
+    mkdir "$work/tree$i"
+    git archive "$sha" | tar -x -C "$work/tree$i"
+    stage "$work/tree$i" "$work/box$i" "${labels[i]}"
+  done
+fi
+
+# run <tree index> <size> <count|timed>: one fresh process; appends its result to $work/round
+run() {
+  local box=$work/box$1 size=$2 pass=$3 monitors=1 repeats=1 polls=3 result
+  local pin=()
+  [[ "$size" == normal ]] || monitors=3
+  if [[ "$pass" == timed ]]; then
+    repeats=3 polls=20
+    pin=(taskset -c 0)
+  fi
+  rm -f "$box/refresh-started"
+  node "$rig/records.mjs" "$box/.local/state/omarchy/agents/usage" "$size" > "$work/records-$size"
+  # In the background, because bash runs a Ctrl-C trap only after a foreground command ends.
+  timeout -k 1 "$run_limit" "${pin[@]}" env -i OMARCHY_PATH="${shell%/shell}" LANG=C.UTF-8 \
+    HOME="$box" XDG_RUNTIME_DIR="$box" PATH="$work/bin" \
+    PERF_MONITORS="$monitors" PERF_REPEATS="$repeats" PERF_POLLS="$polls" \
+    QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+    "$qs" --no-color -p "$box/shell.qml" >"$work/log" 2>&1 &
+  run_pid=$!
+  run_status=0
+  wait "$run_pid" || run_status=$?
+  stop_run
+  result=$(sed -n 's/^.*PERF {/{/p' "$work/log")
+  if [[ $run_status -ne 0 || -z "$result" ]] || grep -qE 'TypeError|ReferenceError|SyntaxError' "$work/log"; then
+    return 1
+  fi
+  printf '{"pass":"%s","tree":%d,"size":"%s","result":%s}\n' "$pass" "$1" "$size" "$result" >> "$work/round"
+}
+
+timed_out() { [[ $run_status -eq 124 || $run_status -eq 137 ]]; }
+
+run_failed() {
+  local reason='the run failed'
+  ! timed_out || reason="the run took over $run_limit seconds"
+  tail -n 40 "$work/log" >&2
+  die "${labels[$1]}, $2 size: $reason (log above)"
+}
+
+# Share of CPU time over one second that was not idle. Waiting for the disk counts as busy: it stalls a run too.
+# ceiling: a burst that starts and ends inside a run goes unseen; sample during the run if that spoils results.
+cpu_busy() {
+  local -a a b
+  local total=0 i
+  read -ra a < /proc/stat
+  sleep 1
+  read -ra b < /proc/stat
+  for i in 1 2 3 4 5 6 7 8; do total=$((total + b[i] - a[i])); done
+  busy=$(( total > 0 ? 100 * (total - (b[4] - a[4])) / total : 100 ))
+}
+is_quiet() { cpu_busy; [[ $busy -lt $quiet_limit ]]; }
+
+echo 'Counting the work done…' >&2
+for i in "${!labels[@]}"; do
+  for size in normal most; do
+    # A stalled disk can hold up one run; the second try finds the files in memory.
+    run "$i" "$size" count || { timed_out && run "$i" "$size" count; } || run_failed "$i" "$size"
+  done
+done
+mv "$work/round" "$work/samples"
+
+declare -A kept=([normal]=0 [most]=0)
+discarded=0
+too_busy=0
+started=$SECONDS
+echo "Timing when the CPU is under $quiet_limit% busy; starting no run after $wait_limit seconds…" >&2
+size=normal
+while [[ ${kept[normal]} -lt $minimum_runs || ${kept[most]} -lt $minimum_runs ]]; do
+  (( SECONDS - started < wait_limit )) || break
+  if ! is_quiet; then
+    too_busy=$((too_busy + 1))
+    continue
+  fi
+  : > "$work/round"
+  runs=0
+  quiet=1
+  failed=''
+  # One run of each commit, back to back; a busy moment discards them all, so the commits stay comparable.
+  for i in "${!labels[@]}"; do
+    run "$i" "$size" timed || failed=$i
+    runs=$((runs + 1))
+    # The count run finished in time, so a timed run that did not was held up by the machine.
+    if timed_out || ! is_quiet; then quiet=0; fi
+    [[ $quiet -eq 1 && -z "$failed" ]] || break
+  done
+  if [[ $quiet -eq 0 ]]; then
+    discarded=$((discarded + runs))
+  elif [[ -n "$failed" ]]; then
+    run_failed "$failed" "$size"
+  else
+    cat "$work/round" >> "$work/samples"
+    kept[$size]=$((kept[$size] + 1))
+  fi
+  # Take turns between the sizes until both have enough.
+  [[ "$size" == normal ]] && next=most || next=normal
+  [[ ${kept[$next]} -ge $minimum_runs ]] || size=$next
+done
+
+echo "normal: 1 monitor, $(cat "$work/records-normal")"
+echo "most:   3 monitors, $(cat "$work/records-most")"
+status=0
+node "$rig/report.mjs" "$work/samples" "$minimum_runs" "${labels[@]}" || status=$?
+[[ $status -ne 1 ]] || exit 1
+cat <<NOTES
+
+Quiet runs kept per commit: ${kept[normal]} normal, ${kept[most]} most (needs $minimum_runs each). Runs discarded because the machine got busy or a run took over $run_limit seconds: $discarded. Checks that found it too busy to start: $too_busy.
+Each run is one process pinned to CPU 0, in the order hover card, Overview, polls, Settings, refresh. Commits take turns: ${labels[*]}.
+Openings are timed on the first monitor. The deliberate 260 ms hover delay is not included.
+"popup buttons" is how many the popup holds after that step.
+NOTES
+exit "$status"

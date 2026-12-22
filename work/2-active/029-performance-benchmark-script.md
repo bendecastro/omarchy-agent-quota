@@ -9,6 +9,8 @@ Source: audit-performance (docs/research/2026-12-22-performance-review/report.ht
 Planned: bc-draft-to-ready 2026-12-22
 Dependencies: none new
 Planned by: claude-code · anthropic/claude-opus-5-6
+Built by: claude-code · claude-opus-5-6:medium
+Reviewed by: claude-code · claude-opus-5-6:high
 Weight: three items need the same comparison, some of it weeks apart → one script beside `scripts/panel-look`, run by hand, not a gate stage and not a framework.
 State model: none, the script is a one-shot run in its own temporary folder and leaves nothing behind.
 Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
@@ -38,7 +40,10 @@ Held by: claude-code 63f85044 since 2026-12-22 14:12 +00:00
 
 ## Steps
 
-- [ ] Add `scripts/perf-look`. Blocked by: nothing. User stories covered: 1, 2, 3. Done when, on the commit `090c7ae`, it reports per poll on 1 monitor 5 parses, 5 `publishAll`, 25 `publish` and 30 `Card.present` after both cards were opened, 15 parses and 75 `publish` on 3 monitors, and 51 popup buttons after the first Overview opening; timings cover the poll, the hover card, Overview, a manual refresh and the first switch to Settings at both sizes; two commits can be compared in one run; a deliberately busy machine gives `not measured` and exit 3; no process or folder is left behind after success, failure or Ctrl-C; and `.bc-agent/conventions/validation.md` and `.bc-agent/references/commands.md` say how to run it. Out of scope: production code, a gate stage, timing limits in `scripts/gate`, the live bar, GPU or layer-shell timing.
+- [x] Add `scripts/perf-look`. Blocked by: nothing. User stories covered: 1, 2, 3. Done when, on the commit `090c7ae`, it reports per poll on 1 monitor 5 parses, 5 `publishAll`, 25 `publish` and 30 `Card.present` after both cards were opened, 15 parses and 75 `publish` on 3 monitors, and 51 popup buttons after the first Overview opening; timings cover the poll, the hover card, Overview, a manual refresh and the first switch to Settings at both sizes; two commits can be compared in one run; a deliberately busy machine gives `not measured` and exit 3; no process or folder is left behind after success, failure or Ctrl-C; and `.bc-agent/conventions/validation.md` and `.bc-agent/references/commands.md` say how to run it. Out of scope: production code, a gate stage, timing limits in `scripts/gate`, the live bar, GPU or layer-shell timing.
+  Review: approved by reviewer (Spec) 2026-12-22
+  Review: approved by reviewer (Standards) 2026-12-22
+  Gate: pass targeted checks (`scripts/perf-look 090c7ae` counts, privacy, marketplace, index) at d79c5a7 plus the reviewed diff 2026-12-22
 
 ## Schedule
 | Slow step | Runs | Why that many | Batched | During the wait |
