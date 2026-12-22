@@ -30,10 +30,13 @@ test('active limits only, ordered shortest first with model limits separate and 
   assert.equal(week.resetText, '3d12h')
   assert.equal(week.resetColor, '')
   assert.match(week.resetAtText, /\w{3}.*\d\d:\d\d/)
-  assert.equal(data.extraLines[0].exhausted, false)
-  assert.match(data.extraLines[0].text, /Fable Weekly.*65%/)
+  assert.equal(data.extraLines.length, 0)
+  assert.equal(data.fable.label, 'Fable')
+  assert.equal(data.fable.left, 65)
+  assert.equal(data.fable.resetText, week.resetText)
+  assert.equal(data.fable.resetAtText, week.resetAtText)
   assert.doesNotMatch(data.tooltip, /\[object Object\]/)
-  assert.match(data.tooltip, /Fable Weekly.*65%/)
+  assert.match(data.tooltip, /Fable: 65% left/)
   assert.equal(data.sessionPace.balanceStep, 0)
   assert.equal(data.sessionPace.color, 'onPace')
   // 65% left with half the week to go: Slacking, plain rather than on-pace green.
@@ -192,24 +195,32 @@ test('idle, setup, paused and unsupported schema are distinct', () => {
   assert.equal(read({ schemaVersion: 2 }).status, 'error')
 })
 
-test('available credits from any provider show, with expiry below fifteen days', () => {
-  const resetCredits = { available: 2, nextExpiresAt: after(120) }
+test('banked resets always carry their expiry and split Fable resets from the rest', () => {
+  const resetCredits = { available: 2, nextExpiresAt: after(24 * 20) }
   const credits = read({ resetCredits }).resetCredits
   assert.equal(credits.count, 2)
-  assert.equal(credits.expiryText, '5d')
+  assert.equal(credits.expiryText, '20d')
   assert.equal(credits.expiryColor, '')
-  assert.equal(read({ resetCredits }, 'claude').resetCredits.count, 2)
+  assert.equal(read({ resetCredits }).fableResetCredits, null)
   assert.equal(read({ resetCredits: { available: 0 } }).resetCredits, null)
-  assert.equal(read({ resetCredits: { ...resetCredits, nextExpiresAt: after(360) } }).resetCredits.expiryText, "")
-})
+  assert.equal(read({ resetCredits: { available: 1 } }).resetCredits.expiryText, '')
 
-test('credits expire soon only within two days', () => {
-  const soon = hours => read({ resetCredits: { available: 1, nextExpiresAt: after(hours) } }).resetCredits.expiresSoon
-  assert.equal(soon(1), true)
-  assert.equal(soon(47), true)
-  assert.equal(soon(48), false)
-  assert.equal(soon(120), false)
-  assert.equal(read({ resetCredits: { available: 1 } }).resetCredits.expiresSoon, false)
+  const kinds = {
+    available: 3, nextExpiresAt: after(30),
+    kinds: [
+      { kind: 'full', available: 1, nextExpiresAt: after(24 * 10) },
+      { kind: 'free', available: 1, nextExpiresAt: after(24 * 5) },
+      { kind: 'fable', available: 1, nextExpiresAt: after(30) },
+    ],
+  }
+  const split = read({ resetCredits: kinds }, 'claude')
+  assert.equal(split.resetCredits.count, 2)
+  assert.equal(split.resetCredits.expiryText, '5d')
+  assert.equal(split.fableResetCredits.count, 1)
+  assert.equal(split.fableResetCredits.expiryText, '1d')
+  const onlyFable = read({ resetCredits: { ...kinds, available: 1, kinds: [kinds.kinds[2]] } }, 'claude')
+  assert.equal(onlyFable.resetCredits, null)
+  assert.equal(onlyFable.fableResetCredits.count, 1)
 })
 
 test('Codex model titles never replace account windows or pace', () => {
@@ -230,14 +241,14 @@ test('Codex model titles never replace account windows or pace', () => {
   }
 })
 
-test('credit colour tracks a fortnight for Codex and thirty days otherwise', () => {
+test('credit expiry turns warning under six days and urgent under three on a thirty-day lifetime', () => {
+  const colour = (hours, provider = 'claude') => read({ resetCredits: { available: 1, nextExpiresAt: after(hours) } }, provider).resetCredits.expiryColor
   for (const provider of ['codex', 'claude', 'gemini']) {
-    const lifetime = (provider === 'codex' ? 14 : 30) * 24
-    for (let hours = 1; hours < 360; hours++) {
-      const resetCredits = { available: 1, nextExpiresAt: after(hours) }
-      assert.equal(read({ resetCredits }, provider).resetCredits.expiryColor,
-        usage.remainingColor(Math.round(100 * hours / lifetime)))
-    }
+    assert.equal(colour(144, provider), '')
+    assert.equal(colour(143.9, provider), 'warning')
+    assert.equal(colour(72, provider), 'warning')
+    assert.equal(colour(71.9, provider), 'urgent')
+    assert.equal(colour(1, provider), 'urgent')
   }
 })
 
@@ -448,7 +459,7 @@ test('weekly Cooked blocks non-empty session windows without mutating pace histo
   assert.equal(stale.windows[0].blockedByWeekly, false)
   assert.equal(stale.windows[1].blockedByWeekly, false)
 
-  // Scoped sub-limits in extraLines neither prevent nor trigger blocking.
+  // The Fable window neither prevents nor triggers blocking.
   const withSubLimitLeft = poll([
     { ...session, percent: .17, resetsAt: after(3.5) },
     weekCooked,
@@ -464,6 +475,9 @@ test('weekly Cooked blocks non-empty session windows without mutating pace histo
   ])
   assert.equal(withSubLimitCooked.windows[0].blockedByWeekly, false)
   assert.ok(withSubLimitCooked.sessionPace !== null)
+  assert.equal(withSubLimitCooked.fable.left, 0)
+  assert.equal(withSubLimitCooked.fable.color, 'urgent')
+  assert.equal(withSubLimitCooked.windows.length, 2)
 })
 
 test('expiredAt records the earliest expired monitored window reset and stays 0 otherwise', () => {

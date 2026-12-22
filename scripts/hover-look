@@ -16,7 +16,7 @@ stage_qml_sandbox --labels "$tmp"
 cp tests/qml/hover/shell.qml "$tmp/"
 timeout 6 env -i OMARCHY_PATH="${shell%/shell}" LANG=C.UTF-8 HOVER_OUTPUT="$out" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   "$qs" -p "$tmp/shell.qml" >"$tmp/log" 2>&1 || { cat "$tmp/log" >&2; exit 1; }
-for name in shortcut credits credits-later credits-low stale stale-cooked nudge hoarding mild severe cooked weekly-cooked weekly-low session-cooked-hoarding pinned; do
+for name in shortcut credits credits-later credits-out stale stale-cooked nudge hoarding mild severe cooked weekly-cooked weekly-low session-cooked-hoarding pinned; do
   [[ -s $out/$name.png ]] || { cat "$tmp/log" >&2; echo "Missing $name.png" >&2; exit 1; }
 done
 rm -rf "$tmp"

@@ -105,6 +105,7 @@ function present(snapshot, options) {
     const calmPace = !!(winPace && !winPace.color && !driver && !blocked)
     const paceLabelText = paceLabel(win.left, winPace, t, blocked)
     return {
+      kind: win.kind,
       label: win.label,
       left: win.left,
       leftText: win.left + '%',
@@ -148,29 +149,80 @@ function present(snapshot, options) {
         ? statusSummary()
         : ''
 
-  // Banked resets are a row like a window's. They stand out, with advice, only when acting
-  // on them matters: before they lapse unused, or when a window is nearly out.
-  const rawCredits = snapshot && !snapshot.error ? snapshot.resetCredits : null
-  const expiresSoon = !!(rawCredits && rawCredits.expiresSoon)
-  const lowWindow = rawWindows.some(win => win.left === 0 || win.color === 'urgent')
-  const actionable = !!rawCredits && !degraded && (expiresSoon || lowWindow)
-  const credits = {
-    visible: !!rawCredits,
-    label: t('credits.label', 'Banked resets'),
-    value: rawCredits ? resetCreditsBadge(rawCredits.count) : '',
-    expiryPrefix: t('credits.expiresIn', 'Expires in '),
-    expiry: (rawCredits && rawCredits.expiryText) || '',
-    expiryColorRole: (rawCredits && rawCredits.expiryColor) || '',
-    actionable,
-    bold: actionable,
-    dimmed: degraded,
-    nudge: !actionable ? ''
-      : expiresSoon ? t('credits.useBeforeExpiry', 'Use it before it expires')
-        : t('credits.useWhenLow', 'Limits low: a banked reset restores them'),
-    nudgeColorRole: !actionable ? '' : expiresSoon ? (rawCredits.expiryColor || 'warning') : 'warning',
+  // Fable and banked resets render as extra rows shaped like windows. Fable shows its percentage only:
+  // never using it is fine, so it has no pace. A zero-opacity gauge and pace label copied from the Weekly
+  // row hold that row's width, so values line up under Weekly's percentage.
+  const weekIndex = windows.map(row => row.kind).lastIndexOf('weekly')
+  const anchor = weekIndex >= 0 ? windows[weekIndex] : null
+  const placeholder = {
+    pace: anchor ? anchor.pace : null,
+    paceVisible: anchor ? anchor.paceVisible : false,
+    paceGaugeOpacity: 0,
+    paceLabel: anchor ? anchor.paceLabel : '',
+    paceLabelVisible: anchor ? anchor.paceLabelVisible : false,
+    paceLabelOpacity: 0,
+    paceColorRole: '',
+  }
+  const rows = windows.map(row => Object.assign({ resetPrefix: t('hover.resetsIn', 'Resets in '), resetColorRole: '' }, row))
+  const rawFable = snapshot && !snapshot.error ? snapshot.fable : null
+  if (rawFable) {
+    const shared = !!anchor && anchor.resetText !== '' && anchor.resetText === rawFable.resetText && anchor.resetAtText === rawFable.resetAtText
+    const calm = !rawFable.color
+    const fableRow = Object.assign({}, placeholder, {
+      kind: 'fable',
+      label: rawFable.label,
+      left: rawFable.left,
+      leftText: rawFable.left + '%',
+      percentColorRole: rawFable.color || '',
+      percentOpacity: overview && calm && !degraded ? 0.72 : 1.0,
+      percentBold: overview ? !calm : true,
+      // Fable is never the window that made the pill appear, so it takes a non-driver label.
+      labelOpacity: overview ? (degraded ? 1.0 : 0.72) : (hasDriver ? 0.65 : 1.0),
+      labelBold: !overview && !hasDriver,
+      resetPrefix: t('hover.resetsIn', 'Resets in '),
+      resetText: rawFable.resetText || '',
+      resetAtText: rawFable.resetAtText || '',
+      resetColorRole: '',
+      resetOpacity: anchor ? anchor.resetOpacity : (overview ? 0.7 : 0.65),
+      blocked: false,
+      dimmed: degraded,
+    })
+    if (shared && overview) fableRow.resetOpacity = 0
+    const at = weekIndex >= 0 ? weekIndex + 1 : rows.length
+    if (shared && !overview) rows[weekIndex] = Object.assign({}, rows[weekIndex], { resetText: '', resetAtText: '' })
+    rows.splice(at, 0, fableRow)
   }
 
-  return { degraded, setupAction: action, summaryText, windows, extraLines, credits }
+  // Weight and colour only, no advice: banked resets turn bold when the expiry is urgent or a weekly
+  // window is out; Fable resets never do.
+  const weeklyOut = rawWindows.some(win => win.kind === 'weekly' && win.left === 0)
+  function creditRow(credits, label, canStandOut) {
+    const bold = canStandOut && !degraded && (credits.expiryColor === 'urgent' || weeklyOut)
+    return Object.assign({}, placeholder, {
+      kind: 'credits',
+      label,
+      left: credits.count,
+      leftText: resetCreditsBadge(credits.count),
+      percentColorRole: '',
+      percentOpacity: 1.0,
+      percentBold: bold,
+      labelOpacity: 1.0,
+      labelBold: bold,
+      resetPrefix: t('credits.expiresIn', 'Expires in '),
+      resetText: credits.expiryText || '',
+      resetAtText: '',
+      resetColorRole: credits.expiryColor || '',
+      resetOpacity: overview ? 1.0 : 0.65,
+      blocked: false,
+      dimmed: degraded,
+    })
+  }
+  const banked = snapshot && !snapshot.error ? snapshot.resetCredits : null
+  const fableBanked = snapshot && !snapshot.error ? snapshot.fableResetCredits : null
+  if (banked) rows.push(creditRow(banked, t('credits.label', 'Banked resets'), true))
+  if (fableBanked) rows.push(creditRow(fableBanked, t('credits.fableLabel', 'Fable resets'), false))
+
+  return { degraded, setupAction: action, summaryText, windows, rows, extraLines }
 }
 
 function updateLine(snapshot, feedback, provider, options) {

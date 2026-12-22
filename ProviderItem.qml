@@ -178,7 +178,7 @@ BarClickTarget {
     }
 
     Row {
-      visible: !root.pillLayout.question && root.preferences.showResetCredits && root.usage.resetCredits !== null
+      visible: !root.pillLayout.question && !!root.pillLayout.credits && root.pillLayout.credits.shown && root.usage.resetCredits !== null
       y: (content.height - height) / 2
       spacing: 0
 
@@ -192,7 +192,7 @@ BarClickTarget {
       }
 
       Row {
-        visible: root.usage.resetCredits !== null && root.usage.resetCredits.expiryText !== ""
+        visible: root.pillLayout.credits.expiry && root.usage.resetCredits !== null && root.usage.resetCredits.expiryText !== ""
         spacing: 0
 
         Text {

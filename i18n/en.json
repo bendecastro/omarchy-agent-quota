@@ -71,9 +71,8 @@
   "signin.unfinished": "Sign-in did not finish. Try again.",
   "signin.interrupted": "Sign-in was interrupted. Try again.",
   "credits.label": "Banked resets",
+  "credits.fableLabel": "Fable resets",
   "credits.expiresIn": "Expires in ",
-  "credits.useBeforeExpiry": "Use it before it expires",
-  "credits.useWhenLow": "Limits low: a banked reset restores them",
   "hover.resetsIn": "Resets in ",
   "hint.allHidden": "All agent quotas hidden (click for settings)",
   "hint.allAutoHidden": "All agent quotas hidden by Auto (click for overview)"

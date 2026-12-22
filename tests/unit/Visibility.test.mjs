@@ -681,3 +681,41 @@ test('publishAll strips pace on Auto failed question, keeps pace on On/1st failu
   assert.deepEqual(Object.keys(bare), ['claude', 'codex', 'gemini'])
   assert.equal(bare.claude.failed, false)
 })
+
+test('banked resets show on the bar from warning expiry or a weekly window at 0%, and reveal Auto only when urgent', () => {
+  const weekly = left => ({ kind: 'weekly', index: 0, left, resetsInMs: 3 * 86400000, pace: pace(0) })
+  const snap = (credits, left = 60, extra = {}) => ({ windows: [weekly(left)], sessionPace: null, weeklyPace: pace(0), resetCredits: credits, ...extra })
+  const credits = expiryColor => ({ count: 1, expiryText: '2d', expiryColor })
+
+  const calm = Visibility.layout(snap(credits('')), settings, now)
+  assert.deepEqual({ ...calm.credits }, { shown: false, expiry: false })
+  assert.equal(calm.shown, false)
+
+  const warning = Visibility.layout(snap(credits('warning')), settings, now)
+  assert.deepEqual({ ...warning.credits }, { shown: true, expiry: true })
+  assert.equal(warning.shown, false)
+
+  const urgent = Visibility.layout(snap(credits('urgent')), settings, now)
+  assert.deepEqual({ ...urgent.credits }, { shown: true, expiry: true })
+  assert.equal(urgent.reason, 'credits')
+  assert.equal(urgent.shown, true)
+  assert.equal(urgent.driver, null)
+  assert.equal(urgent.weekly[0].showNumber, false)
+  assert.equal(urgent.weekly[0].showCountdown, false)
+
+  const weeklyOut = Visibility.layout(snap(credits(''), 0), settings, now)
+  assert.deepEqual({ ...weeklyOut.credits }, { shown: true, expiry: false })
+  assert.equal(weeklyOut.reason, 'cooked')
+
+  const off = { ...settings, showResetCredits: false }
+  const hiddenBadge = Visibility.layout(snap(credits('urgent')), off, now)
+  assert.deepEqual({ ...hiddenBadge.credits }, { shown: false, expiry: false })
+  assert.equal(hiddenBadge.shown, false)
+
+  const fableOnly = Visibility.layout(snap(null, 60, { fableResetCredits: credits('urgent'), fable: { left: 0 } }), settings, now)
+  assert.deepEqual({ ...fableOnly.credits }, { shown: false, expiry: false })
+  assert.equal(fableOnly.shown, false)
+
+  const question = Visibility.layout(snap(credits('urgent'), 60, { stale: true }), settings, now)
+  assert.equal(question.credits.shown, false)
+})

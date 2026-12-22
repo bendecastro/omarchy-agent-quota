@@ -728,7 +728,7 @@ KeyboardPanel {
           }
 
           Repeater {
-            model: overviewCard.card.windows
+            model: overviewCard.card.rows
             delegate: Item {
               id: winRow
               required property var modelData
@@ -770,7 +770,7 @@ KeyboardPanel {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: "(" + winRow.modelData.resetText + ")"
-                  color: Commons.Color.popups.text
+                  color: Pace.color(winRow.modelData.resetColorRole, Commons.Color)
                   opacity: winRow.modelData.resetOpacity
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
@@ -799,64 +799,6 @@ KeyboardPanel {
                 }
               }
             }
-          }
-
-          Item {
-            id: creditsRow
-            visible: overviewCard.card.credits.visible
-            width: overviewCard.width
-            height: 18
-            opacity: overviewCard.card.credits.dimmed ? 0.6 : 1.0
-
-            Text {
-              anchors.left: parent.left
-              anchors.leftMargin: 23
-              y: (18 - height) / 2
-              textFormat: Text.PlainText
-              text: overviewCard.card.credits.label
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              font.bold: overviewCard.card.credits.bold
-            }
-
-            Row {
-              anchors.right: parent.right
-              y: (18 - height) / 2
-              spacing: Style.space(6)
-
-              Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: overviewCard.card.credits.value
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.body
-                font.bold: overviewCard.card.credits.bold
-              }
-
-              Text {
-                visible: overviewCard.card.credits.expiry !== ""
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: "(" + overviewCard.card.credits.expiry + ")"
-                color: Pace.color(overviewCard.card.credits.expiryColorRole, Commons.Color)
-                font.family: Style.font.family
-                font.pixelSize: Style.font.caption
-              }
-            }
-          }
-
-          Text {
-            visible: creditsRow.visible && text !== ""
-            width: overviewCard.width
-            leftPadding: 23
-            textFormat: Text.PlainText
-            text: overviewCard.card.credits.nudge
-            color: Pace.color(overviewCard.card.credits.nudgeColorRole, Commons.Color)
-            wrapMode: Text.WordWrap
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
           }
 
           Repeater {

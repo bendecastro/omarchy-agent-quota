@@ -82,9 +82,24 @@ function readingPace(history, key, reset, duration, fetchedAt, used) {
   return series.pace
 }
 
+// Banked resets last about thirty days for every provider; the expiry colour is the share of that left.
+const creditLifetime = 30 * day
+
+function creditSummary(kinds, now) {
+  const count = kinds.reduce((sum, kind) => sum + (Number.isInteger(kind.available) && kind.available > 0 ? kind.available : 0), 0)
+  if (!count) return null
+  const summary = { count, expiryText: '', expiryColor: '' }
+  const expiries = kinds.map(kind => Date.parse(kind.nextExpiresAt) - now).filter(expiry => expiry > 0)
+  if (!expiries.length) return summary
+  const expiry = Math.min(...expiries)
+  summary.expiryText = expiry >= day ? `${Math.floor(expiry / day)}d` : `${Math.max(1, Math.floor(expiry / hour))}h`
+  summary.expiryColor = remainingColor(100 * expiry / creditLifetime)
+  return summary
+}
+
 function readRecord(provider, record, now, history, monitorSession) {
   const data = { provider, windows: [], extraLines: [], sessionPace: null, weeklyPace: null,
-    resetCredits: null, plan: '', stale: false, expiredAt: 0, reauth: false, status: 'setup',
+    resetCredits: null, fableResetCredits: null, fable: null, plan: '', stale: false, expiredAt: 0, reauth: false, status: 'setup',
     tooltip: 'Set up ' + (providerNames[provider] || provider) + ' in Omarchy' }
   if (!record) return data
   if (record.schemaVersion !== 1 || (record.id && record.id !== agentId(provider))) {
@@ -94,16 +109,14 @@ function readRecord(provider, record, now, history, monitorSession) {
   }
   if (!record.ready) return data
   data.plan = displayText(record.tierLabel)
+  // Fable resets give back only the Fable week, so they are kept apart from the rest (full and free).
   const credits = record.resetCredits
   if (credits && Number.isInteger(credits.available) && credits.available > 0) {
-    data.resetCredits = { count: credits.available, expiryText: '', expiryColor: '', expiresSoon: false }
-    const expiry = Date.parse(credits.nextExpiresAt) - now
-    data.resetCredits.expiresSoon = expiry > 0 && expiry < 2 * day
-    if (expiry > 0 && expiry < 15 * day) {
-      data.resetCredits.expiryText = expiry >= day ? `${Math.floor(expiry / day)}d` : `${Math.max(1, Math.floor(expiry / hour))}h`
-      const lifetime = (provider === 'codex' ? 14 : 30) * day
-      data.resetCredits.expiryColor = remainingColor(Math.round(100 * expiry / lifetime))
-    }
+    const kinds = Array.isArray(credits.kinds) && credits.kinds.length
+      ? credits.kinds.filter(kind => kind && typeof kind === 'object')
+      : [{ kind: 'free', available: credits.available, nextExpiresAt: credits.nextExpiresAt }]
+    data.resetCredits = creditSummary(kinds.filter(kind => kind.kind !== 'fable'), now)
+    data.fableResetCredits = creditSummary(kinds.filter(kind => kind.kind === 'fable'), now)
   }
 
   const limits = Array.isArray(record.limits) ? record.limits.slice(0, 64) : []
@@ -146,6 +159,14 @@ function readRecord(provider, record, now, history, monitorSession) {
     const left = Math.round((1 - limit.percent) * 100)
     const reset = Date.parse(limit.resetsAt)
     const remaining = reset - now
+    if (!duration && /\bfable\b/i.test(name) && !data.fable) {
+      data.fable = { label: 'Fable', left, color: remainingColor(left), resetText: '', resetAtText: '' }
+      if (remaining > 0) {
+        data.fable.resetText = countdown(remaining)
+        data.fable.resetAtText = resetAt(new Date(reset), remaining)
+      }
+      continue
+    }
     if (!duration) {
       if (name) data.extraLines.push({
         text: `${name} — ${left}% left` + (remaining > 0 ? `, resets in ${countdown(remaining)}` : ''),
@@ -183,7 +204,9 @@ function readRecord(provider, record, now, history, monitorSession) {
   if (data.stale) data.sessionPace = data.weeklyPace = null
   const lowest = data.windows.reduce((min, win) => Math.min(min, win.left), 100)
   data.status = data.stale ? 'stale' : lowest <= 10 ? 'critical' : lowest <= 25 ? 'warning' : 'normal'
-  data.tooltip = data.windows.map(w => `${w.label}: ${w.left}% left`).concat(data.extraLines.map(line => line.text)).join('\n') || 'No usable limits'
+  data.tooltip = data.windows.map(w => `${w.label}: ${w.left}% left`)
+    .concat(data.fable ? [`${data.fable.label}: ${data.fable.left}% left`] : [])
+    .concat(data.extraLines.map(line => line.text)).join('\n') || 'No usable limits'
   return data
 }
 
@@ -198,8 +221,11 @@ function readRecord(provider, record, now, history, monitorSession) {
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
  *   resetColor (always plain), nudge (boolean), blockedByWeekly (boolean).
  * - sessionPace, weeklyPace: worst step per kind, null or {balanceStep: -2..2, color}; extraLines: Array<{text, exhausted}>.
- * - resetCredits: null or {count, expiryText, expiryColor, expiresSoon}; empty strings without near expiry,
- *   expiresSoon under two days.
+ * - resetCredits, fableResetCredits: null or {count, expiryText, expiryColor}; resetCredits holds full and free
+ *   resets, fableResetCredits Fable-only ones. expiryText is empty without a known expiry; expiryColor is
+ *   warning under six days and urgent under three.
+ * - fable: null or {label, left, color, resetText, resetAtText}, the Fable week, kept out of windows so it never
+ *   drives pace, Auto or the bar.
  */
 function snapshot(provider, record, now, history = {}, monitorSession = true) {
   const data = readRecord(provider, record, now, history, monitorSession)

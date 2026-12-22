@@ -25,6 +25,7 @@ detail. Use these terms in code, issues and docs.
 - **Stale**: a reading too old to trust, flagged stale by Omarchy or past a monitored window’s reset. On Auto it shows a question mark, except during the 90-second post-reset grace while the immediate post-reset refresh runs, or a calm stale reading: no window at 0% left, the last fresh reading needed no pill, fewer than two consecutive failed refreshes, and age under an hour (or under the 30m/60m staleness limit after one failed refresh).
 - **Failed refresh**: an unsuccessful attempt to update a reading that may still be fresh. Hover and Overview show it at once; Auto waits for a second consecutive failure unless the reading is Cooked (0% left) or past the staleness limit.
 - **Idle**: an active subscription with no usage recorded in the window.
-- **Banked reset credits**: saved quota resets a provider reports, shown as a count with the soonest expiry when under 15 days away.
+- **Banked reset credits**: saved quota resets a provider reports, shown as a count with the soonest expiry. *Banked resets* (full and free kinds) restore the main windows; *Fable resets* restore only the Fable week and appear only on the cards. A reset lasts about 30 days; its expiry is `warning` under 6 days and `urgent` under 3.
+- **Fable**: Claude's separate weekly limit for the Fable model. Shown on the cards under Weekly as a percentage only; it never has pace and never affects the bar or Auto.
 - **Overview**: the click popup listing every provider, including hidden Auto providers.
 - **Hover card**: the details card shown while hovering a pill.

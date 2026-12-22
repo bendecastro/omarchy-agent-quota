@@ -1,4 +1,4 @@
-const priority = ['', 'hoarding', 'nudge', 'mild', 'low', 'severe', 'cooked']
+const priority = ['', 'credits', 'hoarding', 'nudge', 'mild', 'low', 'severe', 'cooked']
 
 function monitorsSession(settings) {
   return settings.sessionMode !== 'off'
@@ -64,7 +64,7 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
       || (now >= graceUntil && !calmStale(snapshot, settings, now, lastFreshAutoNeeded, failures))
     return { question, shown, reason: snapshot.error ? 'error' : failedQuestion ? 'failed' : 'stale', driver: snapshot.windows[0],
       autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
-      showWeeklyPace: false, labelRole }
+      showWeeklyPace: false, labelRole, credits: { shown: false, expiry: false } }
   }
   const sessions = []
   const weekly = []
@@ -95,11 +95,18 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
     const side = isWeek ? weekly : sessions
     side.push({ window: win, showNumber, showCountdown })
   }
+  // Banked resets (not Fable ones) show from a warning expiry or a weekly window at 0%, and an
+  // urgent expiry reveals the pill with logo and gauges only (ADR 0002, 2026-12-22).
+  const banked = settings.showResetCredits !== false ? snapshot.resetCredits : null
+  const weeklyOut = Array.isArray(snapshot.windows) && snapshot.windows.some(win => win.kind === 'weekly' && win.left === 0)
+  const creditsExpiry = !!banked && banked.expiryColor !== ''
+  const credits = { shown: !!banked && (creditsExpiry || weeklyOut), expiry: creditsExpiry }
+  if (!reason && banked && banked.expiryColor === 'urgent') reason = 'credits'
   const autoNeeded = snapshot.idle ? snapshot.provider !== 'muse' : !!reason
   const shown = !settings.autoMode || (!snapshot.setup && autoNeeded)
   const showSessionPace = sessions.length > 0 && snapshot.sessionPace !== null
   const showWeeklyPace = weekly.length > 0 && snapshot.weeklyPace !== null
-  return { question, reason, driver, sessions, weekly, autoNeeded, shown, showSessionPace, showWeeklyPace, labelRole }
+  return { question, reason, driver, sessions, weekly, autoNeeded, shown, showSessionPace, showWeeklyPace, labelRole, credits }
 }
 
 function enabled(mode, urgent) {

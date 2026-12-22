@@ -60,7 +60,7 @@ test('HoverCard omits permanent click-hint tutorial and renders summaryText befo
   assert.doesNotMatch(hover, /hover\.hint/)
   assert.doesNotMatch(hover, /Card\.blocker/)
   const summaryIndex = hover.indexOf('root.card.summaryText')
-  const repeaterIndex = hover.indexOf('model: root.card.windows')
+  const repeaterIndex = hover.indexOf('model: root.card.rows')
   assert.ok(summaryIndex > 0, 'missing root.card.summaryText in HoverCard')
   assert.ok(summaryIndex < repeaterIndex, 'summaryText must render above cardWindows')
 })

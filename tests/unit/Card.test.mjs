@@ -58,51 +58,82 @@ test('reset credits use the piggy bank symbol beside the count on the bar and ca
   assert.equal(card.resetCreditsBadge(3), '\u{F1679} 3')
 })
 
-test('banked resets get their own row with the badge as its value and expiry under it', () => {
-  const calmWin = { kind: 'weekly', index: 0, label: 'Weekly', left: 60, color: '', pace: null }
-  const snap = (credits, windows = [calmWin], extra = {}) => ({ windows, resetCredits: credits, ...extra })
-  const present = (s, overview) => card.present(s, { isAuto: false, overview, age: '', t, paceLabel: pace.label }).credits
+const fableWeek = { kind: 'weekly', index: 0, label: 'Weekly', left: 60, color: '', resetText: '6d17h', resetAtText: 'Tue, 29 Dec, 03:00', pace: { balanceStep: 1, color: '' } }
+const presentRows = (snap, overview) => card.present(snap, { isAuto: false, overview, age: '', t, paceLabel: pace.label }).rows
 
-  assert.equal(present(snap(null), false).visible, false)
-  for (const overview of [false, true]) {
-    const calm = present(snap({ count: 2, expiryText: '6d', expiryColor: '', expiresSoon: false }), overview)
-    assert.equal(calm.visible, true)
-    assert.equal(calm.label, 'Banked resets')
-    assert.equal(calm.value, '\u{F1679} 2')
-    assert.equal(calm.expiryPrefix, 'Expires in ')
-    assert.equal(calm.expiry, '6d')
-    assert.equal(calm.actionable, false)
-    assert.equal(calm.bold, false)
-    assert.equal(calm.dimmed, false)
-    assert.equal(calm.nudge, '')
-  }
-  assert.equal(present(snap({ count: 1, expiryText: '', expiryColor: '', expiresSoon: false }), false).expiry, '')
+test('Fable sits under Weekly with its percentage only, sharing the weekly reset line', () => {
+  const fable = { label: 'Fable', left: 74, color: '', resetText: '6d17h', resetAtText: 'Tue, 29 Dec, 03:00' }
+  const hover = presentRows({ windows: [fableWeek], fable }, false)
+  assert.deepEqual(hover.map(row => row.label), ['Weekly', 'Fable'])
+  const [week, fab] = hover
+  assert.equal(week.resetText, '')
+  assert.equal(week.resetAtText, '')
+  assert.equal(fab.leftText, '74%')
+  assert.equal(fab.resetPrefix, 'Resets in ')
+  assert.equal(fab.resetText, '6d17h')
+  assert.equal(fab.resetAtText, 'Tue, 29 Dec, 03:00')
+  // Fable has no pace: the gauge and label only hold Weekly's width so the percentages line up.
+  assert.equal(fab.paceVisible, week.paceVisible)
+  assert.equal(fab.paceGaugeOpacity, 0)
+  assert.equal(fab.paceLabel, week.paceLabel)
+  assert.equal(fab.paceLabelOpacity, 0)
+
+  const overview = presentRows({ windows: [fableWeek], fable }, true)
+  assert.equal(overview[0].resetText, '6d17h')
+  assert.equal(overview[1].resetText, '6d17h')
+  assert.equal(overview[1].resetOpacity, 0)
+
+  const ownReset = presentRows({ windows: [fableWeek], fable: { ...fable, left: 0, color: 'urgent', resetText: '2h', resetAtText: '14:00' } }, false)
+  assert.equal(ownReset[0].resetText, '6d17h')
+  assert.equal(ownReset[1].resetText, '2h')
+  assert.equal(ownReset[1].percentColorRole, 'urgent')
+  assert.equal(presentRows({ windows: [], fable }, false)[0].paceVisible, false)
+
+  // The Weekly driver's emphasis stays on Weekly.
+  const driven = { windows: [{ ...fableWeek, left: 0, color: 'urgent' }], fable, pillLayout: { shown: true, reason: 'cooked', driver: { kind: 'weekly', index: 0 } } }
+  const drivenOverview = card.present(driven, { isAuto: true, overview: true, age: '', t, paceLabel: pace.label }).rows
+  assert.equal(drivenOverview[0].labelBold, true)
+  assert.equal(drivenOverview[1].labelBold, false)
+  assert.equal(drivenOverview[1].labelOpacity, 0.72)
+  const drivenHover = card.present(driven, { isAuto: true, overview: false, age: '', t, paceLabel: pace.label }).rows
+  assert.equal(drivenHover[1].labelBold, false)
 })
 
-test('banked resets stand out with advice when about to expire or when a window runs low', () => {
-  const calmWin = { kind: 'weekly', index: 0, label: 'Weekly', left: 60, color: '', pace: null }
-  const lowWin = { ...calmWin, left: 4, color: 'urgent' }
-  const outWin = { ...calmWin, left: 0, color: 'urgent' }
-  const present = (s) => card.present(s, { isAuto: false, overview: false, age: '', t, paceLabel: pace.label }).credits
-  const soon = { count: 1, expiryText: '12h', expiryColor: 'urgent', expiresSoon: true }
-  const later = { count: 1, expiryText: '6d', expiryColor: '', expiresSoon: false }
+test('banked and Fable resets get window-like rows with the badge as value and expiry under it', () => {
+  const credits = (expiryColor, expiryText = '20d') => ({ count: 2, expiryText, expiryColor })
+  const rows = (snap, overview = false) => presentRows({ windows: [fableWeek], ...snap }, overview).slice(1)
 
-  const expiring = present({ windows: [calmWin], resetCredits: soon })
-  assert.equal(expiring.actionable, true)
-  assert.equal(expiring.bold, true)
-  assert.equal(expiring.nudge, 'Use it before it expires')
-  assert.equal(expiring.nudgeColorRole, 'urgent')
-
-  for (const win of [lowWin, outWin]) {
-    const low = present({ windows: [win], resetCredits: later })
-    assert.equal(low.actionable, true)
-    assert.equal(low.nudge, 'Limits low: a banked reset restores them')
-    assert.equal(low.nudgeColorRole, 'warning')
+  assert.deepEqual(rows({}), [])
+  for (const overview of [false, true]) {
+    const [calm] = rows({ resetCredits: credits('') }, overview)
+    assert.equal(calm.label, 'Banked resets')
+    assert.equal(calm.leftText, '\u{F1679} 2')
+    assert.equal(calm.resetPrefix, 'Expires in ')
+    assert.equal(calm.resetText, '20d')
+    assert.equal(calm.resetColorRole, '')
+    assert.equal(calm.labelBold, false)
+    assert.equal(calm.percentBold, false)
+    assert.equal(calm.paceGaugeOpacity, 0)
+    assert.equal(calm.paceLabelOpacity, 0)
   }
-  assert.equal(present({ windows: [outWin], resetCredits: soon }).nudge, 'Use it before it expires')
-  const stale = present({ stale: true, windows: [outWin], resetCredits: soon })
-  assert.equal(stale.actionable, false)
-  assert.equal(stale.nudge, '')
+  const [warning] = rows({ resetCredits: credits('warning', '5d') })
+  assert.equal(warning.resetColorRole, 'warning')
+  assert.equal(warning.labelBold, false)
+  const [urgent] = rows({ resetCredits: credits('urgent', '2d') })
+  assert.equal(urgent.labelBold, true)
+  assert.equal(urgent.percentBold, true)
+  const [weeklyOut] = presentRows({ windows: [{ ...fableWeek, left: 0, color: 'urgent' }], resetCredits: credits('') }, false).slice(1)
+  assert.equal(weeklyOut.labelBold, true)
+
+  const both = rows({ resetCredits: credits(''), fableResetCredits: credits('urgent', '1d') })
+  assert.deepEqual(both.map(row => row.label), ['Banked resets', 'Fable resets'])
+  assert.equal(both[1].labelBold, false)
+  assert.equal(both[1].resetColorRole, 'urgent')
+  assert.deepEqual(rows({ fableResetCredits: credits('') }).map(row => row.label), ['Fable resets'])
+
+  const [stale] = rows({ stale: true, resetCredits: credits('urgent', '2d') })
+  assert.equal(stale.dimmed, true)
+  assert.equal(stale.labelBold, false)
 })
 
 test('healthy windows omit pace-advice lines while stale readings explain refresh', () => {
@@ -326,8 +357,8 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   const hoverBlocked = card.present(blockedSnap, { isAuto: true, overview: false, age: '', t, paceLabel: pace.label })
   assert.equal(hoverBlocked.degraded, false)
   assert.equal(hoverBlocked.summaryText, '')
-  assert.equal(hoverBlocked.credits.value, '\u{F1679} 2')
-  assert.equal(hoverBlocked.credits.actionable, true)
+  assert.equal(hoverBlocked.rows[2].leftText, '\u{F1679} 2')
+  assert.equal(hoverBlocked.rows[2].labelBold, true)
   assert.equal(hoverBlocked.windows[0].paceLabel, 'Grounded')
   assert.equal(hoverBlocked.windows[0].blocked, true)
   assert.equal(hoverBlocked.windows[0].dimmed, true)
@@ -451,9 +482,7 @@ test('Card.present suppresses setup/reauth prose only on fresh Overview cards', 
   const noCredits = card.present({ windows: [], resetCredits: null }, {
     isAuto: false, overview: false, age: '', t, paceLabel: pace.label,
   })
-  assert.equal(noCredits.credits.visible, false)
-  assert.equal(noCredits.credits.value, '')
-  assert.equal(noCredits.credits.nudge, '')
+  assert.equal(noCredits.rows.length, noCredits.windows.length)
 })
 
 test('Card.present enforces surface and degradation invariants across state matrix', () => {
