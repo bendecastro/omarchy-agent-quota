@@ -54,14 +54,18 @@ test('card logos fit the provider header at their optical sizes', () => {
   }
 })
 
+test('reset credits use the piggy bank symbol beside the count on the bar and cards', () => {
+  assert.equal(card.resetCreditsBadge(3), '\u{F1679} 3')
+})
+
 test('reset credit text includes expiry only when supplied and translates both phrases', () => {
   assert.equal(card.resetCreditsText(null, t).join(''), '')
-  assert.equal(card.resetCreditsText({ count: 1, expiryText: '' }, t).join(''), '1 banked reset')
+  assert.equal(card.resetCreditsText({ count: 1, expiryText: '' }, t).join(''), '\u{F1679} 1 banked reset')
   const credits = { count: 2, expiryText: '' }
-  assert.equal(card.resetCreditsText(credits, t).join(''), '2 banked resets')
+  assert.equal(card.resetCreditsText(credits, t).join(''), '\u{F1679} 2 banked resets')
   credits.expiryText = '3d4h'
-  assert.equal(card.resetCreditsText(credits, t).join(''), '2 banked resets · expires in 3d4h')
-  assert.equal(card.resetCreditsText(credits, (_, fallback) => fallback).join(''), '2 banked resets · expires in 3d4h')
+  assert.equal(card.resetCreditsText(credits, t).join(''), '\u{F1679} 2 banked resets · expires in 3d4h')
+  assert.equal(card.resetCreditsText(credits, (_, fallback) => fallback).join(''), '\u{F1679} 2 banked resets · expires in 3d4h')
 })
 
 test('healthy windows omit pace-advice lines while stale readings explain refresh', () => {
@@ -286,8 +290,8 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   assert.equal(hoverBlocked.degraded, false)
   assert.equal(hoverBlocked.summaryText, '')
   assert.deepEqual({ ...hoverBlocked.credits }, {
-    visible: true, prefix: '2 banked resets', separator: ' · expires in ', expiry: '3d',
-    expiryColorRole: 'warning', fullText: '2 banked resets · expires in 3d',
+    visible: true, prefix: '\u{F1679} 2 banked resets', separator: ' · expires in ', expiry: '3d',
+    expiryColorRole: 'warning', fullText: '\u{F1679} 2 banked resets · expires in 3d',
   })
   assert.equal(hoverBlocked.windows[0].paceLabel, 'Grounded')
   assert.equal(hoverBlocked.windows[0].blocked, true)

@@ -4,6 +4,7 @@ import "PillPress.js" as PillPress
 import "Settings.js" as Settings
 import "Usage.js" as Usage
 import "Pace.js" as Pace
+import "Card.js" as Card
 import qs.Commons
 import qs.Commons as Commons
 
@@ -183,7 +184,7 @@ BarClickTarget {
 
       Text {
         textFormat: Text.PlainText
-        text: root.usage.resetCredits ? (" \u27F3" + root.usage.resetCredits.count) : ""
+        text: root.usage.resetCredits ? (" " + Card.resetCreditsBadge(root.usage.resetCredits.count)) : ""
         color: root.labelColor
         font.family: root.labelFontFamily
         font.pixelSize: root.baseFontSize

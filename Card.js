@@ -12,12 +12,17 @@ function iconSize(provider) {
   return provider === 'gemini' ? 17 : provider === 'muse' ? 16 : 14
 }
 
+// Nerd Font md-piggy_bank_outline: reads as "saved up" beside the count, on the bar and the cards.
+function resetCreditsBadge(count) {
+  return '\u{F1679} ' + count
+}
+
 // Separate runs let the hover card colour the expiry without using rich text.
 function resetCreditsText(credits, t) {
   if (!credits) return ['', '', '']
   const available = (credits.count === 1
     ? t('credits.one', '%1 banked reset')
-    : t('credits.other', '%1 banked resets')).replace('%1', credits.count)
+    : t('credits.other', '%1 banked resets')).replace('%1', resetCreditsBadge(credits.count))
   const expiry = credits.expiryText
   return [available, expiry ? t('credits.expiresIn', ' · expires in ') : '', expiry]
 }
