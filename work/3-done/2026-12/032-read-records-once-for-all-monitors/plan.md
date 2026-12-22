@@ -14,7 +14,6 @@ Weight: helps only setups with several monitors, and the owner has one → build
 Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
 Built by: claude-code · claude-opus-5-6:medium
 Reviewed by: claude-code · claude-opus-5-6:high
-Held by: claude-code 63f85044 since 2026-12-22 15:38 +00:00
 
 ## Steps
 
@@ -26,7 +25,9 @@ Held by: claude-code 63f85044 since 2026-12-22 15:38 +00:00
 - [x] Share one set of readings between bars. Blocked by: Decide from a baseline. User stories covered: 1, 2, 3, 4. Write the failing checks first. Done when one poll with three bars parses each record once (the check fails with three on the old code); every row of the state model has a check; `scripts/perf-look` counts 5 parses per poll on both 1 and 3 monitors; and `docs/guardrails/README.md` lists the check in the same commit. Out of scope: sharing published pills between bars, changing the poll interval or the refresh rules.
   Review: approved by reviewer (tier-2, spec and standards) 2026-12-22
   Gate: pass targeted checks (`node --test tests/unit/`, `scripts/qml-test`, `scripts/perf-look --wait 0`) at eac4256 plus the reviewed diff 2026-12-22
-- [ ] Record whether the target is met. Blocked by: Share one set of readings between bars. User stories covered: 5. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's poll result at both sizes is in `## Outcome`, met or missed. Without a quiet period, leave this step open and say so; the change stays landed. Out of scope: further fixes.
+- [x] Record whether the target is met. Blocked by: Share one set of readings between bars. User stories covered: 5. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's poll result at both sizes is in `## Outcome`, met or missed. Without a quiet period, leave this step open and say so; the change stays landed. Out of scope: further fixes.
+  Gate: pass `scripts/perf-look eac4256 31a7c70c` (5 quiet runs per size and commit; `31a7c70c` holds the same non-work files as `0f35af0`, except `.bc-agent/scripts/work_index.py`) 2026-12-22
+  Gate: pass scripts/gate at 0f35af0 2026-12-22
 
 ## Schedule
 | Slow step | Runs | Why that many | Batched | During the wait |
@@ -45,4 +46,15 @@ Held by: claude-code 63f85044 since 2026-12-22 15:38 +00:00
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (local-only drain `2026-12-22-run6`) in `0f35af0`: only the host bar reads the records, and `ShellState.js` pushes the readings to every bar. A poll parses 5 records on 1 and on 3 monitors; before, 3 monitors parsed 15. `scripts/qml-test` runs three real bars and fails if a poll parses a record twice; `tests/unit/ShellState.test.mjs` covers the state model.
+
+Target of 16 ms per poll, `eac4256` (before) against the landed code (after), 100 polls each:
+
+| Size | Before: median, 95th, max | After: median, 95th, max | Result |
+| --- | --- | --- | --- |
+| 1 monitor, 6 KB records | 3.7 ms, 6.6 ms, 10.6 ms | 3.5 ms, 7.2 ms, 9.6 ms | met |
+| 3 monitors, 60 KB records | 31.4 ms, 106.7 ms, 136.5 ms | 19.8 ms, 33.0 ms, 38.8 ms | missed |
+
+The "before" median on 3 monitors was 44.9 ms in the baseline run 40 minutes earlier with the same production code, so compare numbers only within one run. What remains at the largest size: each bar still publishes its own pills, and closed cards recompute on every poll (ideas file).
+Not tested on real multi-monitor hardware.
+Spent: 1h 9m active, 10.8M tokens, cost unknown (estimated; pi 0 sessions, claude-code 5 sessions without cost, codex 0 sessions; other tools not counted)
