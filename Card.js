@@ -17,16 +17,6 @@ function resetCreditsBadge(count) {
   return '\u{F1679} ' + count
 }
 
-// Separate runs let the hover card colour the expiry without using rich text.
-function resetCreditsText(credits, t) {
-  if (!credits) return ['', '', '']
-  const available = (credits.count === 1
-    ? t('credits.one', '%1 banked reset')
-    : t('credits.other', '%1 banked resets')).replace('%1', resetCreditsBadge(credits.count))
-  const expiry = credits.expiryText
-  return [available, expiry ? t('credits.expiresIn', ' · expires in ') : '', expiry]
-}
-
 function setupAction(snap) {
   if (!snap || snap.error) return ''
   if (snap.reauth) return 'reauth'
@@ -158,14 +148,26 @@ function present(snapshot, options) {
         ? statusSummary()
         : ''
 
-  const parts = resetCreditsText(snapshot && snapshot.resetCredits, t)
+  // Banked resets are a row like a window's. They stand out, with advice, only when acting
+  // on them matters: before they lapse unused, or when a window is nearly out.
+  const rawCredits = snapshot && !snapshot.error ? snapshot.resetCredits : null
+  const expiresSoon = !!(rawCredits && rawCredits.expiresSoon)
+  const lowWindow = rawWindows.some(win => win.left === 0 || win.color === 'urgent')
+  const actionable = !!rawCredits && !degraded && (expiresSoon || lowWindow)
   const credits = {
-    visible: parts[0] !== '',
-    prefix: parts[0],
-    separator: parts[1],
-    expiry: parts[2],
-    expiryColorRole: (snapshot && snapshot.resetCredits && snapshot.resetCredits.expiryColor) || '',
-    fullText: parts.join(''),
+    visible: !!rawCredits,
+    label: t('credits.label', 'Banked resets'),
+    value: rawCredits ? resetCreditsBadge(rawCredits.count) : '',
+    expiryPrefix: t('credits.expiresIn', 'Expires in '),
+    expiry: (rawCredits && rawCredits.expiryText) || '',
+    expiryColorRole: (rawCredits && rawCredits.expiryColor) || '',
+    actionable,
+    bold: actionable,
+    dimmed: degraded,
+    nudge: !actionable ? ''
+      : expiresSoon ? t('credits.useBeforeExpiry', 'Use it before it expires')
+        : t('credits.useWhenLow', 'Limits low: a banked reset restores them'),
+    nudgeColorRole: !actionable ? '' : expiresSoon ? (rawCredits.expiryColor || 'warning') : 'warning',
   }
 
   return { degraded, setupAction: action, summaryText, windows, extraLines, credits }

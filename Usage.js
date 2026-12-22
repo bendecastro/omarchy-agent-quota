@@ -96,8 +96,9 @@ function readRecord(provider, record, now, history, monitorSession) {
   data.plan = displayText(record.tierLabel)
   const credits = record.resetCredits
   if (credits && Number.isInteger(credits.available) && credits.available > 0) {
-    data.resetCredits = { count: credits.available, expiryText: '', expiryColor: '' }
+    data.resetCredits = { count: credits.available, expiryText: '', expiryColor: '', expiresSoon: false }
     const expiry = Date.parse(credits.nextExpiresAt) - now
+    data.resetCredits.expiresSoon = expiry > 0 && expiry < 2 * day
     if (expiry > 0 && expiry < 15 * day) {
       data.resetCredits.expiryText = expiry >= day ? `${Math.floor(expiry / day)}d` : `${Math.max(1, Math.floor(expiry / hour))}h`
       const lifetime = (provider === 'codex' ? 14 : 30) * day
@@ -197,7 +198,8 @@ function readRecord(provider, record, now, history, monitorSession) {
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
  *   resetColor (always plain), nudge (boolean), blockedByWeekly (boolean).
  * - sessionPace, weeklyPace: worst step per kind, null or {balanceStep: -2..2, color}; extraLines: Array<{text, exhausted}>.
- * - resetCredits: null or {count, expiryText, expiryColor}; empty strings without near expiry.
+ * - resetCredits: null or {count, expiryText, expiryColor, expiresSoon}; empty strings without near expiry,
+ *   expiresSoon under two days.
  */
 function snapshot(provider, record, now, history = {}, monitorSession = true) {
   const data = readRecord(provider, record, now, history, monitorSession)

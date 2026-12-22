@@ -70,9 +70,10 @@
   "signin.tryAgain": "Try again",
   "signin.unfinished": "Sign-in did not finish. Try again.",
   "signin.interrupted": "Sign-in was interrupted. Try again.",
-  "credits.one": "%1 banked reset",
-  "credits.other": "%1 banked resets",
-  "credits.expiresIn": " · expires in ",
+  "credits.label": "Banked resets",
+  "credits.expiresIn": "Expires in ",
+  "credits.useBeforeExpiry": "Use it before it expires",
+  "credits.useWhenLow": "Limits low: a banked reset restores them",
   "hover.resetsIn": "Resets in ",
   "hint.allHidden": "All agent quotas hidden (click for settings)",
   "hint.allAutoHidden": "All agent quotas hidden by Auto (click for overview)"

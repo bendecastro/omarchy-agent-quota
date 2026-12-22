@@ -12,11 +12,11 @@ vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8')
 const english = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
 const t = key => english[key]
 
-test('Card.js exports only iconPath, iconSize, setupAction, resetCreditsText, present, and updateLine', () => {
-  for (const retired of ['statusSummary', 'paceForWindow', 'isDriver', 'isBlocked', 'isCalmPercent', 'primaryWindow', 'why', 'blocker']) {
+test('Card.js exports only iconPath, iconSize, setupAction, resetCreditsBadge, present, and updateLine', () => {
+  for (const retired of ['statusSummary', 'paceForWindow', 'isDriver', 'isBlocked', 'isCalmPercent', 'primaryWindow', 'why', 'blocker', 'resetCreditsText']) {
     assert.equal(card[retired], undefined, `retired shim ${retired} should not be exported`)
   }
-  for (const kept of ['iconPath', 'iconSize', 'setupAction', 'resetCreditsText', 'present', 'updateLine']) {
+  for (const kept of ['iconPath', 'iconSize', 'setupAction', 'resetCreditsBadge', 'present', 'updateLine']) {
     assert.equal(typeof card[kept], 'function', `expected ${kept} to be exported`)
   }
 })
@@ -58,14 +58,51 @@ test('reset credits use the piggy bank symbol beside the count on the bar and ca
   assert.equal(card.resetCreditsBadge(3), '\u{F1679} 3')
 })
 
-test('reset credit text includes expiry only when supplied and translates both phrases', () => {
-  assert.equal(card.resetCreditsText(null, t).join(''), '')
-  assert.equal(card.resetCreditsText({ count: 1, expiryText: '' }, t).join(''), '\u{F1679} 1 banked reset')
-  const credits = { count: 2, expiryText: '' }
-  assert.equal(card.resetCreditsText(credits, t).join(''), '\u{F1679} 2 banked resets')
-  credits.expiryText = '3d4h'
-  assert.equal(card.resetCreditsText(credits, t).join(''), '\u{F1679} 2 banked resets · expires in 3d4h')
-  assert.equal(card.resetCreditsText(credits, (_, fallback) => fallback).join(''), '\u{F1679} 2 banked resets · expires in 3d4h')
+test('banked resets get their own row with the badge as its value and expiry under it', () => {
+  const calmWin = { kind: 'weekly', index: 0, label: 'Weekly', left: 60, color: '', pace: null }
+  const snap = (credits, windows = [calmWin], extra = {}) => ({ windows, resetCredits: credits, ...extra })
+  const present = (s, overview) => card.present(s, { isAuto: false, overview, age: '', t, paceLabel: pace.label }).credits
+
+  assert.equal(present(snap(null), false).visible, false)
+  for (const overview of [false, true]) {
+    const calm = present(snap({ count: 2, expiryText: '6d', expiryColor: '', expiresSoon: false }), overview)
+    assert.equal(calm.visible, true)
+    assert.equal(calm.label, 'Banked resets')
+    assert.equal(calm.value, '\u{F1679} 2')
+    assert.equal(calm.expiryPrefix, 'Expires in ')
+    assert.equal(calm.expiry, '6d')
+    assert.equal(calm.actionable, false)
+    assert.equal(calm.bold, false)
+    assert.equal(calm.dimmed, false)
+    assert.equal(calm.nudge, '')
+  }
+  assert.equal(present(snap({ count: 1, expiryText: '', expiryColor: '', expiresSoon: false }), false).expiry, '')
+})
+
+test('banked resets stand out with advice when about to expire or when a window runs low', () => {
+  const calmWin = { kind: 'weekly', index: 0, label: 'Weekly', left: 60, color: '', pace: null }
+  const lowWin = { ...calmWin, left: 4, color: 'urgent' }
+  const outWin = { ...calmWin, left: 0, color: 'urgent' }
+  const present = (s) => card.present(s, { isAuto: false, overview: false, age: '', t, paceLabel: pace.label }).credits
+  const soon = { count: 1, expiryText: '12h', expiryColor: 'urgent', expiresSoon: true }
+  const later = { count: 1, expiryText: '6d', expiryColor: '', expiresSoon: false }
+
+  const expiring = present({ windows: [calmWin], resetCredits: soon })
+  assert.equal(expiring.actionable, true)
+  assert.equal(expiring.bold, true)
+  assert.equal(expiring.nudge, 'Use it before it expires')
+  assert.equal(expiring.nudgeColorRole, 'urgent')
+
+  for (const win of [lowWin, outWin]) {
+    const low = present({ windows: [win], resetCredits: later })
+    assert.equal(low.actionable, true)
+    assert.equal(low.nudge, 'Limits low: a banked reset restores them')
+    assert.equal(low.nudgeColorRole, 'warning')
+  }
+  assert.equal(present({ windows: [outWin], resetCredits: soon }).nudge, 'Use it before it expires')
+  const stale = present({ stale: true, windows: [outWin], resetCredits: soon })
+  assert.equal(stale.actionable, false)
+  assert.equal(stale.nudge, '')
 })
 
 test('healthy windows omit pace-advice lines while stale readings explain refresh', () => {
@@ -289,10 +326,8 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   const hoverBlocked = card.present(blockedSnap, { isAuto: true, overview: false, age: '', t, paceLabel: pace.label })
   assert.equal(hoverBlocked.degraded, false)
   assert.equal(hoverBlocked.summaryText, '')
-  assert.deepEqual({ ...hoverBlocked.credits }, {
-    visible: true, prefix: '\u{F1679} 2 banked resets', separator: ' · expires in ', expiry: '3d',
-    expiryColorRole: 'warning', fullText: '\u{F1679} 2 banked resets · expires in 3d',
-  })
+  assert.equal(hoverBlocked.credits.value, '\u{F1679} 2')
+  assert.equal(hoverBlocked.credits.actionable, true)
   assert.equal(hoverBlocked.windows[0].paceLabel, 'Grounded')
   assert.equal(hoverBlocked.windows[0].blocked, true)
   assert.equal(hoverBlocked.windows[0].dimmed, true)
@@ -416,9 +451,9 @@ test('Card.present suppresses setup/reauth prose only on fresh Overview cards', 
   const noCredits = card.present({ windows: [], resetCredits: null }, {
     isAuto: false, overview: false, age: '', t, paceLabel: pace.label,
   })
-  assert.deepEqual({ ...noCredits.credits }, {
-    visible: false, prefix: '', separator: '', expiry: '', expiryColorRole: '', fullText: '',
-  })
+  assert.equal(noCredits.credits.visible, false)
+  assert.equal(noCredits.credits.value, '')
+  assert.equal(noCredits.credits.nudge, '')
 })
 
 test('Card.present enforces surface and degradation invariants across state matrix', () => {

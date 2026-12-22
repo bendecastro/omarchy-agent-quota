@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons
-import "Card.js" as Card
 
 Item {
   id: root
@@ -12,7 +11,7 @@ Item {
   required property bool overview
   required property var translate
 
-  implicitHeight: Math.max(22, detail.implicitHeight)
+  implicitHeight: 22
 
   Row {
     id: identity
@@ -65,24 +64,6 @@ Item {
       ? root.translate("overview.stale", "Stale")
       : root.translate("overview.failed", "Failed")
     color: Commons.Color.urgent
-    font.family: Style.font.family
-    font.pixelSize: Style.font.caption
-  }
-
-  Text {
-    id: detail
-    visible: root.overview && text !== ""
-    anchors.right: stale.visible ? stale.left : parent.right
-    anchors.rightMargin: stale.visible ? Style.space(6) : 0
-    anchors.verticalCenter: parent.verticalCenter
-    width: root.overview ? Math.max(0, parent.width - identity.implicitWidth - Style.space(6)
-      - (stale.visible ? stale.width + Style.space(6) : 0)) : 0
-    horizontalAlignment: Text.AlignRight
-    wrapMode: Text.WordWrap
-    textFormat: Text.PlainText
-    text: root.overview ? Card.resetCreditsText(root.snapshot && root.snapshot.resetCredits, root.translate).join("") : ""
-    color: Commons.Color.popups.text
-    opacity: 0.78
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
   }

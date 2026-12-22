@@ -197,36 +197,70 @@ PopupCard {
       }
     }
 
-    Row {
+    Column {
       id: credits
       visible: root.card.credits.visible
       width: column.width
-      spacing: 0
+      spacing: 2
+      opacity: root.card.credits.dimmed ? 0.6 : 1.0
 
-      Text {
-        textFormat: Text.PlainText
-        text: root.card.credits.prefix
-        color: Commons.Color.popups.text
-        opacity: 0.78
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
+      Item {
+        width: credits.width
+        height: 20
+
+        Text {
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: root.card.credits.label
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          font.bold: root.card.credits.bold
+        }
+
+        Text {
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: root.card.credits.value
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          font.bold: root.card.credits.bold
+        }
+      }
+
+      Row {
+        visible: root.card.credits.expiry !== ""
+        width: credits.width
+        spacing: 0
+
+        Text {
+          textFormat: Text.PlainText
+          text: root.card.credits.expiryPrefix
+          color: Commons.Color.popups.text
+          opacity: 0.65
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
+
+        Text {
+          textFormat: Text.PlainText
+          text: root.card.credits.expiry
+          color: Pace.color(root.card.credits.expiryColorRole, Commons.Color)
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
       }
 
       Text {
-        visible: root.card.credits.expiry !== ""
+        visible: text !== ""
+        width: credits.width
         textFormat: Text.PlainText
-        text: root.card.credits.separator
-        color: Commons.Color.popups.text
-        opacity: 0.65
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-      }
-
-      Text {
-        visible: root.card.credits.expiry !== ""
-        textFormat: Text.PlainText
-        text: root.card.credits.expiry
-        color: Pace.color(root.card.credits.expiryColorRole, Commons.Color)
+        text: root.card.credits.nudge
+        color: Pace.color(root.card.credits.nudgeColorRole, Commons.Color)
+        wrapMode: Text.WordWrap
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }

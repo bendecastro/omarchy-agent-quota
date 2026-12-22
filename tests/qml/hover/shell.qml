@@ -9,14 +9,14 @@ FloatingWindow {
   visible: true
   Item { id: target }
   property int index: 0
-  readonly property var cases: ["shortcut", "credits", "stale", "stale-cooked", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "weekly-low", "session-cooked-hoarding", "pinned"]
+  readonly property var cases: ["shortcut", "credits", "credits-later", "credits-low", "stale", "stale-cooked", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "weekly-low", "session-cooked-hoarding", "pinned"]
   // Session and weekly percent used and minutes to reset that give each case its reason.
   readonly property var usedAndReset: ({
     nudge: [0.42, 35, 0.35, 5760], hoarding: [0.1, 180, 0.05, 5760], mild: [0.45, 180, 0.35, 5760],
     severe: [0.6, 180, 0.35, 5760], cooked: [1, 180, 0.35, 5760], "weekly-cooked": [0.17, 212, 1, 442],
     "weekly-low": [0.17, 212, 0.95, 720], "session-cooked-hoarding": [1, 180, 0.1, 5760],
     "stale-cooked": [0.17, 212, 1, 442],
-    pinned: [0.6, 180, 0.35, 5760]
+    pinned: [0.6, 180, 0.35, 5760], "credits-low": [0.17, 212, 0.95, 720]
   })
   readonly property string scenario: cases[index]
 
@@ -29,7 +29,8 @@ FloatingWindow {
     const snap = Usage.snapshot("codex", {
       schemaVersion: 1, ready: true, tierLabel: "Plus",
       limitsFetchedAt: now - (name === "stale" || name === "stale-cooked" ? 90 : 3) * 60000,
-      resetCredits: name === "credits" ? {available: 2, nextExpiresAt: after(720)} : null,
+      resetCredits: name === "credits" ? {available: 2, nextExpiresAt: after(720)}
+        : name === "credits-later" || name === "credits-low" ? {available: 1, nextExpiresAt: after(6 * 1440)} : null,
       limits: [
         {label: "5-hour", percent: usage[0], resetsAt: after(usage[1])},
         {label: "Weekly", percent: usage[2], resetsAt: after(usage[3])}

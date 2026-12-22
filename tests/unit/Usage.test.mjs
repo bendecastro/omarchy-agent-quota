@@ -203,6 +203,15 @@ test('available credits from any provider show, with expiry below fifteen days',
   assert.equal(read({ resetCredits: { ...resetCredits, nextExpiresAt: after(360) } }).resetCredits.expiryText, "")
 })
 
+test('credits expire soon only within two days', () => {
+  const soon = hours => read({ resetCredits: { available: 1, nextExpiresAt: after(hours) } }).resetCredits.expiresSoon
+  assert.equal(soon(1), true)
+  assert.equal(soon(47), true)
+  assert.equal(soon(48), false)
+  assert.equal(soon(120), false)
+  assert.equal(read({ resetCredits: { available: 1 } }).resetCredits.expiresSoon, false)
+})
+
 test('Codex model titles never replace account windows or pace', () => {
   for (const [limit, title] of [[session, 'Session'], [weekly, 'Weekly']]) {
     const account = { ...limit, title }
