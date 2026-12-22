@@ -22,9 +22,7 @@ KeyboardPanel {
   property var providerSnapshots: ({})
   property var preferences: Settings.read()
   property var palette: null
-  yielding: root.inSignIn && root.signIn.stage === "running" && root.signIn.phase === "signin"
-    && (root.signIn.url !== "" || root.signIn.code !== "")
-    && !root.signIn.needsPaste && !root.signIn.checkingCode
+  yielding: root.signInView.yielding
 
   property string shortcutRecords: ""
   readonly property var shortcut: Shortcut.parse(shortcutRecords)
@@ -163,33 +161,13 @@ KeyboardPanel {
   }
 
   property var signIn: SignIn.initial()
-  readonly property bool inSignIn: signIn.stage !== ""
-  readonly property bool signInReady: signIn.code !== "" || signIn.url !== "" || signIn.needsPaste
-  readonly property bool signInBusy: inSignIn && signIn.stage === "running" && signIn.phase !== "get"
-    && (!signInReady || signIn.checkingCode)
-  readonly property bool pasteLinkShown: inSignIn && signIn.stage === "running" && signIn.phase === "signin"
-    && signInReady && signIn.provider === "claude" && !signIn.needsPaste && !signIn.checkingCode
-  readonly property var signInActions: {
-    if (!inSignIn) return []
-    const list = []
-    if (signIn.stage === "running" && signIn.phase === "signin") {
-      if (pasteLinkShown) list.push("paste")
-      if (signIn.url !== "" && !signIn.checkingCode) list.push("reopen")
-    } else if (signIn.stage === "error") {
-      list.push("retry")
-    }
-    return list
-  }
+  readonly property var signInView: SignIn.view(signIn)
+  readonly property bool inSignIn: signInView.active
 
-  signal startSignIn(string provider, bool reauth)
-  signal cancelSignIn()
-  signal submitSignInCode(string code)
-  signal openSignInPaste()
-  signal reopenSignInUrl()
-  signal clearSignInError()
+  signal signInAction(string kind, var payload)
 
   function runSetup(provider, snap) {
-    startSignIn(provider, Card.setupAction(snap) === "reauth")
+    signInAction("start", { provider, reauth: Card.setupAction(snap) === "reauth" })
   }
 
   onInSignInChanged: resetCursor()
@@ -211,7 +189,7 @@ KeyboardPanel {
     activeTab: inSignIn ? "signin" : activeTab,
     shortcutAction, orderedProviders, enabledProviders, modeChoices,
     setupProviders: enabledProviders.filter(id => Card.setupAction(snapshotFor(id)) !== ""),
-    signInActions,
+    signInActions: signInView.actions,
     settings: [sessionChoices, detailChoices].map(group =>
       ({ row: group.cursorRow, choices: group.choices }))
   })
@@ -253,7 +231,7 @@ KeyboardPanel {
       target: root
       function onOpenChanged() {
         if (root.open) {
-          if (root.signIn.stage !== "running") root.clearSignInError()
+          if (root.signInView.showError) root.signInAction("clearError", {})
           root.resetCursor()
         }
       }
@@ -261,7 +239,7 @@ KeyboardPanel {
     onMoveRequested: (dx, dy) => root.navigate({ dx, dy })
     onActivateRequested: if (root.cursorTarget && root.cursorTarget.enabled) root.cursorTarget.clicked()
     onTabRequested: if (!root.inSignIn) root.setActiveTab(root.activeTab === "overview" ? "settings" : "overview")
-    onCloseRequested: if (root.inSignIn) root.cancelSignIn(); else root.close()
+    onCloseRequested: if (root.inSignIn) root.signInAction("cancel", {}); else root.close()
   }
 
   contentWidth: fittedContentWidth(Style.space(350))
@@ -345,14 +323,14 @@ KeyboardPanel {
           cursorRow: "header"
           action: "cancel"
           visible: root.inSignIn
-          text: root.signIn.stage === "error"
+          text: root.signInView.showError
             ? root.t("signin.back", "Back")
             : root.t("signin.cancel", "Cancel")
           bordered: true
           fontSize: Style.font.caption
           horizontalPadding: Style.space(7)
           verticalPadding: Style.space(3)
-          onClicked: root.cancelSignIn()
+          onClicked: root.signInAction("cancel", {})
         }
 
         CursorButton {
@@ -431,7 +409,7 @@ KeyboardPanel {
       spacing: Style.space(10)
 
       Row {
-        visible: root.signInBusy
+        visible: root.signInView.busy
         width: parent.width
         spacing: Style.space(8)
 
@@ -447,7 +425,7 @@ KeyboardPanel {
             from: 0
             to: 360
             duration: Style.duration(900)
-            running: root.signInBusy && !Style.reduceMotion
+            running: root.signInView.busy && !Style.reduceMotion
             loops: Animation.Infinite
           }
         }
@@ -470,7 +448,7 @@ KeyboardPanel {
       }
 
       Column {
-        visible: root.signIn.stage === "running" && root.signIn.phase === "get"
+        visible: root.signInView.showDownload
         width: parent.width
         spacing: Style.space(6)
 
@@ -501,7 +479,7 @@ KeyboardPanel {
       }
 
       Column {
-        visible: root.signIn.stage === "running" && root.signIn.phase === "signin" && root.signInReady && !root.signIn.checkingCode
+        visible: root.signInView.showBrowser
         width: parent.width
         spacing: Style.space(10)
 
@@ -517,7 +495,7 @@ KeyboardPanel {
         }
 
         Column {
-          visible: root.signIn.code !== ""
+          visible: root.signInView.showCode
           width: parent.width
           spacing: Style.space(4)
 
@@ -542,7 +520,7 @@ KeyboardPanel {
         }
 
         Column {
-          visible: root.signIn.needsPaste
+          visible: root.signInView.showPaste
           width: parent.width
           spacing: Style.space(6)
 
@@ -569,15 +547,15 @@ KeyboardPanel {
               foreground: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.body
-              function submit() { root.submitSignInCode(text); text = ""; keys.forceActiveFocus() }
+              function submit() { root.signInAction("submitCode", { code: text }); text = ""; keys.forceActiveFocus() }
               Keys.onReturnPressed: event => { submit(); event.accepted = true }
               Keys.onEnterPressed: event => { submit(); event.accepted = true }
-              Keys.onEscapePressed: event => { root.cancelSignIn(); event.accepted = true }
+              Keys.onEscapePressed: event => { root.signInAction("cancel", {}); event.accepted = true }
               onVisibleChanged: if (visible) forceActiveFocus()
               Connections {
                 target: root
-                function onSignInChanged() {
-                  if (!root.signIn.needsPaste || root.signIn.stage !== "running") pasteField.text = ""
+                function onSignInViewChanged() {
+                  if (!root.signInView.showPaste) pasteField.text = ""
                 }
               }
             }
@@ -598,30 +576,30 @@ KeyboardPanel {
         CursorButton {
           cursorRow: "signin:paste"
           action: "paste"
-          visible: root.pasteLinkShown
+          visible: root.signInView.showPasteLink
           text: root.t("signin.pasteCodeLink", "Paste a code")
           bordered: true
           fontSize: Style.font.caption
           horizontalPadding: Style.space(7)
           verticalPadding: Style.space(3)
-          onClicked: root.openSignInPaste()
+          onClicked: root.signInAction("openPaste", {})
         }
 
         CursorButton {
           cursorRow: "signin:reopen"
           action: "reopen"
-          visible: root.signIn.url !== "" && !root.signIn.checkingCode
+          visible: root.signInView.showReopen
           text: root.t("signin.reopenSignIn", "Open the sign-in page again")
           bordered: true
           fontSize: Style.font.caption
           horizontalPadding: Style.space(7)
           verticalPadding: Style.space(3)
-          onClicked: root.reopenSignInUrl()
+          onClicked: root.signInAction("reopenUrl", {})
         }
       }
 
       Column {
-        visible: root.signIn.stage === "error"
+        visible: root.signInView.showError
         width: parent.width
         spacing: Style.space(8)
 
@@ -643,7 +621,7 @@ KeyboardPanel {
           fontSize: Style.font.caption
           horizontalPadding: Style.space(7)
           verticalPadding: Style.space(3)
-          onClicked: root.startSignIn(root.signIn.provider, root.signIn.reauth)
+          onClicked: root.signInAction("start", { provider: root.signIn.provider, reauth: root.signIn.reauth })
         }
       }
     }

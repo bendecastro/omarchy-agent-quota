@@ -28,7 +28,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [024-signin-state-machine-and-view](2-active/024-signin-state-machine-and-view/plan.md) | active | — | 026-shell-state-multi-monitor-coordinator | Sign-in lifecycle flags and view predicates are split across BarWidget.qml and SettingsPopup.qml, forcing 3 QML regex slices and 2 BarWidget state greps. | 2/3 |
+| 1 | [024-signin-state-machine-and-view](2-active/024-signin-state-machine-and-view/plan.md) | active | — | 026-shell-state-multi-monitor-coordinator | Sign-in lifecycle flags and view predicates are split across BarWidget.qml and SettingsPopup.qml, forcing 3 QML regex slices and 2 BarWidget state greps. | 3/3 |
 | 2 | [026-shell-state-multi-monitor-coordinator](1-ready/026-shell-state-multi-monitor-coordinator/plan.md) | ready | [024-signin-state-machine-and-view](2-active/024-signin-state-machine-and-view/plan.md) | — | RefreshState.js holds 6 open globals; BarWidget duplicates poll/reset timers per monitor, mixes saveQueue into Refresh.js, and drops sign-in on unplug. | 0/3 |
 
 - [Ideas](0-ideas.md): 11, last reviewed 2026-12-15

@@ -150,85 +150,49 @@ BarWidget {
 
   property var refreshFeedback: ({})
   property bool refreshing: false
-  property var signInState: RefreshState.signIn.state || SignIn.initial()
-  property var pendingSignIn: null
-  property bool stoppingSignIn: false
+  property var signInSession: SignIn.createSession()
+  readonly property var signInState: signInSession.state
   property var postSignInRefresh: null
 
   function showSignIn(state) {
-    signInState = state || SignIn.initial()
+    if (state !== signInState) signInSession = Object.assign({}, signInSession, { state: state || SignIn.initial() })
   }
 
   function signInHost() {
     return RefreshState.widgets[0] || root
   }
 
-  function startSignIn(provider, reauth) {
-    const cmd = SignIn.command(provider, reauth)
-    if (!cmd) return
-    const next = SignIn.start(provider, reauth)
-    if (signInProcess.running) {
-      pendingSignIn = { cmd }
-      stoppingSignIn = true
-      RefreshState.publishSignIn(next)
-      signInProcess.signal(15)
-    } else {
-      pendingSignIn = null
-      stoppingSignIn = false
-      RefreshState.publishSignIn(next)
-      signInProcess.command = cmd
-      signInProcess.running = true
-    }
-  }
+  function dispatchSignIn(kind, payload) {
+    const event = Object.assign({ type: kind, processRunning: signInProcess.running }, payload)
+    const result = SignIn.reduce(signInSession, event)
+    const changed = result.session.state !== signInState
+    signInSession = result.session
+    if (changed) RefreshState.publishSignIn(signInState)
 
-  function cancelSignIn() {
-    pendingSignIn = null
-    if (signInProcess.running) {
-      stoppingSignIn = true
-      signInProcess.signal(15)
-    }
-    RefreshState.publishSignIn(SignIn.initial())
-  }
-
-  function handleSignInLine(line) {
-    if (stoppingSignIn) return
-    const res = SignIn.parseLine(signInState, line)
-    const provider = signInState.provider
-    RefreshState.publishSignIn(res.state)
-    if (res.openUrl) Util.execArgv(SignIn.openUrlCommand(res.openUrl))
-    else if (res.focusBrowser) Util.execArgv(SignIn.focusBrowserCommand())
-    if (res.finished) {
-      for (const widget of RefreshState.widgets) widget.popupTab = "overview"
-      if (provider) {
-        const agent = Usage.agentId(provider)
-        Refresh.clearAgent(RefreshState.shared, agent)
-        Visibility.clearProvider(RefreshState.visibilityMemory, provider)
-        RefreshState.publish()
-        reader.reloadUsage(preferences.providers, agent)
-        postSignInRefresh = { provider, agent, at: Date.now() }
-        postSignInRefreshTimer.restart()
+    for (const effect of result.effects) {
+      if (effect.type === "startProcess") {
+        signInProcess.command = effect.cmd
+        signInProcess.running = true
+      } else if (effect.type === "stopProcess") {
+        signInProcess.signal(15)
+      } else if (effect.type === "writeStdin") {
+        signInProcess.write(effect.text)
+      } else if (effect.type === "openUrl" || effect.type === "focusBrowser") {
+        Util.execArgv(effect.cmd)
+      } else if (effect.type === "finished") {
+        const provider = effect.provider
+        for (const widget of RefreshState.widgets) widget.popupTab = "overview"
+        if (provider) {
+          const agent = Usage.agentId(provider)
+          Refresh.clearAgent(RefreshState.shared, agent)
+          Visibility.clearProvider(RefreshState.visibilityMemory, provider)
+          RefreshState.publish()
+          reader.reloadUsage(preferences.providers, agent)
+          postSignInRefresh = { provider, agent, at: Date.now() }
+          postSignInRefreshTimer.restart()
+        }
       }
     }
-  }
-
-  function submitSignInCode(code) {
-    if (!signInProcess.running || stoppingSignIn || code.trim() === "") return
-    signInProcess.write(code.trim() + "\n")
-    RefreshState.publishSignIn(SignIn.submitCode(signInState))
-  }
-
-  function openSignInPaste() {
-    if (signInState.stage !== "running") return
-    RefreshState.publishSignIn(Object.assign({}, signInState, { phase: "signin", checkingCode: false, needsPaste: true }))
-  }
-
-  function reopenSignInUrl() {
-    const cmd = SignIn.openUrlCommand(signInState.url)
-    if (cmd) Util.execArgv(cmd)
-  }
-
-  function clearSignInError() {
-    if (signInState.stage !== "running") RefreshState.publishSignIn(SignIn.initial())
   }
 
   function showRefresh(feedback, running) {
@@ -297,17 +261,12 @@ BarWidget {
   Component.onCompleted: {
     syncFromSettings()
     RefreshState.widgets.push(root)
-    signInState = RefreshState.signIn.state || SignIn.initial()
+    if (RefreshState.signIn.state) showSignIn(RefreshState.signIn.state)
     if (RefreshState.shared.running) showRefresh(RefreshState.shared.feedback, true)
     else scheduleResetWake()
   }
   Component.onDestruction: {
-    if (signInProcess.running) {
-      stoppingSignIn = true
-      pendingSignIn = null
-      signInProcess.signal(15)
-      RefreshState.publishSignIn(SignIn.initial())
-    }
+    if (signInProcess.running) dispatchSignIn("cancel", {})
     const next = Refresh.detach(RefreshState.widgets, root, RefreshState.shared, refreshProcess.command, Date.now())
     RefreshState.widgets = next.widgets
     if (next.writer) {
@@ -505,12 +464,7 @@ BarWidget {
         onChange: (key, value) => RefreshState.widgets[0].changeSetting(key, value)
         onRefreshAll: root.refreshUsage(true, "")
         onRefreshProvider: provider => root.refreshUsage(true, Usage.agentId(provider))
-        onStartSignIn: (provider, reauth) => root.signInHost().startSignIn(provider, reauth)
-        onCancelSignIn: () => root.signInHost().cancelSignIn()
-        onSubmitSignInCode: code => root.signInHost().submitSignInCode(code)
-        onOpenSignInPaste: () => root.signInHost().openSignInPaste()
-        onReopenSignInUrl: () => root.signInHost().reopenSignInUrl()
-        onClearSignInError: () => root.signInHost().clearSignInError()
+        onSignInAction: (kind, payload) => root.signInHost().dispatchSignIn(kind, payload)
       }
     }
   }
@@ -556,20 +510,10 @@ BarWidget {
     id: signInProcess
     running: false
     stdinEnabled: true
-    stdout: SplitParser { onRead: line => root.handleSignInLine(line) }
-    onExited: {
-      if (root.stoppingSignIn) {
-        root.stoppingSignIn = false
-        if (root.pendingSignIn) {
-          const next = root.pendingSignIn
-          root.pendingSignIn = null
-          signInProcess.command = next.cmd
-          signInProcess.running = true
-        }
-        return
-      }
-      RefreshState.publishSignIn(SignIn.exited(root.signInState, translations.t("signin.unfinished", "Sign-in did not finish. Try again.")))
-    }
+    stdout: SplitParser { onRead: line => root.dispatchSignIn("line", { text: line }) }
+    onExited: root.dispatchSignIn("exited", {
+      fallbackError: translations.t("signin.unfinished", "Sign-in did not finish. Try again.")
+    })
   }
 
   Process {
