@@ -13,7 +13,6 @@ Planned by: antigravity · gemini-neon:high
 Weight: Eliminates Hover/Overview drift, duplicate /— 0% left\b/ regexes, and 5 QML regex-sliced test blocks (6 binding extractions) → deepen Card.js and structure Usage.js extraLines rather than adding a new presentation layer.
 State model: none, pure stateless transform from Usage snapshot and surface options to card/update view models; UpdateLabel's 10-second timer only supplies current now
 Plan review: research subagent (Plan Re-Reviewer Card), approved (round 3)
-Held by: antigravity driver since 2026-12-22 04:15 UTC
 
 ## Steps
 
@@ -32,8 +31,14 @@ Held by: antigravity driver since 2026-12-22 04:15 UTC
 - Shared files: `SettingsPopup.qml` and `tests/unit/SettingsPopup.test.mjs` (with `023`, `024`, `027`), `tests/unit/RecordsReader.test.mjs` (with `023`, `027`), `tests/unit/Lifecycle.test.mjs` (with `023`), and `docs/design/controls.md` (with `026`).
 - `tests/unit/SettingsPopup.test.mjs:230` (`ProviderItem.qml` `labelColor` slice) belongs to `023-visibility-publish-seam`, not this item; actual card/update slices here are 5 test blocks (6 binding regex extractions + the `function` extractor).
 - `tests/unit/SettingsPopup.test.mjs:108-111` checks `hover.indexOf('Card.blocker(') > 0 && < repeaterIndex`; replace that check to assert `summaryText` renders above `cardWindows` (or via `HoverCard` structure check without `Card.blocker`).
+- Closeout integration review (`4896fb3`, Run 1 combined tree): `approved` by `bc-drain-reviewer` (`findings: []`).
 - Review provenance: `docs/research/2026-12-21-architecture-review/report.html` (Card 3).
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (unpushed, local-only single-driver drain `2026-12-22-run1`):
+- Step 1 (`713129b`): structured `Usage.js` `extraLines: { text, exhausted }` and added `Card.present` / `Card.updateLine` with unit tests and kept shims.
+- Step 2 (`d10eb44`): wired `HoverCard.qml`, `SettingsPopup.qml` (Overview + `Card.iconSize`), and `UpdateLabel.qml` (direct `colorRole` mapping, exposed `age`); removed 8 `Card.js` shims, `/— 0% left\b/` regexes, and 5 QML regex-sliced test blocks; restored direct JS `Pace.label` tests in `tests/unit/Card.test.mjs`; updated `docs/design/controls.md` and `docs/design/theme.md`.
+- Batch gate (`4896fb3`, tree `d91af1af`): `scripts/gate` pass (170/170 unit + `qml` + `privacy` + `json`), `scripts/hover-look` pass (13 PNGs, clean), `scripts/panel-look` pass (11 PNGs, clean).
+- Closeout integration review: `approved` (`findings: []`).
+- Deferred post-push: `scripts/bar-look` live check and visual review of regenerated PNGs.

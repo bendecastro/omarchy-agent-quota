@@ -12,7 +12,6 @@ Planned by: antigravity · gemini-neon:high
 Weight: Removes 3 duplicated file manifests, a duplicate OffscreenPanel.qml, dead PanelCursor displayOptions, and the final two QML regex slicers → one scripts/lib/qml-sandbox.sh helper, one OffscreenPanel.qml, and real-file RecordsReader testing in tests/qml/shell.qml.
 State model: none, sandbox staging and Settings.editSettingsCommand are stateless; RecordsReader offscreen test exercises existing FileView reload behaviour on temporary files
 Plan review: research subagent (Plan Re-Reviewer Stateless), approved (round 2)
-Held by: antigravity driver since 2026-12-22 04:31 UTC
 
 ## Steps
 
@@ -29,8 +28,14 @@ Held by: antigravity driver since 2026-12-22 04:31 UTC
 
 - Tooling note: Step 1 edits `scripts/qml-test`, which `scripts/gate` runs. Keep `grep -F 'PASS SettingsPopup'` (since `tests/qml/shell.qml` catches exceptions and calls `Qt.quit()` with exit 0) and confirm `scripts/qml-test` fails cleanly on a deliberate break during verification.
 - Shared files: `tests/unit/RecordsReader.test.mjs` (with `023`, `025`), `SettingsPopup.qml` and `tests/unit/SettingsPopup.test.mjs` (with `024`, `025`).
+- Closeout integration review (`4896fb3`, Run 1 combined tree): `approved` by `bc-drain-reviewer` (`findings: []`).
 - Review provenance: `docs/research/2026-12-21-architecture-review/report.html` (Card 5 and minor cleanup note).
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (unpushed, local-only single-driver drain `2026-12-22-run1`):
+- Step 1 (`f1b3ef3`): added `scripts/lib/qml-sandbox.sh`, merged `tests/qml/OffscreenPanel.qml` (`framed`, always-mounted `BorderSurface` `panelCard`, `Border.none()`), deleted `tests/qml/panel-look/OffscreenPanel.qml`, and updated `scripts/{qml-test,panel-look,hover-look}` (negative throw check exits 1).
+- Step 2 (`4896fb3`): moved `RecordsReader.reloadUsage` offscreen with pre-created fixtures and trailing-`/` `USAGE_DIR`, removed all 3 `RecordsReader.qml` slicers from `tests/unit/RecordsReader.test.mjs`, extracted `Settings.editSettingsCommand(home)` (preserving the `'Edit settings file'` label assertion), and deleted dead `displayOptions`.
+- Batch gate (`4896fb3`, tree `d91af1af`): `scripts/gate` pass (170/170 unit + `qml` + `privacy` + `json`), `scripts/hover-look` pass (13 PNGs, clean), `scripts/panel-look` pass (11 PNGs, clean).
+- Closeout integration review: `approved` (`findings: []`).
+- Deferred post-push: live `Edit settings file` click check and visual inspection of merged `OffscreenPanel.qml` screenshots.

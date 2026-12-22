@@ -14,7 +14,6 @@ Plan review: bc-drain-reviewer, approved (replan-2)
 Rounds: 3 blocking reviews, 2 replans
 Built by: antigravity · gemini-helium:high
 Reviewed by: antigravity · gemini-helium:high
-Held by: antigravity driver since 2026-12-22 03:43 UTC
 
 ## Steps
 
@@ -40,11 +39,18 @@ Held by: antigravity driver since 2026-12-22 03:43 UTC
 - Shared files: `BarWidget.qml` and `RefreshState.js` (with `024-signin-state-machine-and-view` and `026-shell-state-multi-monitor-coordinator`), `tests/unit/SettingsPopup.test.mjs` (with `024`, `025`, `027`), `tests/unit/RecordsReader.test.mjs` (with `025`, `027`), and `tests/unit/Lifecycle.test.mjs` (with `025`).
 - `tests/qml/shell.qml` passes a literal `pillLayout` without `labelRole`; `undefined !== 'urgent'` evaluates safely to `normalTextColor`.
 - `scripts/bar-look` live check applies after push when confirming the live bar widget renders with no QML errors.
+- Closeout integration review (`4896fb3`, Run 1 combined tree): `approved` by `bc-drain-reviewer` (`findings: []`).
 - Review provenance: `docs/research/2026-12-21-architecture-review/report.html` (Card 1).
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (unpushed, local-only single-driver drain `2026-12-22-run1`):
+- Step 1 (`102759a`): state model approved round 3 after 2 replans (`f5e9174`, `c58a2e1`).
+- Step 2 (`1888b87`): added `Visibility.publish`, `publishAll`, `clearProvider`, and `pillLayout.labelRole` with unit tests.
+- Step 3 (`672d099`): wired `BarWidget.qml`, `ProviderItem.qml`, `RefreshState.js`, and QML harnesses to `Visibility.publish`/`publishAll`; retired `BarWidget.qml` and `ProviderItem.qml` QML regex slicing.
+- Batch gate (`4896fb3`, tree `d91af1af`): `scripts/gate` pass (170/170 unit + `qml` + `privacy` + `json`), `scripts/hover-look` pass (13 PNGs, clean), `scripts/panel-look` pass (11 PNGs, clean).
+- Closeout integration review: `approved` (`findings: []`).
+- Deferred post-push: `scripts/bar-look` live bar render check.
 
 ## Replan notes
 
