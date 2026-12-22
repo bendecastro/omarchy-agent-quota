@@ -17,3 +17,5 @@ Last reviewed: 2026-12-15 (4 ideas)
 - `.bc-agent/conventions/validation.md` 'While working' list names neither `tests/unit/ShellState.test.mjs` nor `tests/unit/SignIn.test.mjs`, and its `SettingsPopup.test.mjs` gloss omits the BarWidget wiring lints (drain 2026-12-22 review note).
 - `.bc-agent/conventions/file-layout.md` source table has no `SignIn.js` row although `ShellState.js` imports it (drain 2026-12-22 review note).
 - Bring back Gemini's Claude/GPT quota lines if that quota grows (hidden 2026-12-22; remove the `claude/gpt` filter in `Usage.js`).
+- A quota fetch can start a full history scan: `Refresh.js:71` asks for `--limits-only`, but Omarchy reuses its last scan for only 900 seconds; the plugin's share was not measured (`docs/research/2026-12-22-performance-review/report.html`, latent risks).
+- Update-age timers keep running after Overview closes (`UpdateLabel.qml:37-43`): 5 label updates every 10 seconds, too small to rank (`docs/research/2026-12-22-performance-review/report.html`, latent risks).

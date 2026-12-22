@@ -23,16 +23,20 @@ One bar reads the records and shares the readings with the others.
 - Any bar that needs a fresh read asks the coordinator, which has the host read and returns the records. No bar reads through its own reader.
 - Each bar still publishes its own pills from the shared readings, with its own grace time and preferences.
 - On the poll, bars note the tick before the host reads, as today, and the host reads once.
-- A new host re-reads all enabled records at once when it takes over. Until that finishes, bars keep the last shared readings.
+- The shared readings cover all supported providers, enabled or not, as each bar's reader does today. This also holds after a host change.
+- A request to read names its providers. Only those are read and returned, so a refresh of one provider can fetch only that one.
+- A new host reads all supported records at once when it takes over. Until that finishes, bars keep the last shared readings.
 
 ### State model
 
-Rows are the state before the event. "Read once" means each enabled record is parsed once and the result reaches every bar in one publication per bar.
+Rows are the state before the event. "Read once" means each requested record is parsed once, whatever the number of bars, and the result reaches every bar in one publication per bar. The poll, a full refresh and the end of a refresh request the enabled providers.
 
 | Event | One bar (host) | Host and peers, no refresh running | Host and peers, a peer owns the running refresh | Host and peers, the host owns the running refresh |
 | --- | --- | --- | --- | --- |
-| 30 s poll | Read once; start a fetch if due | Read once; the host starts a fetch if due | Read once; no second fetch | Read once; no second fetch |
+| 30 s poll | Read once; start a fetch if due and none is running | Read once; the host starts a fetch if due | Read once; no second fetch | Read once; no second fetch |
 | A record changes on disk | That record is parsed once and published | Parsed once; every bar updates | Same; the refresh stays running | Same; the refresh stays running |
+| Quota-reset wake (a timer on the host only) | Same as the 30 s poll | Same as the 30 s poll; a new host reschedules it from the shared readings | Not possible: the timer is stopped while a refresh runs, and set again when it ends | Same as left |
+| Refresh of one provider, from any bar | Only that record is read and returned; only that provider can be fetched | Same, read through the host; the asking bar owns the fetch; feedback on every bar | Only that record is read; reported busy or already running, no second fetch | Same as left |
 | Manual refresh from the host | Read once; fetch if allowed; feedback shown | Read once; the host owns the fetch; feedback on every bar | Read once; reported busy or already running, no second fetch | Same as left |
 | Manual refresh from a peer | Not possible: there are no peers | Read once through the host; the peer owns the fetch; feedback on every bar | Read once; reported busy or already running | Same as left |
 | The refresh process ends | Read once, then released | Not possible: none is running | Read once through the current host, then the peer releases it; every bar gets the result | Read once, then the host releases it |
@@ -41,6 +45,7 @@ Rows are the state before the event. "Read once" means each enabled record is pa
 | A bar is added | It becomes a peer and shows the shared readings at once, without reading | Same | Same, with the running feedback | Same, with the running feedback |
 | A peer is removed | Not possible: there are no peers | No read; the others are unchanged | If it owned the refresh, the refresh is released as today; otherwise unchanged | No read; the refresh stays running |
 | The host is removed | No bars remain: reading stops; the next bar to register becomes host and reads all records | The next bar becomes host, keeps the shared readings on screen and reads once | Same; the owning peer finishes through the new host, or keeps ownership if it is the new host | The refresh is released as today, then the next bar becomes host and reads once |
+| A provider is enabled or disabled | Its current shared reading shows at once, or its pill goes; nothing waits for the next poll | Same on every bar | Same; the refresh stays running | Same; the refresh stays running |
 | The session-window setting changes | Records are read again under the new setting | The host reads again; every bar updates | Same; the refresh stays running | Same; the refresh stays running |
 | Sign-in finishes for a provider | That record is read once; the follow-up refresh runs from the host | Same, and every bar updates | Same; the follow-up refresh respects the running one | Same as left |
 
@@ -54,8 +59,8 @@ A missing or invalid record is a reading like any other: it is parsed once and e
 
 ## Out of Scope
 
-Sharing published pills, a different poll interval, refresh rules, and settings that differ between bars.
+Sharing published pills, a different poll interval, refresh rules, and different settings per monitor.
 
 ## Further Notes
 
-Settings come from one Omarchy entry and are applied to every bar together, so all bars enable the same providers. The builder must confirm that on the current Omarchy version before relying on the host's list.
+Settings come from one Omarchy entry, but bars receive a change one after another, so two bars can briefly enable different providers. Sharing readings for all supported providers keeps that harmless.

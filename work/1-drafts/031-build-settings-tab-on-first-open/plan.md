@@ -29,6 +29,7 @@ Plan review: pending
 ## Notes
 
 - Owner's answers, 2026-12-22: build Settings on first open; move to building the popup in the background after login only if the benchmark still misses 100 ms. Land on a lower work count plus passing checks; the item stays open until a quiet-machine timing shows whether the target is met.
+- The rule to drop the item when the baseline already meets the target is the owner's (2026-12-22): it was stated in the question on proof that they answered with the recommendation.
 - Evidence: leaving out only the five provider rows cut the buttons from 51 to 26. Its timings suggested a gain, but a later comparison was too noisy to confirm it.
 - `SettingsPopup.qml:194` reads the choices of two Settings rows by id for the keyboard layout. Those ids are out of reach once the rows sit inside a `Loader`, so the choices need a home outside it.
 - Batching the button list updates was tried and gave no visible gain; do not add it here.

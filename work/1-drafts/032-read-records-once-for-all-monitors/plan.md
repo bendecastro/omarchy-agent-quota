@@ -30,7 +30,8 @@ Plan review: pending
 
 - Proof (owner's answer, 2026-12-22): land on a lower work count plus passing checks; the item stays open until a quiet-machine timing shows whether the target is met. The baseline is stricter here because it decides whether to build at all.
 - Evidence: one poll makes 15 parses on three monitors and 5 on one.
-- `tests/unit/SettingsPopup.test.mjs` pins the current text of the re-read function in `BarWidget.qml`; that lint changes with this item.
+- Existing tests that change with this item: `tests/unit/SettingsPopup.test.mjs` pins the text of the re-read function in `BarWidget.qml`; `tests/unit/ShellState.test.mjs` expects every peer to read on each tick, and its T7–T8 test gets peer readings the same way.
+- `stage_qml_sandbox` skips `BarWidget.qml`, so a check with stand-in bars does not cover the real wiring. The three-bar parse check must run the real `BarWidget.qml`, staged the way `scripts/perf-look` does it.
 - Not tested on real multi-monitor hardware: the owner's machine has one monitor.
 
 ## Outcome

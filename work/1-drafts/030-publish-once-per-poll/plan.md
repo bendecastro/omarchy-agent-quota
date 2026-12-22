@@ -29,6 +29,7 @@ Plan review: pending
 ## Notes
 
 - Proof (owner's answer, 2026-12-22): land on a lower work count plus passing checks; the item stays open until a quiet-machine timing shows whether the target is met.
+- The rule to drop the item when the baseline already meets the target is the owner's (2026-12-22): it was stated in the question on proof that they answered with the recommendation.
 - Evidence: the review tried this in a scratch copy and counted 25 → 5 `publish` and 30 → 6 `Card.present` per poll on one monitor. It could not prove a time saving.
 - The `qml` gate stage is skipped where Quickshell is missing, so CI does not run the new check; the local gate does.
 - `032-read-records-once-for-all-monitors` changes the same reader and waits for this item.
