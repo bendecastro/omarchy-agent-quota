@@ -14,7 +14,6 @@ Reviewed by: claude-code · claude-opus-5-6:high
 Weight: three items need the same comparison, some of it weeks apart → one script beside `scripts/panel-look`, run by hand, not a gate stage and not a framework.
 State model: none, the script is a one-shot run in its own temporary folder and leaves nothing behind.
 Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
-Held by: claude-code 63f85044 since 2026-12-22 14:12 +00:00
 
 ## Requirements
 
@@ -44,6 +43,9 @@ Held by: claude-code 63f85044 since 2026-12-22 14:12 +00:00
   Review: approved by reviewer (Spec) 2026-12-22
   Review: approved by reviewer (Standards) 2026-12-22
   Gate: pass targeted checks (`scripts/perf-look 090c7ae` counts, privacy, marketplace, index) at d79c5a7 plus the reviewed diff 2026-12-22
+  Gate: fail scripts/gate at 41aeef3 2026-12-22 (two hard-coded colours in the rig broke the quota-colours design check)
+  Review: approved by re-reviewer (gate fix) 2026-12-22
+  Gate: pass scripts/gate at 43657ff 2026-12-22
 
 ## Schedule
 | Slow step | Runs | Why that many | Batched | During the wait |
@@ -59,4 +61,9 @@ Held by: claude-code 63f85044 since 2026-12-22 14:12 +00:00
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (local-only drain `2026-12-22-run4`):
+- `41aeef3`: `scripts/perf-look` and its rig in `tests/qml/perf-look/`, with `validation.md` and `commands.md` updated. On `090c7ae` it repeats the review's counts: per poll 5 parses, 5 `publishAll`, 25 `publish`, 30 `Card.present` on 1 monitor; 15, 15, 75, 90 on 3; 51 popup buttons after the first Overview opening. Commit comparison, exit 3 on a busy machine and cleanup after Ctrl-C were each run.
+- `43657ff`: the rig takes its colours from the shell's theme.
+- No quiet-machine timing exists yet. The first try (`41aeef3`, 15:10-15:17) kept 1 of the 10 runs it needs and found the CPU too busy 399 times.
+- Runs are pinned to CPU 0 while the quiet check averages all CPUs, so other work on CPU 0 can cause a false `missed`, not a false `met`. Repeat the run before acting on a narrow miss.
+Spent: 1h 16m active, 8.5M tokens, cost unknown (estimated; pi 0 sessions, claude-code 5 sessions without cost, codex 0 sessions; other tools not counted)
