@@ -13,13 +13,22 @@ tmp=$(mktemp -d "$cache/quota-qml.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 stage_qml_sandbox --rewrite-panel "$tmp"
 cp tests/qml/shell.qml "$tmp/"
-mkdir -p "$tmp/.local/state/omarchy/current/theme"
+mkdir -p "$tmp/.local/state/omarchy/current/theme" "$tmp/usage"
 cat > "$tmp/.local/state/omarchy/current/theme/colors.toml" <<'EOF'
 green = "#40a02b"
 magenta = "#ea76cb"
 EOF
+# Pre-create usage fixtures so tests/qml/shell.qml exercises real FileView reloads without spawning shells.
+now_ms=$(( $(date +%s) * 1000 ))
+cat > "$tmp/usage/codex.json" <<EOF
+{"schemaVersion":1,"ready":true,"limitsFetchedAt":$((now_ms - 60000)),"limits":[{"label":"5-hour","percent":0.5,"resetsAt":"2020-01-01T00:00:00.000Z"},{"label":"Weekly","percent":0.5,"resetsAt":"2099-01-01T00:00:00.000Z"}]}
+EOF
+printf '{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}\n' > "$tmp/usage/agy.json"
+: > "$tmp/usage/claude.json"
+printf '{' > "$tmp/usage/grok.json"
 # Keep shell singletons and the Quickshell instance away from the desktop.
 timeout 6 env -i LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
+  USAGE_DIR="$tmp/usage/" \
   EXPECTED_GREEN="#40a02b" EXPECTED_MAGENTA="#ea76cb" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   "$qs" -p "$tmp/shell.qml" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }

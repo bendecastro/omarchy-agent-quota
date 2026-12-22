@@ -5,47 +5,21 @@ import vm from 'node:vm'
 
 function load(file, context = {}) {
   const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
-  vm.runInNewContext(file.endsWith('.qml') ? source.match(/^  function \w+\(.*?\) \{[^]*?^  }/gm).join('\n') : source, context)
+  vm.runInNewContext(source, context)
   return context
 }
 
-test('watch all records but reload only enabled agents for refresh, including Gemini as agy', () => {
+test('snapshotFromText handles valid, empty, invalid, and partial JSON records', () => {
   const Usage = load('Usage.js')
-  const providers = [...load('Settings.js').supportedProviders]
-  const reader = load('RecordsReader.qml', {
-    Usage, monitorSession: true, paceHistory: {}, Settings: { supportedProviders: providers }, snapshots: {}, model: providers,
-    objectAt(i) {
-      const provider = providers[i]
-      let pending
-      return {
-        reload() { pending = text },
-        // FileView blocks on text(), not on starting the reload.
-        text() { reader.readUsage(provider, pending); return pending },
-      }
-    },
-  })
-  for (const provider of providers) reader.readUsage(provider, '')
-  assert.deepEqual(Object.keys(reader.snapshots), providers)
-  let text = '{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}'
-  const enabled = ['gemini', 'codex']
-  const records = reader.reloadUsage(enabled, '')
-  assert.deepEqual(Object.keys(records).sort(), ['agy', 'codex'])
-  assert.equal(records.agy.limitsFetchedAt, 1234)
-  assert.equal(records.agy.limitsStale, true)
-  for (let mask = 0; mask < 2 ** providers.length; mask++) {
-    const subset = providers.filter((_, i) => mask & (1 << i))
-    const agents = subset.map(Usage.agentId)
-    for (const only of ['', ...providers.map(Usage.agentId)]) {
-      assert.deepEqual(Object.keys(reader.reloadUsage(subset, only)),
-        only ? agents.filter(agent => agent === only) : agents)
-    }
-  }
-  for (text of ['', '{', '{"updatedAt":"bad"}']) {
-    reader.readUsage('gemini', '{"limitsFetchedAt":1234}')
-    const single = reader.reloadUsage(enabled, 'agy')
-    assert.deepEqual(Object.keys(single), ['agy'])
-    assert.equal(single.agy.limitsFetchedAt, undefined)
-    if (text === '{') assert.equal(single.agy.tooltip, 'Invalid usage record')
+  const now = Date.now()
+  const valid = Usage.snapshotFromText('gemini', '{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}', now)
+  assert.equal(valid.limitsFetchedAt, 1234)
+  assert.equal(valid.limitsStale, true)
+  for (const text of ['', '{', '{"updatedAt":"bad"}']) {
+    const next = Usage.snapshotFromText('gemini', text, now)
+    assert.equal(next.limitsFetchedAt, undefined)
+    assert.equal(next.limitsStale, false)
+    if (text === '{') assert.equal(next.tooltip, 'Invalid usage record')
   }
 })
 
@@ -159,34 +133,18 @@ test('only monitored sessions affect freshness, and expired unmonitored sessions
   const week = { label: 'Weekly', percent: .5, resetsAt: new Date(now + 5040 * minute).toISOString() }
   for (const sessionMode of ['off', 'bar', 'full']) {
     const settings = { sessionMode, autoMode: true }
-    const monitored = sessionMode !== 'off'
-    const reader = load('RecordsReader.qml', { Usage, snapshots: {}, paceHistory: {}, Date: { now: () => now },
-      monitorSession: Visibility.monitorsSession(settings) })
+    const monitored = Visibility.monitorsSession(settings)
     for (const untilReset of [150, 0, -1]) for (const limitsStale of [true, false]) for (let age = 0; age <= 60; age++) {
       const expired = untilReset <= 0
       const session = { label: '5h window', percent: 1, resetsAt: new Date(now + untilReset * minute).toISOString() }
-      reader.readUsage('codex', JSON.stringify({ schemaVersion: 1, ready: true, limits: [session, week],
-        limitsFetchedAt: now - age * minute, limitsStale }))
-      const snap = reader.snapshots.codex
+      const snap = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits: [session, week],
+        limitsFetchedAt: now - age * minute, limitsStale }, now, {}, monitored)
       const expected = limitsStale || age >= 60 || (monitored && (expired || age >= 30))
       assert.equal(snap.stale, expected, JSON.stringify({ settings, expired, limitsStale, age }))
       assert.equal(Visibility.layout(snap, settings, now).question, expected)
       assert.deepEqual(Array.from(snap.windows, win => win.kind),
         expired && !monitored ? ['weekly'] : ['session', 'weekly'], JSON.stringify({ settings, untilReset }))
     }
-  }
-})
-
-test('successive reads append to the injected pace history', () => {
-  const now = Date.now()
-  const paceHistory = {}
-  const reader = load('RecordsReader.qml', { Usage: load('Usage.js'), snapshots: {}, paceHistory, monitorSession: true })
-  const limits = [{ label: 'Weekly', percent: .5, resetsAt: new Date(now + 3600000).toISOString() }]
-  for (const [index, limitsFetchedAt] of [now - 60000, now].entries()) {
-    reader.readUsage('codex', JSON.stringify({ schemaVersion: 1, ready: true, limits, limitsFetchedAt }))
-    const [series] = Object.values(paceHistory)
-    assert.equal(series?.entries.length, index + 1)
-    assert.equal(series.entries[index].fetchedAt, limitsFetchedAt)
   }
 })
 

@@ -70,3 +70,7 @@ function apply(current, change) {
   }
   return { next, writes }
 }
+
+function editSettingsCommand(home) {
+  return ["omarchy-launch-editor", home + "/.config/omarchy/shell.json"]
+}

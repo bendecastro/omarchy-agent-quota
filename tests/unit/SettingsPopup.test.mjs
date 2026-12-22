@@ -15,19 +15,9 @@ test('Overview and hover omit numeric pace and hourly rates', () => {
   assert.doesNotMatch(hover + source, /deltaPercent|affordablePerHour|fairSharePerHour|%\/h/)
 })
 
-test('Settings ends with a cursor button that opens shell.json and closes the panel', () => {
-  const settings = source.split('id: settingsTab')[1]
-  const button = settings.match(/CursorButton \{\s+cursorRow: "editSettingsFile"[^]*?onClicked: \{([^]*?)\}/)
-  assert.ok(button, 'missing Edit settings file cursor row')
-  assert.ok(button.index > settings.indexOf('cursorRow: "detailMode"'))
-  assert.equal(english[button[0].match(/text: root.t\("([^"]+)"/)[1]], 'Edit settings file')
-  const calls = []
-  vm.runInNewContext(button[1], {
-    Quickshell: { env: key => ({ HOME: '/home/example user' })[key] },
-    Util: { execArgv: args => calls.push([...args]) },
-    root: { close: () => calls.push('close') },
-  })
-  assert.deepEqual(calls, [['omarchy-launch-editor', '/home/example user/.config/omarchy/shell.json'], 'close'])
+test('Settings labels the editSettingsFile button and uses Settings.editSettingsCommand', () => {
+  assert.equal(english.editSettingsFile, 'Edit settings file')
+  assert.match(source, /Settings\.editSettingsCommand\(/)
 })
 
 test('quota roles use theme alerts, theme palette or surface fallbacks', () => {

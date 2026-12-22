@@ -99,3 +99,14 @@ test('detailMode writes only changed numberMode and countdownMode keys and ignor
     })
   }
 })
+
+test('editSettingsCommand opens shell.json under the given home path, preserving spaces', () => {
+  assert.deepEqual(
+    structuredClone(Settings.editSettingsCommand('/home/example user')),
+    ['omarchy-launch-editor', '/home/example user/.config/omarchy/shell.json'],
+  )
+  assert.deepEqual(
+    structuredClone(Settings.editSettingsCommand('/home/dev')),
+    ['omarchy-launch-editor', '/home/dev/.config/omarchy/shell.json'],
+  )
+})

@@ -69,7 +69,6 @@ function layout(state) {
     ] : []
     result.push(navigable(arrows.concat(choices(id, state.modeChoices))))
   }
-  for (var option of state.displayOptions) result.push([control(option.key, 'toggle')])
   for (var setting of state.settings) result.push(choices(setting.row, setting.choices))
   if (state.shortcutAction) result.push([control('shortcut', state.shortcutAction)])
   result.push([control('editSettingsFile', 'edit')])

@@ -98,6 +98,12 @@ SettingsPopup {
     paceHistory: panel.history
   }
 
+  readonly property var fileHistory: ({})
+  readonly property RecordsReader fileReader: RecordsReader {
+    usageDir: Quickshell.env("USAGE_DIR")
+    paceHistory: panel.fileHistory
+  }
+
   readonly property ProviderItem pill: ProviderItem {
     parent: panel.focusTarget
     usage: ({ setup: false, error: false, stale: false, idle: false, shownOnBar: true,
@@ -131,6 +137,58 @@ SettingsPopup {
     for (const limitsFetchedAt of [now - 60000, now])
       reader.readUsage("codex", JSON.stringify({ schemaVersion: 1, ready: true, limits, limitsFetchedAt }))
     if (Object.values(history)[0]?.entries.length !== 2) throw new Error("lost shared pace history")
+  }
+
+  function testReloadUsage() {
+    const providers = Settings.supportedProviders
+    const agentFor = p => p === "gemini" ? "agy" : p
+    const allAgents = providers.map(agentFor).sort()
+    if (fileReader.count !== providers.length)
+      throw new Error("expected " + providers.length + " watched files, got " + fileReader.count)
+    const all = fileReader.reloadUsage(providers, "")
+    if (JSON.stringify(Object.keys(all).sort()) !== JSON.stringify(allAgents))
+      throw new Error("expected all agents, got " + Object.keys(all).sort())
+    if (JSON.stringify(Object.keys(fileReader.snapshots).sort()) !== JSON.stringify([...providers].sort()))
+      throw new Error("expected snapshots for all providers, got " + Object.keys(fileReader.snapshots).sort())
+    if (!all.claude.setup || all.claude.limitsFetchedAt !== undefined || all.claude.tooltip === "Invalid usage record")
+      throw new Error("empty JSON claude.json unexpected: " + JSON.stringify(all.claude))
+    if (all.grok.tooltip !== "Invalid usage record" || all.grok.limitsFetchedAt !== undefined)
+      throw new Error("invalid JSON grok.json unexpected: " + JSON.stringify(all.grok))
+    if (!all.muse.setup || all.muse.limitsFetchedAt !== undefined)
+      throw new Error("missing muse.json unexpected: " + JSON.stringify(all.muse))
+    const subset = fileReader.reloadUsage(["gemini", "codex"], "")
+    if (JSON.stringify(Object.keys(subset).sort()) !== JSON.stringify(["agy", "codex"]))
+      throw new Error("expected only enabled agents, got " + Object.keys(subset).sort())
+    if (subset.agy.limitsFetchedAt !== 1234 || !subset.agy.limitsStale)
+      throw new Error("gemini -> agy fixture mismatch: " + JSON.stringify(subset.agy))
+    if (Object.keys(fileReader.reloadUsage(["gemini", "codex"], "agy")).join() !== "agy")
+      throw new Error("onlyAgent agy filter failed")
+    if (Object.keys(fileReader.reloadUsage(["gemini", "codex"], "grok")).length !== 0)
+      throw new Error("onlyAgent disabled provider should return empty")
+    for (let mask = 0; mask < (1 << providers.length); mask++) {
+      const enabled = providers.filter((_, i) => mask & (1 << i))
+      const expectedAgents = enabled.map(agentFor)
+      for (const only of ["", ...allAgents]) {
+        const expected = only ? expectedAgents.filter(agent => agent === only) : expectedAgents
+        const actual = Object.keys(fileReader.reloadUsage(enabled, only))
+        if (JSON.stringify(actual) !== JSON.stringify(expected))
+          throw new Error("reloadUsage mismatch for " + enabled + " / " + only + ": " + actual)
+      }
+    }
+    // Verify monitorSession toggle reloads real cached file content.
+    fileReader.monitorSession = true
+    fileReader.reloadUsage(["codex"], "codex")
+    const monitored = fileReader.snapshots.codex
+    if (!monitored.stale || JSON.stringify(monitored.windows.map(w => w.kind)) !== JSON.stringify(["session", "weekly"]))
+      throw new Error("expected stale session+weekly with monitorSession=true: " + JSON.stringify(monitored))
+    fileReader.monitorSession = false
+    const unmonitored = fileReader.snapshots.codex
+    if (unmonitored.stale || JSON.stringify(unmonitored.windows.map(w => w.kind)) !== JSON.stringify(["weekly"]))
+      throw new Error("expected fresh weekly-only with monitorSession=false: " + JSON.stringify(unmonitored))
+    fileReader.monitorSession = true
+    const remonitored = fileReader.snapshots.codex
+    if (!remonitored.stale || JSON.stringify(remonitored.windows.map(w => w.kind)) !== JSON.stringify(["session", "weekly"]))
+      throw new Error("expected monitorSession=true toggle to reload codex: " + JSON.stringify(remonitored))
   }
 
   function expect(row, action) {
@@ -251,6 +309,7 @@ SettingsPopup {
       if (staleWithWindowsUpdate.text !== "") throw new Error("stale card with windows should omit duplicate age, got: " + staleWithWindowsUpdate.text)
       if (failedUpdate.text !== "Updated 3m ago") throw new Error("missing age: " + failedUpdate.text)
       testSharedHistory()
+      testReloadUsage()
       testSessionSeparators()
       focusTarget.forceActiveFocus()
       testRowsMatchDrawnControls()

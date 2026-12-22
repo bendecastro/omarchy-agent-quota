@@ -212,7 +212,6 @@ KeyboardPanel {
     shortcutAction, orderedProviders, enabledProviders, modeChoices,
     setupProviders: enabledProviders.filter(id => Card.setupAction(snapshotFor(id)) !== ""),
     signInActions,
-    displayOptions: [],
     settings: [sessionChoices, detailChoices].map(group =>
       ({ row: group.cursorRow, choices: group.choices }))
   })
@@ -1065,7 +1064,7 @@ KeyboardPanel {
       bordered: true
       text: root.t("editSettingsFile", "Edit settings file")
       onClicked: {
-        Util.execArgv(["omarchy-launch-editor", Quickshell.env("HOME") + "/.config/omarchy/shell.json"])
+        Util.execArgv(Settings.editSettingsCommand(Quickshell.env("HOME")))
         root.close()
       }
     }

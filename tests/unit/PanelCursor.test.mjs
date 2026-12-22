@@ -55,19 +55,16 @@ test('without a matching action, vertical moves minimize distance to the preferr
 const panel = {
   activeTab: 'settings', orderedProviders: ['b', 'a', 'c'], enabledProviders: ['b', 'a'],
   modeChoices: ['on', 'auto', 'off'].map(value => ({ value })),
-  displayOptions: [{ key: 'firstOption' }, { key: 'showResetCredits' }],
   settings: [{ row: 'sessionMode', choices: [{ value: 'full' }, { value: 'bar' }] }],
 }
 
-test('layout follows nested provider and setting choices and current display options', () => {
-  for (const displayOptions of [panel.displayOptions, panel.displayOptions.slice(1), []]) {
-    const rows = cursor.layout({ ...panel, displayOptions })
-    assert.deepEqual(Array.from(rows, line => line[0].row), [
-      'header', 'b', 'a', 'c', ...displayOptions.map(option => option.key), 'sessionMode', 'editSettingsFile',
-    ])
-    assert.equal(rows[3].map(item => item.action).join(), 'on,auto,off')
-    assert.equal(rows.at(-2).map(item => item.action).join(), 'full,bar')
-  }
+test('layout follows nested provider and setting choices', () => {
+  const rows = cursor.layout(panel)
+  assert.deepEqual(Array.from(rows, line => line[0].row), [
+    'header', 'b', 'a', 'c', 'sessionMode', 'editSettingsFile',
+  ])
+  assert.equal(rows[3].map(item => item.action).join(), 'on,auto,off')
+  assert.equal(rows.at(-2).map(item => item.action).join(), 'full,bar')
 })
 
 test('only reorder arrows remain navigable when disabled, at either limit', () => {
@@ -125,19 +122,17 @@ test('signin tab returns header cancel followed by active sign-in actions', () =
   ])
 })
 
-test('vertical moves remember action and centre across toggles until a horizontal move', () => {
+test('vertical moves remember action and centre across differing rows until a horizontal move', () => {
   const rows = cursor.layout(panel)
-  const centerX = item => ({ auto: 150, toggle: 40, full: 100, bar: 150, off: 200 })[item.action]
+  const centerX = item => ({ auto: 150, edit: 40, full: 100, bar: 150, off: 200 })[item.action]
   let position = { row: 'c', action: 'auto' }
   function step(dx, dy) {
     position = cursor.next({ rows, cursor: position, centerX }, { dx, dy })
     return [position.row, position.action]
   }
-  assert.deepEqual(step(0, 1), ['firstOption', 'toggle'])
-  step(0, 1)
   assert.deepEqual(step(0, 1), ['sessionMode', 'bar'])
-  step(0, -1)
-  step(0, -1)
+  assert.deepEqual(step(0, 1), ['editSettingsFile', 'edit'])
+  assert.deepEqual(step(0, -1), ['sessionMode', 'bar'])
   assert.deepEqual(step(0, -1), ['c', 'auto'])
   step(1, 0)
   assert.deepEqual(step(0, -1), ['a', 'off'])
