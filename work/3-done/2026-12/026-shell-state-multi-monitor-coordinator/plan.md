@@ -13,8 +13,9 @@ Planned by: antigravity · gemini-neon:high
 Weight: Replaces open globals, 3 ad-hoc widgets[0] lookups, duplicate per-monitor timers, and split unplug hand-off → replace RefreshState.js with ShellState.js coordinator rather than adding a second layer.
 Plan review: bc-drain-reviewer, approved (replan-1, round 2)
 State model: requirements.md § State model (two tables: topology/timers and sign-in ownership; revised in replan 1, peer freshness rows T8-T9 added in its correction)
-Rounds: 1 blocking reviews, 1 replans
-Held by: pi 01a29c99 since 2026-12-22 07:31 UTC
+Rounds: 4 blocking reviews, 1 replans
+Built by: pi · openai-codex/gpt-6.3-astra:low
+Reviewed by: pi · anthropic/claude-opus-5-5:high
 
 ## Steps
 
@@ -71,7 +72,15 @@ Held by: pi 01a29c99 since 2026-12-22 07:31 UTC
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (unpushed, local-only single-driver drain `2026-12-22-run3`):
+- Replan 1 (`4de27f9`): one coordinator-held `SignIn` session with `owner`/`launcher` routing, 9-row sign-in table, host-tick peer re-read (`rereadUsage`) so stale thresholds and countdowns stay fresh on every monitor; plan check approved round 2 after a peer-freshness correction.
+- Step 1 (`34a9f52`): state model approved round 2.
+- Step 2 (`0d62202`): `ShellState.js` (`.pragma library`, `.import`s `SignIn.js`/`Refresh.js`) and `tests/unit/ShellState.test.mjs`; Spec round 1 asked to pin the S8/S9 interrupted mark, fixed in round 2. The Standards reviewer loaded the module under the local Qt 6 offscreen, so the `.import` fallback was not needed.
+- Step 3 (`9a4df26`): `BarWidget.qml` implements the widget port (host-only poll timer and reset wake, `noteTick`/`rereadUsage`, routed settings and save stop guard, visible-only sign-in state, detach-only teardown); `RefreshState.js` and `Refresh.detach` removed; `signin.interrupted` added; Spec round 1 asked to pin poll start, wake grace and `interruptedError` wiring, fixed in round 2.
+- Batch gate (`9a4df26`): `scripts/gate` pass (196/196 unit + `qml` + `privacy` + `json`), `scripts/panel-look` pass (11 PNGs; Step 3 build compared 10/11 byte-identical, `overview-signin-waiting.png` differs only in the spinner, which varies between renders).
+- Known leftover: `requirements.md` Problem Statement still says the old setup "multiplies blocking file reads"; peers now re-read at baseline rate (plan-check round 2 note).
+- Deferred post-push: `scripts/bar-look` real bar load, a live interactive sign-in, and a real multi-monitor unplug during sign-in including the departed process group's exit.
+Spent: 1h 47m active, 25.5M tokens, $21.57 (estimated; pi 18 sessions, claude-code 0 sessions, codex 0 sessions; other tools not counted)
 
 ## Replan notes
 

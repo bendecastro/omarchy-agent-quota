@@ -16,3 +16,5 @@ Last reviewed: 2026-12-15 (4 ideas)
 - `tests/unit/Lifecycle.test.mjs:8`: `load()` keeps a `.qml` slicing branch no caller uses (every call loads a `.js` file); drop it (drain 2026-12-22 review note).
 - `scripts/panel-look`: `|| { …; exit 1; }` after each `timeout` turns a timeout (124) into a plain 1, and `--theme-dir` without a value is not caught (drain 2026-12-22 review note).
 - Unchecked review notes (drain 2026-12-22): `Visibility.holdResetGrace` guards on `failed`/`stale`/`error` (`Visibility.js:21-22`) may be unreachable from `Visibility.publish`; `Card.isDriver` does not exclude stale/failed readings, which `docs/design/controls.md:58` says never emphasise a window.
+- `.bc-agent/conventions/validation.md` 'While working' list names neither `tests/unit/ShellState.test.mjs` nor `tests/unit/SignIn.test.mjs`, and its `SettingsPopup.test.mjs` gloss omits the BarWidget wiring lints (drain 2026-12-22 review note).
+- `.bc-agent/conventions/file-layout.md` source table has no `SignIn.js` row although `ShellState.js` imports it (drain 2026-12-22 review note).

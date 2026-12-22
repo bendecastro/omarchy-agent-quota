@@ -28,9 +28,8 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [026-shell-state-multi-monitor-coordinator](2-active/026-shell-state-multi-monitor-coordinator/plan.md) | active | — | — | RefreshState.js holds 5 open globals; BarWidget duplicates poll/reset timers per monitor, mixes saveQueue into Refresh.js, and drops sign-in on unplug. | 3/3 |
 
-- [Ideas](0-ideas.md): 11, last reviewed 2026-12-15
-- [Done](3-done/): 26
+- [Ideas](0-ideas.md): 13, last reviewed 2026-12-15
+- [Done](3-done/): 27
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->
