@@ -15,7 +15,9 @@ function iconSize(provider) {
 // Separate runs let the hover card colour the expiry without using rich text.
 function resetCreditsText(credits, t) {
   if (!credits) return ['', '', '']
-  const available = t('credits.available', '⟳%1 available').replace('%1', credits.count)
+  const available = (credits.count === 1
+    ? t('credits.one', '%1 banked reset')
+    : t('credits.other', '%1 banked resets')).replace('%1', credits.count)
   const expiry = credits.expiryText
   return [available, expiry ? t('credits.expiresIn', ' · expires in ') : '', expiry]
 }
