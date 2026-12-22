@@ -20,6 +20,7 @@ node --test tests/unit/Refresh.test.mjs       # batch selection, retry delays, m
 node --test tests/unit/Usage.test.mjs         # made-up Omarchy records, pace grids, burst history and freshness
 node --test tests/unit/Privacy.test.mjs       # planted values in a disposable Git repository
 node scripts/check-privacy.mjs    # tracked working-tree files; reports locations, not values
+node scripts/check-marketplace.mjs # Omarchy Plugin Marketplace submission blockers on tracked files
 node --test tests/unit/Visibility.test.mjs     # Auto reveal reasons, freshness, details and nudges
 node --test tests/unit/Card.test.mjs           # shared why lines and reset-credit text
 node --test tests/unit/RecordsReader.test.mjs # record reloads, shared history, freshness and bar snapshots
@@ -63,7 +64,7 @@ alone missed a runtime error.
 ## Quick gate
 
 Owner: the session that integrates changes. `scripts/gate quick` runs the fast stages only
-(privacy, JSON parsing, every unit test, offscreen Settings keys when available). Run it on the integrated tree and start the full gate only
+(privacy, marketplace blockers, `omarchy plugin validate` on the committed tree when `omarchy` is installed, JSON parsing, every unit test, offscreen Settings keys when available). Run it on the integrated tree and start the full gate only
 when it passes. Why: a minute here saves a full gate run that a fast suite would have failed.
 
 A `pre-push` hook (`scripts/hooks/pre-push`, enable once per clone with `scripts/enable-hooks`) runs the quick
@@ -73,6 +74,13 @@ or committed a failing tree.
 
 The privacy stage rejects email addresses (except domains ending in `.invalid`), JWTs,
 secret keys and populated token fields. This pattern check does not replace reviewing fixtures.
+
+The marketplace stage repeats the blocking checks of the Omarchy Plugin Marketplace submission CI
+on tracked files: manifest fields and limits, entry points, root README, LICENSE and preview, no
+symlinks, and its security patterns. The validate stage runs `omarchy plugin validate` on a
+`git archive` export of `HEAD`, and skips with a message where `omarchy` is absent (CI). Neither
+covers the maintainer review, the submission form or the non-blocking compatibility check; re-read
+the marketplace's `SUBMISSION.md` before submitting.
 
 ## Full gate
 

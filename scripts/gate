@@ -36,6 +36,20 @@ require node 'node is not on PATH; install Node.js (node:test is built in, no np
 stage privacy 'remove personal data or credentials at the reported locations' node scripts/check-privacy.mjs
 stage json 'manifest.json or i18n/en.json is not valid JSON; the parse error is above' \
   node -e 'for (const f of ["manifest.json", "i18n/en.json"]) JSON.parse(require("fs").readFileSync(f, "utf8"))'
+stage marketplace 'fix the listed Omarchy Plugin Marketplace submission blockers' node scripts/check-marketplace.mjs
+validate_export() {  # omarchy plugin validate on the tracked tree, as a release ships it
+  local dir status
+  dir=$(mktemp -d) || return 1
+  git archive HEAD | tar -x -C "$dir" && omarchy plugin validate "$dir"
+  status=$?
+  rm -rf "$dir"
+  return $status
+}
+if command -v omarchy >/dev/null; then
+  stage validate 'omarchy plugin validate rejected the committed tree; see its message above' validate_export
+else
+  echo '== validate skipped: omarchy is not installed here'
+fi
 stage unit 'node:test unit tests failed; failing test names are in the output above' \
   node --test tests/unit/*.test.mjs
 stage qml 'SettingsPopup keyboard navigation failed; see the Quickshell output above' scripts/qml-test
