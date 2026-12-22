@@ -12,7 +12,8 @@ Planned by: antigravity · gemini-neon:high
 Weight: Eliminates split sign-in state machines, 3 QML regex slices, and 2 BarWidget stopping/pending greps → deepen SignIn.js with reducer/effects and view(state) instead of adding a new controller file.
 Plan review: bc-drain-reviewer, approved (replan-1)
 Rounds: 2 blocking reviews, 1 replans
-Held by: antigravity driver since 2026-12-22 04:48 UTC
+Built by: pi · openai-codex/gpt-6.3-astra:low
+Reviewed by: pi · anthropic/claude-opus-5-5:high
 
 ## Steps
 
@@ -30,6 +31,7 @@ Held by: antigravity driver since 2026-12-22 04:48 UTC
   Review: approved by bc-drain-reviewer 2026-12-22 (spec, round 1)
   Review: approved by bc-drain-reviewer 2026-12-22 (standards, round 1)
   Gate: pass node --test tests/unit/*.test.mjs (174/174) + scripts/qml-test + scripts/panel-look parity 11/11 at 1b26fd0 2026-12-22
+  Gate: pass scripts/gate (174/174 unit + qml + privacy + json) + scripts/panel-look (11 PNGs) at f6fdbf6 2026-12-22
 
 ## Schedule: no slow steps
 
@@ -40,7 +42,14 @@ Held by: antigravity driver since 2026-12-22 04:48 UTC
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (unpushed, local-only single-driver drain `2026-12-22-run2`):
+- Step 1 (`fd269ce`): state model approved round 2 after one replan (`95493dc`).
+- Step 2 (`1b26fd0`): `SignIn.createSession`, `SignIn.reduce` (10-row precedence, 8 events, 6 effects) and `SignIn.view`, with direct state-machine tests; Spec round 1 asked for exact `view` field formulas in the 720-state check, fixed in round 2.
+- Step 3 (`f6fdbf6`): `BarWidget.qml` runs sign-in through one reducer effect runner (teardown cancels only while its own process runs); `SettingsPopup.qml` reads `SignIn.view` and emits one `signInAction`; retired the 3 sign-in regex slices and the `stoppingSignIn`/`pendingSignIn` greps.
+- Batch gate (`f6fdbf6`, tree `a203cd2`): `scripts/gate` pass (174/174 unit + `qml` + `privacy` + `json`), `scripts/panel-look` pass (11 PNGs; sign-in PNGs byte-identical to before Step 3).
+- Built by: antigravity · gemini (step 2 build) and pi · openai-codex/gpt-6.3-astra:low (step 2 rework, step 3); reviewed by antigravity · gemini (state model, replan, step 2 spec round 1) and pi · anthropic/claude-opus-5-5:high (steps 2-3).
+- Deferred post-push: `scripts/bar-look` live bar render check and a live interactive sign-in.
+Spent: 26m active, 10.9M tokens, $9.01 (estimated; pi 8 sessions, claude-code 0 sessions, codex 0 sessions; other tools not counted)
 
 ## Replan notes
 
