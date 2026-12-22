@@ -48,9 +48,9 @@ It uses Quickshell and Omarchy shell with made-up snapshots and no desktop sessi
 A load failure or missing PNG fails the command. Inspect the printed folder by eye;
 this does not test pointer activation or placement on the live bar.
 
-Live check for QML changes: the offscreen test does not cover the layer-shell surface, so after
-pushing run `scripts/bar-look`. It updates the installed plugin with `omarchy plugin update`,
-checks the installed commit equals `HEAD`, restarts the Omarchy shell, waits until the focused
+Live check for QML changes: the offscreen test does not cover the layer-shell surface, so before
+pushing run `scripts/bar-look`. It fast-forwards the installed plugin to this checkout's committed
+`HEAD` (no push needed), checks the installed commit equals `HEAD`, restarts the Omarchy shell, waits until the focused
 monitor's bar strip has changed once and four captures a second apart then match within 10%
 (the bar draws its widgets over several seconds; a clock tick can still end the wait early), fails on QML errors from this plugin in the shell
 journal, and prints the path of the last capture; inspect it by eye. `--installed` skips the

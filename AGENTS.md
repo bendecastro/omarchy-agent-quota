@@ -28,6 +28,11 @@ architectural runway, check `.bc-agent/conventions/architecture-runway.md` and o
 
 ## Publishing
 
+Before asking the owner to push, refresh the live bar with `scripts/bar-look` (it installs the
+local commit) and tell the owner it is ready to look at; the owner decides whether to push after
+seeing it. Why: on 2026-12-22 a push came first and the live check after, backwards from how the
+owner reviews changes.
+
 Push commits or close issues only when a rule in the user-owned publish policy
 (`~/.config/agent-concepts/publish.yaml`) authorizes it. No matching rule: ask.
 Before landing, check the latest trunk run in the project's CI:

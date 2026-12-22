@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Live bar check: install this checkout's commit, restart the Omarchy shell, wait for the
+# Live bar check: install this checkout's local commit (no push needed), restart the Omarchy shell, wait for the
 # bar to draw, fail on this plugin's QML errors and print the path of a bar capture.
 # It restarts the owner's shell, so it never runs from scripts/gate.
 set -euo pipefail
@@ -19,11 +19,14 @@ if (( installed_only )); then
   installed=$(git -C "$plugin" rev-parse HEAD) || refuse "No plugin checkout at $plugin"
   echo "Installed commit: $installed" >&2
 else
-  [[ -z $(git status --porcelain) ]] || refuse 'Working tree has uncommitted changes; commit and push first'
+  # Installs the local commit, not the remote tip, so the owner sees the bar before deciding to push.
+  [[ -z $(git status --porcelain) ]] || refuse 'Working tree has uncommitted changes; commit first'
   head=$(git rev-parse HEAD)
-  remote=$(git rev-parse origin/main) || refuse 'No origin/main to compare HEAD with'
-  [[ $head == "$remote" ]] || refuse "HEAD $head is not origin/main $remote; the update installs the remote tip"
-  omarchy plugin update bc.agent-quota --yes >&2 || refuse 'omarchy plugin update failed'
+  [[ -d $plugin/.git ]] || refuse "No plugin checkout at $plugin"
+  [[ -z $(git -C "$plugin" status --porcelain) ]] || refuse "Plugin checkout $plugin has local changes"
+  git -C "$plugin" fetch --quiet "$PWD" HEAD || refuse 'Fetching this checkout into the plugin failed'
+  git -C "$plugin" merge --quiet --ff-only FETCH_HEAD >&2 ||
+    refuse "Installed plugin $(git -C "$plugin" rev-parse HEAD) is not an ancestor of HEAD $head; reset it by hand"
   installed=$(git -C "$plugin" rev-parse HEAD)
   [[ $installed == "$head" ]] || refuse "Installed plugin is at $installed, checkout HEAD is $head"
 fi
