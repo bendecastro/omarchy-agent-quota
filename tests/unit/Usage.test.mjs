@@ -542,3 +542,16 @@ test('empty-limit records preserve auth help and distinguish lapsed sign-in from
   const withLimitsExpired = read({ usageStatusText: 'Sign-in expired' }, 'grok')
   assert.equal(withLimitsExpired.reauth, true)
 })
+
+test("Gemini's Claude/GPT quota stays off the cards and tooltip; other model lines stay", () => {
+  const borrowed = [
+    { label: 'Claude/GPT Weekly', title: 'Claude/GPT Weekly', percent: .22, resetsAt: after(100) },
+    { label: 'Claude/GPT Session', title: 'Claude/GPT Session', percent: .45, resetsAt: after(2) },
+  ]
+  const gemini = read({ limits: [session, weekly, ...borrowed] }, 'gemini')
+  assert.equal(gemini.windows.length, 2)
+  assert.equal(gemini.extraLines.length, 0)
+  assert.doesNotMatch(gemini.tooltip, /Claude\/GPT/)
+  const spark = read({ limits: [weekly, { label: 'Spark Weekly', title: 'Spark Weekly', percent: 1, resetsAt: after(24) }] })
+  assert.equal(spark.extraLines.length, 1)
+})

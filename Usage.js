@@ -167,6 +167,9 @@ function readRecord(provider, record, now, history, monitorSession) {
       }
       continue
     }
+    // Hidden for now (owner, 2026-12-22): the Claude/GPT quota Gemini reports is too small to matter.
+    // Delete this line to show it again as extra lines.
+    if (!duration && /^claude\/gpt\b/i.test(name)) continue
     if (!duration) {
       if (name) data.extraLines.push({
         text: `${name} — ${left}% left` + (remaining > 0 ? `, resets in ${countdown(remaining)}` : ''),
