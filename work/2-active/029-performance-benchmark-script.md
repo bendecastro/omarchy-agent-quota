@@ -12,6 +12,7 @@ Planned by: claude-code · anthropic/claude-opus-5-6
 Weight: three items need the same comparison, some of it weeks apart → one script beside `scripts/panel-look`, run by hand, not a gate stage and not a framework.
 State model: none, the script is a one-shot run in its own temporary folder and leaves nothing behind.
 Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
+Held by: claude-code 63f85044 since 2026-12-22 14:12 +00:00
 
 ## Requirements
 
