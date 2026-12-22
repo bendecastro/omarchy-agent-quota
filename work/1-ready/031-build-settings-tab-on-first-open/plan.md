@@ -12,7 +12,7 @@ Dependencies: none new
 Planned by: claude-code · anthropic/claude-opus-5-6
 Weight: skips building controls nobody asked for on the first click → a `Loader` around the existing tab, the pattern `BarWidget.qml` already uses for both cards.
 State model: none, the tab is either not built or built, changes once per popup, and nothing is saved.
-Plan review: pending
+Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
 
 ## Steps
 

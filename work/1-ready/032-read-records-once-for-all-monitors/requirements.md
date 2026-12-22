@@ -46,14 +46,14 @@ Rows are the state before the event. "Read once" means each requested record is 
 | A peer is removed | Not possible: there are no peers | No read; the others are unchanged | If it owned the refresh, the refresh is released as today; otherwise unchanged | No read; the refresh stays running |
 | The host is removed | No bars remain: reading stops; the next bar to register becomes host and reads all records | The next bar becomes host, keeps the shared readings on screen and reads once | Same; the owning peer finishes through the new host, or keeps ownership if it is the new host | The refresh is released as today, then the next bar becomes host and reads once |
 | A provider is enabled or disabled | Its current shared reading shows at once, or its pill goes; nothing waits for the next poll | Same on every bar | Same; the refresh stays running | Same; the refresh stays running |
-| The session-window setting changes | Records are read again under the new setting | The host reads again; every bar updates | Same; the refresh stays running | Same; the refresh stays running |
+| The session-window setting changes | All supported records are read again under the new setting | The host reads them again; every bar updates | Same; the refresh stays running | Same; the refresh stays running |
 | Sign-in finishes for a provider | That record is read once; the follow-up refresh runs from the host | Same, and every bar updates | Same; the follow-up refresh respects the running one | Same as left |
 
 A missing or invalid record is a reading like any other: it is parsed once and every bar shows the same diagnostic.
 
 ## Testing Decisions
 
-- Seams: the existing coordinator tests, which drive stand-in bars through registering, leaving, polling and refreshing; and the offscreen QML harness for the real reader with three bars.
+- Seams: the existing coordinator tests, which drive stand-in bars through registering, leaving, polling and refreshing; and an offscreen QML run of the real `BarWidget.qml` and reader with three bars.
 - Every "not possible" cell needs no check. Every other cell gets one, in the coordinator tests where the real reader adds nothing.
 - The guardrail counts parses per poll with three bars. It counts work, not time.
 

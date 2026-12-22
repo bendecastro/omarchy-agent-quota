@@ -11,7 +11,7 @@ Dependencies: none new
 Planned by: claude-code · anthropic/claude-opus-5-6
 Weight: three items need the same comparison, some of it weeks apart → one script beside `scripts/panel-look`, run by hand, not a gate stage and not a framework.
 State model: none, the script is a one-shot run in its own temporary folder and leaves nothing behind.
-Plan review: pending
+Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
 
 ## Requirements
 
@@ -49,7 +49,7 @@ Plan review: pending
 - The review's rig worked like this: `stage_qml_sandbox --rewrite-panel`, then `BarWidget.qml` copied in under another name (the staging function skips it) with `i18n/`, one instance per monitor in a small host window, and a stand-in bar object. A `git archive` export carries its own `scripts/lib/qml-sandbox.sh`, which stages that export.
 - Traps it hit: the offscreen cursor sits at (0,0) and hovers a pill placed there; `OffscreenPanel` lacks `owner`, `anchorItem`, `bar` and `close`; `Qt.callLater` in a retry loop never lets the window appear, so use a 1 ms timer; the hover card gives no frame signal, so render it with `grabToImage`; the staging file needs bash, not zsh.
 - Pinning to one core (`taskset -c 0`) made runs steadier, but only a quiet machine made them usable. `qmlprofiler` did not attach to `qs`.
-- Poll records need a fetch time under 5 minutes old, or the poll starts a refresh.
+- Poll records need a fetch time under 5 minutes old, or the poll starts a refresh. Manual-refresh records must be 3 to 5 minutes old, with no refresh history, or the refresh is skipped and "Refreshing…" never appears.
 
 ## Outcome
 

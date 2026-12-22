@@ -12,7 +12,7 @@ Dependencies: none new
 Planned by: claude-code · anthropic/claude-opus-5-6
 Weight: removes four of five publications per poll → collect the re-read snapshots inside the existing function and assign once; no new module.
 State model: none, the collected snapshots live only inside one synchronous `reloadUsage` call; file changes outside it keep today's path.
-Plan review: pending
+Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
 
 ## Steps
 

@@ -11,7 +11,7 @@ Planned: bc-draft-to-ready 2026-12-22
 Dependencies: none new
 Planned by: claude-code · anthropic/claude-opus-5-6
 Weight: helps only setups with several monitors, and the owner has one → build it only if the poll still misses its target after `030-publish-once-per-poll`; then extend the existing `ShellState.js` coordinator, no new module.
-Plan review: pending
+Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
 
 ## Steps
 
