@@ -11,6 +11,7 @@ Dependencies: none new
 Planned by: antigravity · gemini-neon:high
 Weight: Eliminates split sign-in state machines, 3 QML regex slices, and 2 BarWidget stopping/pending greps → deepen SignIn.js with reducer/effects and view(state) instead of adding a new controller file.
 Plan review: research subagent (Plan Re-Reviewer Stateful), approved (round 2)
+Held by: antigravity driver since 2026-12-22 04:48 UTC
 
 ## Steps
 
