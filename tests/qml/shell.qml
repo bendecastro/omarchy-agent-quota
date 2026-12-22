@@ -1,4 +1,5 @@
 import "Settings.js" as Settings
+import "SignIn.js" as SignIn
 import QtQuick
 import QtTest
 import Quickshell
@@ -48,6 +49,50 @@ SettingsPopup {
         if (switchedTab !== "settings") throw new Error("emptySettings Enter did not open settings: " + switchedTab)
         events.keyClickChar("k", 0, 0)
         expect("header", "settings")
+        firstSwitchTimer.start()
+        return
+      } catch (error) {
+        console.error(error, error.stack)
+      }
+      Qt.quit()
+    }
+  }
+
+  // A popup that starts on Overview, so the Settings tab is first shown by a switch.
+  // Created once the other checks are done, without a parent: it takes the keys from this window.
+  component OverviewFirst: SettingsPopup {
+    property var frameHeights: ({ overview: [], settings: [] })
+    readonly property TestEvent events: TestEvent {}
+    open: false
+    activeTab: "overview"
+    preferences: Settings.read({ providers: ["codex", "claude", "gemini"] })
+    shortcutRecords: "SUPER + A  → Other\texec\tother"
+    onSetActiveTab: tab => activeTab = tab
+    onFrameSwapped: frameHeights[activeTab].push(contentHeight)
+  }
+  readonly property Component overviewFirst: OverviewFirst {}
+  property OverviewFirst fresh: null
+  readonly property Timer firstSwitchTimer: Timer {
+    interval: 10
+    repeat: false // sending a key runs due timers, which would start the next step inside this one
+    property var switches: [popup => popup.events.keyClick(Qt.Key_Tab, 0, 0), clickSettings]
+    onTriggered: {
+      try {
+        if (!fresh) {
+          fresh = overviewFirst.createObject(null)
+          testSignInWithoutSettings(fresh) // before any frame, so the header is laid out again before a click
+        }
+        fresh.update()
+        if (!fresh.active || fresh.frameHeights[fresh.activeTab].length < 3) return restart()
+        if (fresh.activeTab === "overview") {
+          testFirstSwitch(fresh, switches[0])
+          return restart()
+        }
+        testSwitchingBack(fresh)
+        fresh.destroy()
+        fresh = null
+        switches.shift()
+        if (switches.length) return restart()
         testFileChangeAfterFailedReload()
         return
       } catch (error) {
@@ -55,6 +100,52 @@ SettingsPopup {
       }
       Qt.quit()
     }
+  }
+
+  function clickSettings(popup) {
+    const gear = popup.cursorButtons.find(button => button.cursorRow === "header" && button.action === "settings")
+    popup.events.mouseClick(gear, gear.width / 2, gear.height / 2, Qt.LeftButton, 0, 0)
+  }
+
+  function testSignInWithoutSettings(popup) {
+    popup.signIn = Object.assign(SignIn.initial(), { provider: "claude", stage: "error", error: "Failed" })
+    testRowsMatchDrawnControls(popup)
+    expect("header", "cancel", popup)
+    popup.navigate({ dx: 0, dy: 1 })
+    expect("signin:retry", "retry", popup)
+    popup.signIn = SignIn.initial()
+  }
+
+  function testFirstSwitch(popup, switchToSettings) {
+    testOverviewBuildsNoSettings(popup)
+    popup.focusTarget.forceActiveFocus()
+    expect("header", "settings", popup)
+    testRowsMatchDrawnControls(popup)
+    switchToSettings(popup)
+    if (popup.activeTab !== "settings") throw new Error("did not switch to Settings")
+    expect("header", "overview", popup)
+    testRowsMatchDrawnControls(popup)
+    testRowOrder(popup)
+  }
+
+  function testSwitchingBack(popup) {
+    // One height in every Settings frame, the first included: none shows the tab half built.
+    if (new Set(popup.frameHeights.settings).size !== 1) throw new Error("popup height jumped: " + popup.frameHeights.settings)
+    const built = popup.cursorButtons
+    for (const tab of ["overview", "settings"]) {
+      popup.events.keyClick(Qt.Key_Tab, 0, 0)
+      if (popup.activeTab !== tab) throw new Error("Tab key did not switch to " + tab)
+      testRowsMatchDrawnControls(popup)
+    }
+    if (popup.cursorButtons !== built) throw new Error("switching back built controls again")
+    testRowOrder(popup)
+  }
+
+  function testOverviewBuildsNoSettings(popup) {
+    const name = button => button.cursorRow + "/" + button.action
+    const overviewOrSignIn = /^header\/|\/refresh$|:setup\/|^emptySettings\/|^signin:/
+    const early = popup.cursorButtons.map(name).filter(target => !overviewOrSignIn.test(target))
+    if (early.length) throw new Error("Overview built Settings controls: " + early)
   }
 
   readonly property UpdateLabel freshUpdate: UpdateLabel {
@@ -220,42 +311,42 @@ SettingsPopup {
     codexRecord.setText('{"limitsFetchedAt":5678}')
   }
 
-  function expect(row, action) {
-    const target = cursorTarget
+  function expect(row, action, popup = panel) {
+    const target = popup.cursorTarget
     if (!target || target.cursorRow !== row || (action && target.action !== action))
       throw new Error("expected " + row + " " + (action || "") + ", got " +
                       (target ? target.cursorRow + " " + target.action : "no target"))
   }
 
-  function testRowOrder() {
+  function testRowOrder(popup = panel) {
     const rows = ["header", "codex", "claude", "gemini", "grok", "muse", "sessionMode",
                   "detailMode", "shortcut", "editSettingsFile"]
-    expect(rows[0])
+    expect(rows[0], "", popup)
     for (let i = 1; i < rows.length; i++) {
-      events.keyClickChar("j", 0, 0)
-      expect(rows[i])
+      popup.events.keyClickChar("j", 0, 0)
+      expect(rows[i], "", popup)
     }
     for (let i = rows.length - 2; i >= 0; i--) {
-      events.keyClickChar("k", 0, 0)
-      expect(rows[i])
+      popup.events.keyClickChar("k", 0, 0)
+      expect(rows[i], "", popup)
     }
-    if (cursorRows.length !== rows.length) throw new Error("unexpected row count: " + cursorRows.length)
+    if (popup.cursorRows.length !== rows.length) throw new Error("unexpected row count: " + popup.cursorRows.length)
   }
 
-  function drawnTargets() {
+  function drawnTargets(popup = panel) {
     const shown = button => {
       for (let item = button; item; item = item.parent) if (!item.visible) return false
       return true
     }
-    return cursorButtons
+    return popup.cursorButtons
       .filter(button => button && shown(button) && (button.enabled || button.action === "up" || button.action === "down"))
       .map(button => button.cursorRow + "/" + button.action)
       .sort()
   }
 
-  function testRowsMatchDrawnControls() {
-    const model = [].concat(...cursorRows).map(item => item.row + "/" + item.action).sort()
-    const drawn = drawnTargets()
+  function testRowsMatchDrawnControls(popup = panel) {
+    const model = [].concat(...popup.cursorRows).map(item => item.row + "/" + item.action).sort()
+    const drawn = drawnTargets(popup)
     if (JSON.stringify(model) !== JSON.stringify(drawn))
       throw new Error("cursor rows differ from drawn controls\nmodel: " + model + "\ndrawn: " + drawn)
   }
@@ -341,6 +432,7 @@ SettingsPopup {
       testReloadUsage()
       testSessionSeparators()
       focusTarget.forceActiveFocus()
+      expect("header", "overview")
       testRowsMatchDrawnControls()
       testShortcut()
       testRowOrder()

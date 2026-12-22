@@ -69,6 +69,11 @@ KeyboardPanel {
     { value: "auto", text: root.t("mode.auto", "Auto") },
     { value: "off", text: root.t("mode.off", "Off") }
   ]
+  readonly property var sessionChoices: [
+    { value: "full", text: root.t("session.full", "Full") },
+    { value: "bar", text: root.t("session.bar", "Gauge") },
+    { value: "off", text: root.t("session.off", "Off") }
+  ]
 
   component CursorButton: Button {
     id: control
@@ -191,8 +196,7 @@ KeyboardPanel {
     shortcutAction, orderedProviders, enabledProviders, modeChoices,
     setupProviders: enabledProviders.filter(id => Card.setupAction(snapshotFor(id)) !== ""),
     signInActions: signInView.actions,
-    settings: [sessionChoices, detailChoices].map(group =>
-      ({ row: group.cursorRow, choices: group.choices }))
+    settings: [{ row: "sessionMode", choices: sessionChoices }, { row: "detailMode", choices: modeChoices }]
   })
   readonly property Item cursorTarget: buttonFor(PanelCursor.target(cursorRows, cursor.row, cursor.action))
 
@@ -860,185 +864,187 @@ KeyboardPanel {
       }
     }
 
-    Column {
-      id: settingsTab
-      visible: !root.inSignIn && root.activeTab === "settings"
+    // Built when Settings is first shown, then kept: most openings only show Overview.
+    Loader {
+      // Not `visible`, which is also false while a parent is hidden.
+      readonly property bool shown: !root.inSignIn && root.activeTab === "settings"
+      active: shown || item !== null
+      visible: shown
       width: parent.width
-      spacing: Style.space(8)
-
-      PanelSectionHeader {
-        text: root.t("section.providers", "Providers")
-      }
-
-    Repeater {
-      model: root.orderedProviders
-      delegate: Item {
-        id: providerRow
-        required property string modelData
-        readonly property var actions: root.cursorRows.find(line => line[0].row === modelData) || []
-        readonly property string mode: root.providerMode(modelData)
-        readonly property bool isEnabled: mode !== "off"
-
-        width: column.width
-        height: 28
-
-        Row {
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
+      sourceComponent: Component {
+        Column {
+          id: settingsTab
           spacing: Style.space(8)
 
-          Item {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 17
-            height: 17
+          PanelSectionHeader {
+            text: root.t("section.providers", "Providers")
+          }
 
-            ProviderIcon {
-              provider: providerRow.modelData
-              anchors.centerIn: parent
-              opacity: providerRow.isEnabled ? 1.0 : 0.45
+          Repeater {
+            model: root.orderedProviders
+            delegate: Item {
+              id: providerRow
+              required property string modelData
+              readonly property var actions: root.cursorRows.find(line => line[0].row === modelData) || []
+              readonly property string mode: root.providerMode(modelData)
+              readonly property bool isEnabled: mode !== "off"
+
+              width: column.width
+              height: 28
+
+              Row {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.space(8)
+
+                Item {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: 17
+                  height: 17
+
+                  ProviderIcon {
+                    provider: providerRow.modelData
+                    anchors.centerIn: parent
+                    opacity: providerRow.isEnabled ? 1.0 : 0.45
+                  }
+                }
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  textFormat: Text.PlainText
+                  text: root.t("provider." + providerRow.modelData, providerRow.modelData)
+                  color: Commons.Color.popups.text
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.body
+                  opacity: providerRow.isEnabled ? 1.0 : 0.45
+                }
+              }
+
+              Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.space(4)
+
+                CursorButton {
+                  cursorRow: providerRow.modelData
+                  action: "up"
+                  anchors.verticalCenter: parent.verticalCenter
+                  readonly property var arrow: providerRow.actions.find(item => item.action === action)
+                  visible: !!arrow
+                  enabled: !!arrow && arrow.enabled
+                  opacity: enabled ? 1.0 : 0.35
+                  text: "\u2191"
+                  bordered: true
+                  fontSize: Style.font.caption
+                  horizontalPadding: Style.space(6)
+                  verticalPadding: Style.space(2)
+                  onClicked: if (enabled) root.change("moveProvider", { id: providerRow.modelData, delta: -1 })
+                }
+
+                CursorButton {
+                  cursorRow: providerRow.modelData
+                  action: "down"
+                  anchors.verticalCenter: parent.verticalCenter
+                  readonly property var arrow: providerRow.actions.find(item => item.action === action)
+                  visible: !!arrow
+                  enabled: !!arrow && arrow.enabled
+                  opacity: enabled ? 1.0 : 0.35
+                  text: "\u2193"
+                  bordered: true
+                  fontSize: Style.font.caption
+                  horizontalPadding: Style.space(6)
+                  verticalPadding: Style.space(2)
+                  onClicked: if (enabled) root.change("moveProvider", { id: providerRow.modelData, delta: 1 })
+                }
+
+                ChoiceButtons {
+                  cursorRow: providerRow.modelData
+                  anchors.verticalCenter: parent.verticalCenter
+                  current: providerRow.mode
+                  onChosen: value => root.change("providerMode", { id: providerRow.modelData, mode: value })
+                }
+              }
             }
           }
 
-          Text {
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: root.t("provider." + providerRow.modelData, providerRow.modelData)
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            opacity: providerRow.isEnabled ? 1.0 : 0.45
-          }
-        }
+          PanelSeparator {}
 
-        Row {
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: Style.space(4)
+          PanelSectionHeader {
+            text: root.t("section.display", "Display")
+          }
+
+          ChoiceRow {
+            cursorRow: "sessionMode"
+            label: root.t("setting.sessionMode", "5-hour window")
+            choices: root.sessionChoices
+            current: root.preferences.sessionMode
+            onChosen: value => root.change("sessionMode", value)
+          }
+
+          ChoiceRow {
+            cursorRow: "detailMode"
+            label: root.t("setting.detailMode", "Bar details")
+            current: root.preferences.numberMode === root.preferences.countdownMode ? root.preferences.numberMode : ""
+            onChosen: value => root.change("detailMode", value)
+          }
+
+          PanelSeparator {}
+
+          Item {
+            visible: !!root.shortcut
+            width: settingsTab.width
+            height: Math.max(shortcutLabel.implicitHeight, shortcutButton.implicitHeight)
+
+            Text {
+              id: shortcutLabel
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              text: root.t("shortcut.label", "Keyboard shortcut")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
+
+            CursorButton {
+              id: shortcutButton
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              cursorRow: "shortcut"
+              action: root.shortcutAction
+              bordered: true
+              fontSize: Style.font.caption
+              horizontalPadding: Style.space(6)
+              width: Math.min(implicitWidth, parent.width - shortcutLabel.width - Style.space(8))
+              text: root.shortcutChord || root.t("shortcut.setup", "Set up…")
+              tooltipText: root.shortcutChord
+              onClicked: root.editShortcut()
+            }
+
+            Text {
+              visible: root.shortcutAction === "setup"
+              anchors.right: shortcutButton.left
+              anchors.rightMargin: Style.space(6)
+              anchors.verticalCenter: parent.verticalCenter
+              text: root.t("shortcut.unbound", "Not set:")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+          }
 
           CursorButton {
-            cursorRow: providerRow.modelData
-            action: "up"
-            anchors.verticalCenter: parent.verticalCenter
-            readonly property var arrow: providerRow.actions.find(item => item.action === action)
-            visible: !!arrow
-            enabled: !!arrow && arrow.enabled
-            opacity: enabled ? 1.0 : 0.35
-            text: "\u2191"
+            cursorRow: "editSettingsFile"
+            action: "edit"
+            width: settingsTab.width
             bordered: true
-            fontSize: Style.font.caption
-            horizontalPadding: Style.space(6)
-            verticalPadding: Style.space(2)
-            onClicked: if (enabled) root.change("moveProvider", { id: providerRow.modelData, delta: -1 })
-          }
-
-          CursorButton {
-            cursorRow: providerRow.modelData
-            action: "down"
-            anchors.verticalCenter: parent.verticalCenter
-            readonly property var arrow: providerRow.actions.find(item => item.action === action)
-            visible: !!arrow
-            enabled: !!arrow && arrow.enabled
-            opacity: enabled ? 1.0 : 0.35
-            text: "\u2193"
-            bordered: true
-            fontSize: Style.font.caption
-            horizontalPadding: Style.space(6)
-            verticalPadding: Style.space(2)
-            onClicked: if (enabled) root.change("moveProvider", { id: providerRow.modelData, delta: 1 })
-          }
-
-          ChoiceButtons {
-            cursorRow: providerRow.modelData
-            anchors.verticalCenter: parent.verticalCenter
-            current: providerRow.mode
-            onChosen: value => root.change("providerMode", { id: providerRow.modelData, mode: value })
+            text: root.t("editSettingsFile", "Edit settings file")
+            onClicked: {
+              Util.execArgv(Settings.editSettingsCommand(Quickshell.env("HOME")))
+              root.close()
+            }
           }
         }
       }
-    }
-
-    PanelSeparator {}
-
-    PanelSectionHeader {
-      text: root.t("section.display", "Display")
-    }
-
-    ChoiceRow {
-      id: sessionChoices
-      cursorRow: "sessionMode"
-      label: root.t("setting.sessionMode", "5-hour window")
-      choices: [
-        { value: "full", text: root.t("session.full", "Full") },
-        { value: "bar", text: root.t("session.bar", "Gauge") },
-        { value: "off", text: root.t("session.off", "Off") }
-      ]
-      current: root.preferences.sessionMode
-      onChosen: value => root.change("sessionMode", value)
-    }
-
-    ChoiceRow {
-      id: detailChoices
-      cursorRow: "detailMode"
-      label: root.t("setting.detailMode", "Bar details")
-      current: root.preferences.numberMode === root.preferences.countdownMode ? root.preferences.numberMode : ""
-      onChosen: value => root.change("detailMode", value)
-    }
-
-    PanelSeparator {}
-
-    Item {
-      visible: !!root.shortcut
-      width: settingsTab.width
-      height: Math.max(shortcutLabel.implicitHeight, shortcutButton.implicitHeight)
-
-      Text {
-        id: shortcutLabel
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        text: root.t("shortcut.label", "Keyboard shortcut")
-        color: Commons.Color.popups.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-      }
-
-      CursorButton {
-        id: shortcutButton
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        cursorRow: "shortcut"
-        action: root.shortcutAction
-        bordered: true
-        fontSize: Style.font.caption
-        horizontalPadding: Style.space(6)
-        width: Math.min(implicitWidth, parent.width - shortcutLabel.width - Style.space(8))
-        text: root.shortcutChord || root.t("shortcut.setup", "Set up…")
-        tooltipText: root.shortcutChord
-        onClicked: root.editShortcut()
-      }
-
-      Text {
-        visible: root.shortcutAction === "setup"
-        anchors.right: shortcutButton.left
-        anchors.rightMargin: Style.space(6)
-        anchors.verticalCenter: parent.verticalCenter
-        text: root.t("shortcut.unbound", "Not set:")
-        color: Commons.Color.popups.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-      }
-    }
-
-    CursorButton {
-      cursorRow: "editSettingsFile"
-      action: "edit"
-      width: settingsTab.width
-      bordered: true
-      text: root.t("editSettingsFile", "Edit settings file")
-      onClicked: {
-        Util.execArgv(Settings.editSettingsCommand(Quickshell.env("HOME")))
-        root.close()
-      }
-    }
     }
   }
 }

@@ -40,8 +40,8 @@ loading and rendering against the usage records. For a read-only preview, shadow
 The `qml` stage in both gate modes skips with a message unless `qs`, Qt 6 QtTest and
 `/usr/share/omarchy/shell/` are available. `scripts/qml-test` replaces only the layer-shell
 surface of a temporary SettingsPopup copy with an offscreen Qt window. QtTest sends keys
-through Omarchy’s PanelKeyCatcher and checks row order, provider columns, provider modes, Bar details
-and the pill's 5-hour separators. It uses default fixture props, a temporary home and runtime directory,
+through Omarchy’s PanelKeyCatcher and checks row order, provider columns, provider modes, Bar details,
+the first switch to Settings and the pill's 5-hour separators. It uses default fixture props, a temporary home and runtime directory,
 and no desktop session. Update `tests/qml/shell.qml` when Settings rows change.
 
 Run `scripts/hover-look` for the [hover visual check](../../docs/design/README.md#checks).

@@ -55,3 +55,6 @@ Use the cheapest kind that reliably catches the problem.
   missing, as in CI): one `reloadUsage` call changes the records reader's `snapshots` at most once, and not at
   all when it reads no record. Agent's choice. Source: the
   [performance review](../research/2026-12-22-performance-review/report.html), where one poll published five times.
+- `tests/qml/shell.qml`, run by `scripts/qml-test` (dynamic, every change, under 6 s; skipped where Quickshell is
+  missing, so not in CI): opening on Overview creates no Settings control, and switching back and forth builds the
+  Settings tab once. It counts controls, not time. Source: the performance review of 2026-12-22. Agent's choice.
