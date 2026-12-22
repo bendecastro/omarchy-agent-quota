@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Write the pipeline table in work/README.md from the open work items.
 
-Usage: python3 .bc-agent/scripts/work_index.py [--check [--verbose] [--no-history] | --place | --json [--no-history] | --ideas-reminder] [work-dir]
+Usage: python3 .bc-agent/scripts/work_index.py [--check [--verbose] [--no-history] | --place | --json [--no-history] | --reverse project:NNN-name [--no-history] | --ideas-reminder] [work-dir]
 
 --json prints the work data of every item (all lifecycle folders) as one JSON object
 and writes nothing; the bc-setup-project skill's work-data.md lists its fields.
+--reverse prints read-only JSON impact across registered projects, not a dispatch list.
 --json --no-history reads only the working tree and makes no Git calls; --check --no-history
 does the same and reports the closeout evidence check (which needs history) as skipped.
 --place applies --check's missing and wrong-tier item placements to work/order.md
@@ -15,7 +16,8 @@ After placement, run without flags to regenerate work/README.md before --check.
 
 Shelved items are open dependencies, listed separately and never ranked or placed.
 Every open item needs `Blocked by:` with full item names (`012-search-ranking`,
-comma-separated) or `nothing`. A `Stage:` line is optional; an unknown stage
+optionally qualified as `project:012-search-ranking`, comma-separated) or
+`nothing`. A `Stage:` line is optional; an unknown stage
 is an error. `Kind:`, `Needs owner:` and `Changes UI:` are optional free text.
 Readiness comes from `1-ready/`; `1-drafts/` is not ready. An item in `1-ready/`
 cannot be `Kind: map` or have `Waiting on owner:` or `Replanning:`. Remove
@@ -62,7 +64,7 @@ above the first item that waits on it; ties go oldest first.
 
 `--check` also warns, on stderr and without changing the exit code, about each
 item in 1-ready/ (or legacy 1-planned/) that has no `Planned:` line: it has not been through
-bc-plan-to-pipeline, so it must be planned before it moves to 2-active/. It also warns
+bc-draft-to-ready, so it must be planned before it moves to 2-active/. It also warns
 about a malformed `Held by: <tool> <session> since <YYYY-MM-DD HH:MM> <UTC or +HH:MM>`
 line, and about any `Held by:` line in a done or dropped item. A `Built by:` or
 `Reviewed by:` line in an open item without one model in the form
@@ -83,10 +85,13 @@ import json
 import os
 import posixpath
 import re
+import stat
 import subprocess
 import sys
-from collections import Counter
+from collections import Counter, deque
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
+from itertools import chain, islice
 from pathlib import Path
 from typing import NamedTuple
 
@@ -319,8 +324,22 @@ def split_item_header(text: str) -> tuple[str, str]:
     return text[:end], text[end:]
 
 
+PROJECT_KEY = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+LOCAL_ITEM = re.compile(rf"{ITEM_PREFIX}[^\s/:,]+")
+
+
 def blocker_names(blocked: str | None) -> list[str]:
-    return [] if not blocked or blocked == "nothing" else [b.strip() for b in blocked.split(",") if b.strip()]
+    if not blocked or blocked == "nothing":
+        return []
+    names = list(dict.fromkeys(b.strip() for b in blocked.split(",")))
+    for name in names:
+        key, colon, item = name.rpartition(":")
+        if not LOCAL_ITEM.fullmatch(item):
+            raise StageError("invalid Blocked by declaration")
+        if colon and (not PROJECT_KEY.fullmatch(key) or "\\" in item or not item.isprintable()
+                      or item.partition("-")[2] in (".", "..")):
+            raise StageError("invalid Blocked by declaration")
+    return names
 
 
 def read_item(work: Path, folder: str, name: str, stages: tuple[str, ...]) -> dict:
@@ -359,10 +378,13 @@ def read_item(work: Path, folder: str, name: str, stages: tuple[str, ...]) -> di
                          "remove the ready line until the owner's answer is recorded")
     if legacy and replanning and marker_line:
         raise StageError(f"{rel}: has both Replanning and Ready for agent; "
-                         "remove the ready line until bc-plan-to-pipeline has replanned the item")
+                         "remove the ready line until bc-draft-to-ready has replanned the item")
     marker = ((", replanning" if replanning else "") + (", waiting on owner" if waiting else "")
               or (", ready for agent" if legacy and ready else ""))
-    blockers = blocker_names(blocked)
+    try:
+        blockers = [b for b in blocker_names(blocked) if ":" not in b]
+    except StageError as error:
+        raise StageError(f"{rel}: {error}") from error
     return {
         "blockers": blockers,
         "stage": stage, "kind": kind, "name": name.removesuffix(".md"), "path": rel, "folder": folder_label(folder),
@@ -1329,7 +1351,339 @@ def print_ideas_reminder(work: Path) -> None:
     print(f"{subject} {status}; run /bc-work-sync")
 
 
-def open_work_data(work: Path, items: list[dict], stages: tuple[str, ...]) -> tuple[str, str] | None:
+def unique_object(pairs):
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("duplicate JSON key")
+    return data
+
+
+def project_registry(offline: set[str]) -> dict[str, Path]:
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    if not state.is_absolute():
+        raise ValueError
+    with (state / "agent-concepts/projects.json").open(encoding="utf-8") as file:
+        text = file.read(1048577)
+    if len(text) > 1048576:
+        raise ValueError
+    config = json.loads(text, object_pairs_hook=unique_object)
+    if (not isinstance(config, dict) or type(config.get("version")) is not int or config["version"] != 1
+            or not isinstance(config.get("projects"), dict)):
+        raise ValueError
+    roots = {}
+    for key, path in config["projects"].items():
+        if not PROJECT_KEY.fullmatch(key) or not isinstance(path, str) or not Path(path).is_absolute():
+            raise ValueError
+        try:
+            roots[key] = Path(path).resolve(strict=True)
+        except (OSError, RuntimeError):
+            offline.add(key)
+            continue  # An offline registration cannot identify a checkout.
+    if len(set(roots.values())) != len(roots):
+        raise ValueError
+    return roots
+
+
+def consumer_key(root: Path, roots: dict[str, Path], no_history: bool) -> str | None:
+    direct = next((key for key, path in roots.items() if root == path), None)
+    if no_history or not (root / ".git").is_file():
+        return direct
+    # Only ask Git in the invoking checkout. Environment overrides are not identity evidence.
+    result = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--show-toplevel",
+                             "--git-common-dir", "--git-dir"], cwd=root, capture_output=True, text=True,
+                            env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+    if result.returncode:
+        return direct
+    top, common, admin = map(Path, result.stdout.splitlines())
+    main = next((key for key, path in roots.items() if path / ".git" == common), None)
+    if not main:
+        return direct
+    if (direct or top != root or admin.parent != common / "worktrees" or admin.is_symlink()
+            or (root / ".git").is_symlink() or common.is_symlink()):
+        return None
+    backlink = (admin / "gitdir").read_text().rstrip("\n")
+    return main if (admin / backlink).resolve(strict=True) == root / ".git" else None
+
+
+@contextmanager
+def external_directory(name, parent=None):
+    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def external_snapshot(root: Path) -> dict[str, tuple[str, list[str]]]:
+    """Index directory entries, not paths constructed from declarations."""
+    found = {}
+    remaining = 50_000
+    bytes_left = 16 * 1024 * 1024
+
+    def entries_at(fd):
+        nonlocal remaining
+        with os.scandir(fd) as entries:
+            for entry in entries:
+                remaining -= 1
+                if remaining < 0 or entry.is_symlink():
+                    raise ValueError
+                yield entry
+
+    def scan(fd, status, archive=False):
+        for entry in entries_at(fd):
+            directory = entry.is_dir(follow_symlinks=False)
+            if archive and directory and (MONTH.fullmatch(entry.name) or not ITEM_NAME.match(entry.name)):
+                if not MONTH_FOLDER_RE.fullmatch(entry.name):
+                    raise ValueError
+                with external_directory(entry.name, fd) as month:
+                    scan(month, status)
+                continue
+            name = entry.name.removesuffix(".md")
+            if not ITEM_NAME.match(name):
+                continue
+            if not LOCAL_ITEM.fullmatch(name) or not name.isprintable() or "\\" in name:
+                raise ValueError
+            if directory and entry.name == name:
+                with external_directory(entry.name, fd) as item:
+                    text = check_plan(item, "plan.md")
+            elif entry.name.endswith(".md") and entry.is_file(follow_symlinks=False):
+                text = check_plan(fd, entry.name)
+            else:
+                raise ValueError
+            names = []
+            if status == "open":
+                lines = re.findall(r"^Blocked by:[ \t]*(.*)$", split_item_header(text)[0], re.M)
+                if len(lines) > 1:
+                    raise ValueError
+                if lines:
+                    names = blocker_names(lines[0].strip())
+            found[name] = ("ambiguous", []) if name in found else (status, names)
+
+    def check_plan(fd, filename):
+        nonlocal bytes_left
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        with os.fdopen(os.open(filename, flags, dir_fd=fd), "rb") as plan:
+            if not stat.S_ISREG(os.fstat(plan.fileno()).st_mode):
+                raise ValueError
+            data = plan.read(1048577)
+            bytes_left -= len(data)
+            text = data.decode("utf-8")
+            if bytes_left < 0 or len(data) > 1048576 or not re.match(r"# [^\s]", text):
+                raise ValueError
+            return text
+
+    with external_directory(root) as project, external_directory("work", project) as work:
+        stages = {folder: "open" for folder in OPEN_FOLDERS}
+        stages.update({"3-done": "done", "4-dropped": "dropped"})
+        supported = False
+        for entry in entries_at(work):
+            if entry.is_dir(follow_symlinks=False) and re.match(r"[0-9]+-", entry.name) and entry.name not in stages:
+                raise ValueError
+            if entry.name in stages:
+                supported = True
+                status = stages[entry.name]
+                with external_directory(entry.name, work) as stage:
+                    scan(stage, status, status != "open")
+        if not supported:
+            raise ValueError
+    return found
+
+
+EXTERNAL_REASONS = {
+    "done": "Unique completed item", "open": "Item still open", "dropped": "Item dropped",
+    "missing": "Exact item not found", "ambiguous": "Multiple lifecycle records",
+    "unavailable": "Cannot verify registered project or work data", "cycle": "Dependency cycle",
+}
+
+
+class DependencyGraph:
+    def __init__(self, work, no_history):
+        self.roots = {}
+        self.consumer = None
+        self.snapshots = {}
+        self.offline = set()
+        try:
+            roots = project_registry(self.offline)
+            root = work.resolve().parent
+            self.consumer = consumer_key(root, roots, no_history)
+            if self.consumer:
+                roots[self.consumer] = root
+            self.roots = roots
+        except (OSError, ValueError, RuntimeError):
+            pass
+
+    def snapshot(self, key):
+        if key not in self.snapshots:
+            try:
+                self.snapshots[key] = external_snapshot(self.roots[key])
+            except (KeyError, OSError, ValueError, StageError):
+                self.offline.add(key)
+                self.snapshots[key] = None
+        return self.snapshots[key]
+
+    def lookup(self, target):
+        key, name = target.split(":")
+        snapshot = self.snapshot(key)
+        if snapshot is None:
+            return "unavailable", []
+        status, names = snapshot.get(name, ("missing", []))
+        return status, [n if ":" in n else f"{key}:{n}" for n in names]
+
+
+def witnesses(edges, start):
+    """Breadth first: first discovery gives direct edges precedence."""
+    parents = {start: None}
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        for child in edges(node):
+            if child not in parents:
+                parents[child] = node
+                queue.append(child)
+    return parents
+
+
+WITNESS_BUDGET = 32 * 1024 * 1024
+
+
+class WitnessBudget:
+    def __init__(self):
+        self.remaining = WITNESS_BUDGET
+
+    def path(self, nodes):
+        # Charge before retaining each entry, including JSON escapes and indentation.
+        self.remaining -= 256
+        path = []
+        for node in nodes:
+            self.remaining -= 24 + len(json.dumps(node))
+            if self.remaining < 0:
+                return None
+            path.append(node)
+        return path
+
+
+def ancestors(parents, node):
+    while node is not None:
+        yield node
+        node = parents[node]
+
+
+def cycle_paths(edges, start):
+    seen = {start}
+    active = {start: iter(edges[start])}
+    while active:
+        node = next(reversed(active))
+        child = next(active[node], None)
+        if child is None:
+            active.pop(node)
+        elif child in active:
+            yield child, active
+        elif child not in seen:
+            seen.add(child)
+            active[child] = iter(edges[child])
+
+
+def reverse_dependencies(work, target, no_history):
+    graph = DependencyGraph(work, no_history)
+    inverse = {}
+    complete = True
+    for key in sorted(graph.roots):
+        for name, (status, names) in sorted((graph.snapshot(key) or {}).items()):
+            if status == "ambiguous":
+                complete = False
+            if status != "open":
+                continue
+            for child in names:
+                dependency = child if ":" in child else f"{key}:{child}"
+                inverse.setdefault(dependency, []).append(f"{key}:{name}")
+    status, _ = graph.lookup(target)
+    parents = witnesses(lambda node: inverse.get(node, []), target)
+    budget = WitnessBudget()
+    direct, indirect = [], []
+    for node, parent in parents.items():
+        if parent is not None:
+            group = direct if parent == target else indirect
+            path = budget.path(ancestors(parents, node))
+            if path is None:
+                complete = False
+                break
+            group.append({"item": node, "path": path})
+    return {"target": target, "status": status, "direct": direct, "indirect": indirect,
+            "complete": complete and not graph.offline and status in ("done", "open"),
+            "unavailable_projects": sorted(graph.offline)}
+
+
+def external_dependencies(work, declarations, no_history):
+    if not any(":" in n for _, names in declarations for n in names):
+        return {}
+    graph = DependencyGraph(work, no_history)
+
+    def qualify(name):
+        return f"{graph.consumer}:{name}" if graph.consumer and ":" not in name else name
+
+    budget = WitnessBudget()
+    local = {qualify(item["name"]): names for item, names in declarations}
+    records = {}
+    for item, names in declarations:
+        start = qualify(item["name"])
+        statuses = {}
+        edges = {}
+
+        # Traverse both states, but retain the shortest witness by item identity.
+        parents = {start: None}
+
+        def expand(state):
+            node, crossed = state
+            if crossed:
+                raw = graph.lookup(node)[1] if statuses[node] == "open" else []
+            else:
+                raw = names if node == start else local.get(node, [])
+            children = []
+            for name in raw:
+                target = qualify(name)
+                external = crossed or ":" in name
+                if external and budget.remaining < 0:
+                    statuses[target] = "unavailable"
+                    return []
+                if external and target not in statuses:
+                    statuses[target] = graph.lookup(target)[0] if graph.consumer else "unavailable"
+                parents.setdefault(target, node)
+                # A qualified self-loop closes here; it does not cross a boundary.
+                children.append((target, crossed if target == node else external))
+            # Cycles concern item identity, not how the item was reached.
+            if node not in edges or not crossed:
+                edges[node] = [child for child, _ in children]
+            return children
+
+        witnesses(expand, (start, False))
+        if not statuses:
+            continue
+        cycles = {}
+        result = []
+        if graph.consumer and budget.remaining >= 0:
+            for target, active in cycle_paths(edges, start):
+                if statuses.get(target) == "open":
+                    path = budget.path(chain(active, (target,)))
+                    if path is None:
+                        break
+                    cycles[target] = path
+                    statuses[target] = "cycle"
+        if budget.remaining >= 0:
+            for target, status in statuses.items():
+                path = cycles.get(target)
+                if path is None:
+                    path = budget.path(ancestors(parents, target) if graph.consumer else (target,))
+                    if path is None:
+                        break
+                    path.reverse()
+                reason = EXTERNAL_REASONS[status] if graph.consumer else "Check projects.json and register this checkout"
+                result.append({"target": target, "direct": target in names, "status": status,
+                               "path": path, "reason": reason})
+        records[item["path"]] = result, budget.remaining >= 0
+    return records
+
+
+def open_work_data(work: Path, items: list[dict], stages: tuple[str, ...], *, no_history: bool = False) -> tuple[str, str] | None:
     open_items = [item for item in items if item["folder"] not in ("done", "dropped")]
     open_names = {item["name"]: item for item in open_items}
     closed = closed_names(work)
@@ -1350,12 +1704,27 @@ def open_work_data(work: Path, items: list[dict], stages: tuple[str, ...]) -> tu
                 ranks = {item["name"]: rank for rank, item in enumerate(rows, 1)}
             except (WorkIndexError, OSError, UnicodeDecodeError, RecursionError) as error:
                 ordering_error = ("README.md", str(error))
-    outgoing = {}
+    declarations = []
     for item in open_items:
         raw = item["header"]["blocked_by"]
-        names = list(dict.fromkeys(blocker_names(raw)))
-        outgoing[item["name"]] = names
-        unresolved = raw != "nothing" and (not names or any(name not in done_names for name in names))
+        try:
+            names = blocker_names(raw)
+        except StageError:
+            names = []
+        declarations.append((item, names))
+    external = external_dependencies(work, declarations, no_history)
+    outgoing = {}
+    for item, names in declarations:
+        name = item["name"]
+        unresolved = item["header"]["blocked_by"] != "nothing" and not names
+        outgoing[name] = [n for n in names if ":" not in n]
+        unresolved |= any(n not in done_names for n in outgoing[name])
+        if item["path"] in external:
+            edges, complete = external[item["path"]]
+            item["external_dependencies"] = edges
+            item["external_dependencies_complete"] = complete and not any(
+                edge["status"] in ("unavailable", "ambiguous", "missing") for edge in edges)
+            unresolved |= not complete or any(edge["status"] != "done" for edge in edges)
         if item["state"] in ("ready", "draft") and unresolved:
             item["state"] = "waits-on"
     waits, dependents = dependency_maps(outgoing)
@@ -1369,11 +1738,406 @@ def open_work_data(work: Path, items: list[dict], stages: tuple[str, ...]) -> tu
     return ordering_error
 
 
-def work_data(work: Path, stages: tuple[str, ...], policy: CloseoutPolicy | None, *, no_history: bool = False) -> dict:
+def sequence_id(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value)
+
+
+def require_text(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("expected nonblank text")
+    value.encode("utf-8")  # JSON escapes can introduce unpaired surrogates.
+
+
+def local_name(name):
+    return (isinstance(name, str) and LOCAL_ITEM.fullmatch(name) and name.isprintable()
+            and "\\" not in name)
+
+
+def member_names(names, *, allow_empty=False):
+    if (not isinstance(names, list) or not (allow_empty or names)
+            or not all(map(local_name, names)) or len(set(names)) != len(names)):
+        raise ValueError("expected distinct full local item names")
+    return names
+
+
+def check_step(step, number):
+    if not isinstance(step, dict):
+        raise ValueError(f"invalid step {number}")
+    key, kind = step.get("id"), step.get("kind")
+    if not sequence_id(key):
+        raise ValueError(f"invalid id at step {number}")
+    fields = {"id", "kind", "text"}
+    if kind in ("plan", "deliver"):
+        fields.add("batch")
+        batch = step.get("batch")
+        if not sequence_id(batch):
+            raise ValueError(f"unknown batch at {key}")
+        if kind == "deliver":
+            fields.add("items")
+            if "items" in step:
+                member_names(step["items"])
+    elif kind == "investigate":
+        fields.add("acceptAll")
+        if not isinstance(step.get("acceptAll", False), bool):
+            raise ValueError("expected boolean acceptAll")
+    elif kind == "act":
+        fields.add("from")
+        source = step.get("from")
+        if not sequence_id(source):
+            raise ValueError(f"expected earlier investigation at {key}")
+    elif kind not in ("task", "break"):
+        raise ValueError(f"unsupported kind at step {key}")
+    if step.keys() - fields:
+        raise ValueError(f"invalid fields at step {key}")
+    if "text" in step or kind in ("task", "investigate", "act"):
+        require_text(step.get("text"))
+    return key, kind
+
+
+def sequence_steps(plan):
+    if not isinstance(plan, dict) or plan.keys() != {"version", "batches", "steps"}:
+        raise ValueError("expected a plan with version, batches and steps")
+    if type(plan["version"]) is not int or plan["version"] != 1:
+        raise ValueError("unsupported sequence version")
+    if not isinstance(plan["batches"], dict) or not isinstance(plan["steps"], list):
+        raise ValueError("expected named batches and a steps array")
+    kinds = {}
+    deliveries = {}
+    for number, step in enumerate(plan["steps"], 1):
+        key, kind = check_step(step, number)
+        if key in kinds:
+            raise ValueError(f"repeated id at step {number}")
+        if "batch" in step and step["batch"] not in plan["batches"]:
+            raise ValueError(f"unknown batch at {key}")
+        if kind == "deliver":
+            deliveries.setdefault(step["batch"], []).append(step.get("items"))
+        if kind == "act" and kinds.get(step["from"]) != "investigate":
+            raise ValueError(f"expected earlier investigation at {key}")
+        kinds[key] = kind
+    return deliveries
+
+
+def check_partition(parts, members, count, excluded):
+    if not parts or parts == [None]:
+        return
+    if None in parts:
+        raise ValueError("whole delivery must be unique")
+    names = [name for part in parts for name in part]
+    if (len(names) != count or len(set(names)) != count or excluded.intersection(names)
+            or members is not None and set(names) != set(members)):
+        raise ValueError("deliveries must partition the batch exactly")
+
+
+MAX_PREVIEW_BYTES = 8 * 1024**2
+
+
+def ranked_candidates(items, counts, folder):
+    rows = [item for item in items if item["folder"] == folder]
+    unavailable = {i["name"] for i in rows if not i["rank"] or counts[i["name"]] != 1 or not local_name(i["name"])}
+    ranked = [i["name"] for i in sorted(rows, key=lambda item: item["rank"] or 0)]
+    return ranked, unavailable
+
+
+def check_definition(key, definition):
+    if not sequence_id(key) or not isinstance(definition, dict):
+        raise ValueError("invalid batch key or definition")
+    excluded = set()
+    if definition.keys() == {"items"}:
+        mode = "fixed"
+        members = member_names(definition["items"])
+        count = len(members)
+    elif definition.keys() == {"live"}:
+        mode = "live"
+        query = definition["live"]
+        if (not isinstance(query, dict) or query.keys() - {"folder", "take", "exclude"}
+                or query.get("folder") not in ("draft", "ready")
+                or type(query.get("take")) is not int or query["take"] < 1):
+            raise ValueError(f"invalid live query for {key}")
+        excluded = set(member_names(query.get("exclude", []), allow_empty=True))
+        count = query["take"]
+    else:
+        raise ValueError(f"expected items or live for {key}")
+    return mode, count, excluded
+
+
+def sequence_batches(definitions, deliveries, items, frozen):
+    counts = Counter(item["name"] for item in items) if definitions else {}
+    candidates = {}
+    remaining = MAX_PREVIEW_BYTES
+
+    def preview(folder, count, excluded):
+        nonlocal remaining
+        if folder not in candidates:
+            candidates[folder] = ranked_candidates(items, counts, folder)
+        ranked, unavailable = candidates[folder]
+        if not unavailable <= excluded or count > len(ranked):
+            return None
+        names = []
+        for name in ranked:
+            if name in excluded:
+                continue
+            # A tiny repeated query can otherwise multiply the queue by the number of batches.
+            remaining -= 32 + len(json.dumps(name))
+            if remaining < 0:
+                raise ValueError("sequence preview budget exceeded")
+            names.append(name)
+            if len(names) == count:
+                return names
+        return None
+
+    batches, diagnostics = {}, []
+    for key, definition in definitions.items():
+        mode, count, excluded = check_definition(key, definition)
+        if mode == "fixed":
+            members = definition["items"]
+        else:
+            if key in frozen:
+                mode = "frozen"
+                members = member_names(frozen[key])
+                if len(members) != count or excluded.intersection(members):
+                    raise SequenceConflict("frozen membership contradicts query")
+            else:
+                members = preview(definition["live"]["folder"], count, excluded)
+                if members is None:
+                    diagnostics.append(dict(id=key, message="insufficient uniquely ranked candidates"))
+        if mode != "live" and any(counts[name] != 1 for name in members):
+            diagnostics.append(dict(id=key, message="missing or ambiguous member"))
+        check_partition(deliveries.get(key), members, count, excluded)
+        batches[key] = dict(mode=mode, items=members)
+    return batches, diagnostics
+
+
+class SequenceConflict(ValueError):
+    """Saved assignment disagrees with the authored plan or another snapshot."""
+
+
+def same_snapshot(expected, saved):
+    # Python equality alone treats true, 1 and 1.0 as interchangeable.
+    if type(expected) is not type(saved):
+        return False
+    if isinstance(expected, dict):
+        return expected.keys() == saved.keys() and all(same_snapshot(v, saved[k]) for k, v in expected.items())
+    if isinstance(expected, list):
+        return len(expected) == len(saved) and all(map(same_snapshot, expected, saved))
+    return expected == saved
+
+
+def check_result(result, *, bound=False):
+    if (not isinstance(result, dict) or result.keys() != {"findings", "decision", "accepted", "evidence"}
+            or not isinstance(result["findings"], list)):
+        raise ValueError("invalid investigation result")
+    require_text(result["evidence"])
+    ids = set()
+    for finding in result["findings"]:
+        if (not isinstance(finding, dict) or finding.keys() != {"id", "text"}
+                or not sequence_id(finding["id"]) or finding["id"] in ids):
+            raise ValueError("invalid or duplicate finding")
+        require_text(finding["text"])
+        ids.add(finding["id"])
+    accepted, decision = result["accepted"], result["decision"]
+    if (not isinstance(accepted, list) or not all(map(sequence_id, accepted))
+            or len(set(accepted)) != len(accepted) or (not bound and not ids.issuperset(accepted))
+            or decision not in ("pending", "reviewed", "preapproved")):
+        raise ValueError("invalid decision or accepted findings")
+
+
+def check_decision(result, step, done):
+    decision, accepted = result["decision"], result["accepted"]
+    if decision == "pending" and (accepted or done):
+        raise SequenceConflict("pending investigation cannot accept or complete")
+    if decision == "preapproved" and (not step.get("acceptAll") or len(accepted) != len(result["findings"])):
+        raise SequenceConflict("preapproval requires scoped opt-in and all findings")
+
+
+def check_progress(progress):
+    check_stop(progress["stop"])
+    for field in ("frozen", "results", "suggestions"):
+        if not isinstance(progress[field], dict) or not all(map(sequence_id, progress[field])):
+            raise ValueError(f"invalid {field} map")
+    for names in progress["frozen"].values():
+        member_names(names)
+    for result in progress["results"].values():
+        check_result(result)
+    for advice in progress["suggestions"].values():
+        if (not isinstance(advice, dict) or advice.keys() != {"groups", "reason"}
+                or not isinstance(advice["groups"], list) or not advice["groups"]):
+            raise ValueError("invalid suggestion")
+        require_text(advice["reason"])
+        for group in advice["groups"]:
+            member_names(group)
+    completed, current = progress["completed"], progress["current"]
+    if not isinstance(completed, list) or current is not None and not isinstance(current, dict):
+        raise ValueError("invalid assignment records")
+    records = completed + ([current] if current is not None else [])
+    for i, record in enumerate(records):
+        done = i < len(completed)
+        fields = {"id", "assignment", "outcome"} if done else {"id", "assignment"}
+        if not isinstance(record, dict) or record.keys() != fields or not sequence_id(record["id"]):
+            raise ValueError("invalid assignment record")
+        if done:
+            require_text(record["outcome"])
+        saved = record["assignment"]
+        if not isinstance(saved, dict):
+            raise ValueError("invalid assignment")
+        step = saved.get("step")
+        _, kind = check_step(step, i + 1)
+        fields = {"step"}
+        if "batch" in step:
+            fields.update(("batch", "items"))
+            check_definition(step["batch"], saved.get("batch"))
+            member_names(saved.get("items"))
+        elif kind == "act":
+            fields.add("result")
+            check_result(saved.get("result"), bound=True)
+        if saved.keys() != fields:
+            raise ValueError("invalid assignment fields")
+    return records
+
+
+def sequence_assignments(plan, progress, batches, records):
+    steps = [dict(id=step["id"], status="upcoming") for step in plan["steps"]]
+    if len(records) > len(steps):
+        raise SequenceConflict("assignment beyond end of plan")
+    planned = set()
+    pinned = set()
+    producers = set()
+    results = progress["results"]
+    for i, record in enumerate(records):
+        done = i < len(progress["completed"])
+        step = plan["steps"][i]
+        expected = dict(step=step)
+        if "batch" in step:
+            key = step["batch"]
+            if done and step["kind"] == "plan":
+                planned.add(key)
+            if batches[key]["mode"] == "live":
+                raise SequenceConflict("assignment lacks frozen membership")
+            if batches[key]["mode"] == "frozen":
+                pinned.add(key)
+            expected.update(batch=plan["batches"][key], items=batches[key]["items"])
+        elif step["kind"] == "investigate":
+            producers.add(step["id"])
+            if step["id"] in results:
+                check_decision(results[step["id"]], step, done)
+            elif done:
+                raise SequenceConflict("completed investigation lacks result")
+        elif step["kind"] == "act":
+            # Its producer is necessarily in the checked, completed prefix.
+            expected["result"] = results[step["from"]]
+        if record["id"] != step["id"] or not same_snapshot(expected, record["assignment"]):
+            raise SequenceConflict("assignment snapshot mismatch")
+        steps[i]["status"] = "completed" if done else "current"
+    if results.keys() - producers:
+        raise SequenceConflict("result without an assigned investigation")
+    if pinned != progress["frozen"].keys():
+        raise SequenceConflict("unassigned frozen batch")
+    for key, advice in progress["suggestions"].items():
+        if key not in planned:
+            raise SequenceConflict("suggestion without completed planning")
+        names = [name for group in advice["groups"] for name in group]
+        if Counter(names) != Counter(batches[key]["items"]):
+            raise SequenceConflict("suggestion must partition assigned membership")
+    return steps
+
+
+def check_stop(stop):
+    if stop is None:
+        return
+    if (not isinstance(stop, dict) or stop.keys() != {"kind", "at", "reason", "next"}
+            or stop["kind"] not in ("break", "finished", "blocked", "decision")
+            or not (sequence_id(stop["at"]) or stop["kind"] == "finished" and stop["at"] is None)
+            or stop["next"] is not None and not sequence_id(stop["next"])):
+        raise ValueError("invalid handoff")
+    require_text(stop["reason"])
+
+
+def sequence_status(steps, progress, pending):
+    stop, current = progress["stop"], progress["current"]
+    if stop is None:
+        return "running" if current else "ready"
+    kind, at, hint = stop["kind"], stop["at"], stop["next"]
+    n = len(progress["completed"])
+    expected = steps[n]["id"] if n < len(steps) else None
+    last = steps[n - 1] if n else None
+    # Only the unassigned suffix can have changed since the stop was saved.
+    if hint in {step["id"] for step in steps[:n]} or not pending and hint != expected:
+        raise SequenceConflict("inconsistent resume hint")
+    if kind in ("break", "finished"):
+        if current or at != (last["id"] if last else None):
+            raise SequenceConflict("stop does not match completed prefix")
+        if kind == "break" and (not last or last["kind"] != "break"):
+            raise SequenceConflict("break not consumed")
+        if kind == "finished" and hint is not None:
+            raise SequenceConflict("finished cannot name a next step")
+    elif at != hint or current and current["id"] != at:
+        raise SequenceConflict("stop must resume affected assignment")
+    return kind
+
+
+MAX_SEQUENCE_BYTES = 2 * 1024**2
+
+
+def read_sequence(path: Path, items=(), raw=None) -> dict | None:
+    """Project optional author data without feeding it into ranking or checks."""
+    result = dict(revision=None, planRevision=None, plan=None, progress=None, pending=None,
+                  status="invalid", steps=[], batches=None, diagnostics=[])
+    try:
+        if raw is None:
+            try:
+                mode = path.lstat().st_mode
+            except FileNotFoundError:
+                return None
+            if not stat.S_ISREG(mode):
+                raise ValueError("expected a regular sequence.md file")
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            with os.fdopen(os.open(path, flags), "rb") as source:
+                if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+                    raise ValueError("expected a regular sequence.md file")
+                raw = source.read(MAX_SEQUENCE_BYTES + 1)
+        if len(raw) > MAX_SEQUENCE_BYTES:
+            raise ValueError("sequence.md exceeds 2 MiB")
+        result["revision"] = hashlib.sha256(raw).hexdigest()
+        raw.decode("utf-8")
+        matches = re.finditer(rb"(?m)^[ \t]*(?:```|~~~).*?(?:\r?\n|$)", raw)
+        fences = list(islice(matches, 5))
+        labels = [match.group().removesuffix(b"\r\n").removesuffix(b"\n") for match in fences]
+        required = [b"```sequence", b"```"]
+        if labels not in (required, required + [b"```progress", b"```"]):
+            raise ValueError("expected a sequence fence and optional progress fence")
+        content = raw[fences[0].end():fences[1].start()]
+        result["planRevision"] = hashlib.sha256(content).hexdigest()
+        plan = json.loads(content.decode(), object_pairs_hook=unique_object)
+        deliveries = sequence_steps(plan)
+        progress = dict(seen=None, completed=[], current=None, frozen={}, results={}, stop=None, suggestions={})
+        if len(fences) == 4:
+            saved = json.loads(raw[fences[2].end():fences[3].start()].decode(), object_pairs_hook=unique_object)
+            if not isinstance(saved, dict):
+                raise ValueError("expected a progress object")
+            seen = saved.get("seen")
+            if seen is not None and (not isinstance(seen, str) or not re.fullmatch("[0-9a-f]{64}", seen)):
+                raise ValueError("invalid seen revision")
+            if saved.keys() != progress.keys():
+                raise ValueError("invalid progress fields")
+            progress = saved
+        records = check_progress(progress)
+        batches, diagnostics = sequence_batches(plan["batches"], deliveries, items, progress["frozen"])
+        steps = sequence_assignments(plan, progress, batches, records)
+        pending = progress["seen"] != result["planRevision"]
+        status = sequence_status(plan["steps"], progress, pending)
+        result.update(plan=plan, progress=progress, pending=pending,
+                      status=status, steps=steps, batches=batches, diagnostics=diagnostics)
+    except SequenceConflict as error:
+        result.update(status="conflict", diagnostics=[dict(id=None, message=str(error))])
+    except (OSError, ValueError, RecursionError) as error:
+        result["diagnostics"].append({"id": None, "message": str(error)})
+    return result
+
+
+def work_data(work: Path, stages: tuple[str, ...], policy: CloseoutPolicy | None, *, no_history: bool = False, sequence_bytes=None) -> dict:
     closeout = policy is not None
     folders = list(OPEN_FOLDERS) + archive_folders(work, "3-done") + archive_folders(work, "4-dropped")
     items = [item_data(work, f, n, closeout) for f in sorted(folders, key=lambda f: (f.split("/")[0], f)) for n in entries(work, f)]
-    ordering_error = open_work_data(work, items, stages)
+    ordering_error = open_work_data(work, items, stages, no_history=no_history)
     head = branch = None
     if not no_history:
         work_history(work, items)
@@ -1396,6 +2160,7 @@ def work_data(work: Path, stages: tuple[str, ...], policy: CloseoutPolicy | None
         "warnings": ([{"path": w.path, "message": w.message, "severity": "warning"} for w in warnings]
                      + [{"path": path, "message": message, "severity": "error"} for path, message in errors]),
         "format_version": version,
+        "sequence": read_sequence(work / "sequence.md", items, sequence_bytes),
         "stages": list(stages), "items": items,
         "ideas": {"count": len(ideas), "items": ideas, "last_reviewed": reviewed.isoformat() if reviewed else None,
                   "review_due": ideas_review_due(len(ideas), reviewed, reviewed_count, date.today())},
@@ -1410,9 +2175,9 @@ def unplanned_items(work: Path) -> list[Finding]:
         for name in entries(work, folder):
             rel = f"{folder}/{name}/plan.md" if (work / folder / name).is_dir() else f"{folder}/{name}"
             if (work / rel).is_file() and not re.search(r"^Planned:", read_text(work / rel), re.M):
-                missing.append(Finding(("items have no Planned: line", "run bc-plan-to-pipeline on each before it moves to 2-active/"),
+                missing.append(Finding(("items have no Planned: line", "run bc-draft-to-ready on each before it moves to 2-active/"),
                                        item_name(rel), rel,
-                                       "has no Planned: line; run bc-plan-to-pipeline on it before it moves to 2-active/"))
+                                       "has no Planned: line; run bc-draft-to-ready on it before it moves to 2-active/"))
     return missing
 
 
@@ -1749,20 +2514,28 @@ def closeout_errors(git: Git, closeout: Closeout, prefix: str, policy: CloseoutP
         for key in records:
             records[key] += step.get(key, [])
     review, gate, base_record = (latest_record(records[key]) for key in ("review", "gate", "base"))
-    review_form = STEP_RECORDS["review"][3]
+    approved_form = STEP_RECORDS["review"][3].replace("<approved | changes requested>", "approved")
     gate_form = STEP_RECORDS["gate"][3].replace("<pass | fail> <command>", f"pass {policy.full_gate}")
-    gate_hint = f"write `{gate_form}` on an indented line in the step's Notes"
+    place = "on an indented line in the step's Notes"
+    gate_hint = f"write `{gate_form}` {place}"
+    review_hint = f"write `{approved_form}` {place}, not the item header; the latest Review: must be an approval"
+    missing_gate_hint = f"{gate_hint}, not the item header"
+    # Before a base resolves the changed paths are unknown, so name the other records conditionally.
+    code_condition = "required when the item changes code paths"
+    docs_only = f"or, for a docs-only item, write `Base: <commit>` {place}, not the item header"
+    missing_gate = [] if records["gate"] else [f"{label} has no Gate: line, {code_condition}; {missing_gate_hint}"]
+    missing_review = [] if records["review"] else [f"{label} has no Review: line, {code_condition}; {review_hint}"
+                                                   + ("" if records["base"] else f"; {docs_only}")]
     malformed = [f"{label}: malformed {name}: line `{record['text']}`; "
                  + (gate_hint if key == 'gate' else f"write `{form}`")
                  for key, (name, _, fields, form) in STEP_RECORDS.items() for record in records[key] if record[fields[0]] is None]
     if malformed:
-        return malformed
+        return malformed + missing_review + missing_gate
     if review and not review.get("base"):
-        return [f"{label}: `Review: {review['text']}` has no <base>..<commit> range; write `{review_form}`"]
+        return [f"{label}: `Review: {review['text']}` has no <base>..<commit> range; {review_hint}"] + missing_gate
     base_text = review["base"] if review else base_record["commit"] if base_record else None
     if base_text is None:
-        return [f"{label} has no Review: range or Base: record to find its changes; write `{review_form}`, "
-                f"or `Base: <commit>` for a docs-only item"]
+        return [f"{label} has no Review: range or Base: record to find its changes; {review_hint}; {docs_only}"] + missing_gate
     base = git.commit(base_text)
     source = f"Review: {review['text']}" if review else f"Base: {base_record['text']}"
     if base is None:
@@ -1782,9 +2555,9 @@ def closeout_errors(git: Git, closeout: Closeout, prefix: str, policy: CloseoutP
     errors = []
     shown = ", ".join(changed[:5]) + (", …" if len(changed) > 5 else "")
     if review is None:
-        errors.append(f"{label} changes code paths ({shown}) but has no Review: line; write `{review_form}`")
+        errors.append(f"{label} changes code paths ({shown}) but has no Review: line; {review_hint}")
     if changed and gate is None:
-        errors.append(f"{label} changes code paths ({shown}) but has no Gate: line; {gate_hint}")
+        errors.append(f"{label} changes code paths ({shown}) but has no Gate: line; {missing_gate_hint}")
     if review is not None:
         line = f"`Review: {review['text']}`"
         if review["result"] != "approved":
@@ -1886,6 +2659,24 @@ def closeout_evidence(work: Path, policy: CloseoutPolicy, config_bytes: bytes) -
 
 
 def main(argv: list[str]) -> int:
+    if any(arg.startswith("--reverse") for arg in argv):
+        args = [arg for arg in argv if arg not in ("--json", "--no-history")]
+        try:
+            if (len(args) not in (2, 3) or args[0] != "--reverse" or ":" not in args[1]
+                    or blocker_names(args[1]) != [args[1]] or (len(args) == 3 and args[2].startswith("-"))):
+                raise ValueError
+        except (ValueError, StageError):
+            print("usage: --reverse project:NNN-name [--no-history] [work]", file=sys.stderr)
+            return 2
+        work = Path(args[2]) if len(args) == 3 else Path(__file__).resolve().parents[2] / "work"
+        print(json.dumps(reverse_dependencies(work, args[1], "--no-history" in argv), indent=2))
+        return 0
+    candidate = "--sequence-stdin" in argv
+    if candidate:
+        if "--json" not in argv:
+            print("--sequence-stdin requires --json", file=sys.stderr)
+            return 2
+        argv = [arg for arg in argv if arg != "--sequence-stdin"]
     check = "--check" in argv
     no_history = "--no-history" in argv
     place = "--place" in argv and not check
@@ -1899,8 +2690,9 @@ def main(argv: list[str]) -> int:
         project = work.resolve().parent
         if "--json" in argv:
             policy, _, _ = read_work_index_config(project)
-            print(json.dumps(work_data(work, read_stages(project), policy, no_history=no_history),
-                             ensure_ascii=False, indent=2))
+            raw = sys.stdin.buffer.read(MAX_SEQUENCE_BYTES + 1) if candidate else None
+            data = work_data(work, read_stages(project), policy, no_history=no_history, sequence_bytes=raw)
+            print(json.dumps(data["sequence"] if candidate else data, ensure_ascii=False, indent=2))
             return 0
         if place:
             place_owner_order(work, read_stages(project), read_kind_order(project))
