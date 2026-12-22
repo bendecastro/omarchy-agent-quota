@@ -817,12 +817,12 @@ KeyboardPanel {
             }
           }
 
-          // Centred divider: 10 px each side (card spacing 4 + 6 above, tab spacing 8 + 2 below)
-          // against 4 px between rows, so each provider reads as its own group.
+          // Provider divider: 10 px above (card spacing 4 + 6) and 15 px below (tab spacing 8 + 7),
+          // against 4 px between rows, so the divider closes a provider and the next one starts clear.
           Item {
             visible: overviewCard.index < root.enabledProviders.length - 1
             width: overviewCard.width
-            height: Style.space(6) + 1 + Style.space(2)
+            height: Style.space(6) + 1 + Style.space(7)
 
             PanelSeparator {
               y: Style.space(6)
