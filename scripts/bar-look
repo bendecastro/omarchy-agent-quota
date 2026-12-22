@@ -43,8 +43,11 @@ start=$(date +%s)
 omarchy-restart-shell >"$out/restart.log" 2>&1 || { cat "$out/restart.log" >&2; fail 'omarchy-restart-shell failed'; }
 # When the restart returns the bar holds only its first widgets for several seconds; the
 # rest arrive later with nothing logged. So wait for the strip to change, then for four
-# captures a second apart with no pixel differing by over 10%. Captures are never
-# byte-identical: the bar is translucent over the compositor's background. The first
+# captures a second apart where under 1% of pixels differ by over 10%. Captures are never
+# byte-identical: the bar is translucent over the compositor's background, which shifts a
+# few hundred pixels a second (0.1-0.9% of the strip on 2026-12-22) while widgets add
+# thousands. Only consecutive captures are compared: the owner's wallpaper rotates, so a
+# rotation between two captures only restarts the count. The first
 # capture waits a second: the restart's cover of the old screen fades for 420 ms.
 deadline=$((SECONDS + 40))
 n=1
@@ -53,6 +56,7 @@ moved=0
 sleep 1
 shot=$out/bar-01.png
 grim -g "$geometry" "$shot" || fail 'grim failed'
+pixels=$(magick identify -format '%[fx:w*h]' "$shot") || fail 'magick identify failed'
 while (( !moved || same < 3 )); do
   (( SECONDS < deadline )) || fail 'Bar did not finish drawing within 40 seconds of the restart'
   sleep 1
@@ -61,7 +65,8 @@ while (( !moved || same < 3 )); do
   shot=$(printf '%s/bar-%02d.png' "$out" "$n")
   grim -g "$geometry" "$shot" || fail 'grim failed'
   diff=$(magick compare -metric AE -fuzz 10% "$previous" "$shot" null: 2>&1) || true
-  if [[ ${diff%% *} == 0 ]]; then same=$((same + 1)); else same=0; moved=1; fi
+  diff=${diff%% *}
+  if (( ${diff%.*} * 100 < pixels )); then same=$((same + 1)); else same=0; moved=1; fi
 done
 journal=$(journalctl --user -t omarchy-shell --since "@$start" -o cat) || fail 'journalctl failed'
 errors=$(grep -F bc.agent-quota <<<"$journal" | grep -E 'TypeError|ReferenceError|Error|is not a type|Cannot' |
