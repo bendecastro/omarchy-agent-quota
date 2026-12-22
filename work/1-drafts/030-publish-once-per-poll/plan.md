@@ -1,0 +1,38 @@
+# Publish once per poll, not once per provider
+
+Why: Each 30-second poll publishes all five providers five times, so at the largest agreed size it holds up the bar for 55–66 ms against a target of 16 ms.
+Done when: A re-read of any number of providers publishes once, and a quiet-machine run records whether a poll stays within 16 ms at both sizes.
+Stage: next
+Blocked by: 029-performance-benchmark-script
+Kind: performance
+Needs owner: pause other heavy sessions for a few minutes if the final timing step finds no quiet period.
+Source: audit-performance (docs/research/2026-12-22-performance-review/report.html)
+Planned: bc-draft-to-ready 2026-12-22
+Dependencies: none new
+Planned by: claude-code · anthropic/claude-opus-5-6
+Weight: removes four of five publications per poll → collect the re-read snapshots inside the existing function and assign once; no new module.
+State model: none, the collected snapshots live only inside one synchronous `reloadUsage` call; file changes outside it keep today's path.
+Plan review: pending
+
+## Steps
+
+- [ ] Record the baseline. Blocked by: nothing. User stories covered: 3. Run `scripts/perf-look` on the commit before the change. Done when Notes hold its counts and, if a quiet period came within the default wait, its timings. If the timings say `met` for the poll at both sizes, stop: record them and move the item to work-dropped with that reason. If they say `not measured`, continue; the last step measures this commit too. Out of scope: any code change.
+- [ ] Publish once per re-read. Blocked by: Record the baseline. User stories covered: 1, 2, 4. Write the failing check in the offscreen QML harness first. Done when re-reading all five providers changes the reader's published snapshots exactly once (the check fails with five on the old code); `scripts/perf-look` counts per poll 1 `publishAll` and 5 `publish` on 1 monitor, 3 and 15 on 3 monitors; the existing re-read, history and session-toggle checks still pass; and `docs/guardrails/README.md` lists the check and its limit in the same commit. Out of scope: sharing reads between monitors, pausing closed cards, the session-window setting change, timing limits in the gate.
+- [ ] Record whether the target is met. Blocked by: Publish once per re-read. User stories covered: 3. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's result for the poll at both sizes is in `## Outcome`, met or missed. Without a quiet period, leave this step open and say so; the change stays landed. If it is missed, add one ideas line naming what remains (closed cards still recompute once per poll) and close the item with the measurement. Out of scope: further fixes.
+
+## Schedule
+| Slow step | Runs | Why that many | Batched | During the wait |
+| --- | --- | --- | --- | --- |
+| `scripts/perf-look` with timings (unknown) | 2 | baseline, then before and after together | the last run covers both commits and both sizes | none |
+| `scripts/gate` (3.5–4.9 s, 2026-12-22) | 1 | once on the integrated tree | all checks | none |
+
+## Notes
+
+- Proof (owner's answer, 2026-12-22): land on a lower work count plus passing checks; the item stays open until a quiet-machine timing shows whether the target is met.
+- Evidence: the review tried this in a scratch copy and counted 25 → 5 `publish` and 30 → 6 `Card.present` per poll on one monitor. It could not prove a time saving.
+- The `qml` gate stage is skipped where Quickshell is missing, so CI does not run the new check; the local gate does.
+- `032-read-records-once-for-all-monitors` changes the same reader and waits for this item.
+
+## Outcome
+
+Pending.
