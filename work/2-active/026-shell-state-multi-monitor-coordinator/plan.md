@@ -22,7 +22,7 @@ Held by: pi 01a29c99 since 2026-12-22 07:31 UTC
   Review: changes requested by bc-drain-reviewer 2026-12-22 (round 1: 3 Important, 1 Minor)
   Review: approved by bc-drain-reviewer 2026-12-22 (round 2: all 4 findings resolved)
   Gate: pass no code gate needed at 4de27f9 2026-12-22
-- [ ] Create the ShellState.js coordinator with unit tests (not yet wired). Blocked by: Review the state model. User stories covered: 1, 2, 3, 4, 5.
+- [x] Create the ShellState.js coordinator with unit tests (not yet wired). Blocked by: Review the state model. User stories covered: 1, 2, 3, 4, 5.
   - Add `ShellState.js` (`.pragma library`, `.import` of `SignIn.js` and `Refresh.js`) implementing § Implementation Decisions:
     - the functions and widget port; registration, host election and `becomeHost()` promotion; `tick(now)` propagating `noteTick` to every widget, then `rereadUsage()` to every non-host widget;
     - `detach(widget, now, { started, interruptedError })` in the stated order, with refresh release via `Refresh.release(…, {}, now)` plus `publishRefresh()`, save-queue copy-then-clear-then-flush, and `postSignInRefresh` transfer with the same `at`;
@@ -31,6 +31,10 @@ Held by: pi 01a29c99 since 2026-12-22 07:31 UTC
   - Leave `Refresh.js`, `RefreshState.js`, `BarWidget.qml` and existing tests unchanged, so the tree stays fully functional with `ShellState.js` unused.
 
   Done when the targeted `node --test tests/unit/ShellState.test.mjs` passes and the existing `Refresh`/`SignIn` unit tests still pass. Builders run targeted tests only; new assertions are written and watched failing before the implementation. Out of scope: `BarWidget.qml` wiring, removing `Refresh.detach`, any `SignIn.js` change.
+  Review: approved by bc-drain-reviewer 2026-12-22 (standards, round 1)
+  Review: changes requested by bc-drain-reviewer 2026-12-22 (spec, round 1: S8/S9 interrupted mark unpinned)
+  Review: approved by bc-drain-reviewer 2026-12-22 (spec, round 2)
+  Gate: pass node --test tests/unit/ShellState.test.mjs tests/unit/Refresh.test.mjs tests/unit/SignIn.test.mjs tests/unit/SettingsPopup.test.mjs at 34a9f52 2026-12-22
 - [ ] Wire BarWidget.qml to ShellState.js and retire RefreshState.js and Refresh.detach. Blocked by: Create the ShellState.js coordinator with unit tests (not yet wired). User stories covered: 1, 2, 3, 4, 5.
   - `BarWidget.qml`:
     - Import `ShellState.js` instead of `RefreshState.js` and implement the widget port.
