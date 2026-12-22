@@ -13,6 +13,7 @@ Planned by: antigravity · gemini-neon:high
 Weight: Eliminates Hover/Overview drift, duplicate /— 0% left\b/ regexes, and 5 QML regex-sliced test blocks (6 binding extractions) → deepen Card.js and structure Usage.js extraLines rather than adding a new presentation layer.
 State model: none, pure stateless transform from Usage snapshot and surface options to card/update view models; UpdateLabel's 10-second timer only supplies current now
 Plan review: research subagent (Plan Re-Reviewer Card), approved (round 3)
+Held by: antigravity driver since 2026-12-22 04:15 UTC
 
 ## Steps
 
