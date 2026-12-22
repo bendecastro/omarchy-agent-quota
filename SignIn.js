@@ -51,6 +51,167 @@ function printsPage(provider) {
   return provider === 'muse'
 }
 
+function offersPasteLink(provider) {
+  return provider === 'claude'
+}
+
+function view(state) {
+  const s = state || initial()
+  const active = s.stage !== ''
+  const ready = s.code !== '' || s.url !== '' || s.needsPaste
+  const showDownload = s.stage === 'running' && s.phase === 'get' && !s.checkingCode && !s.needsPaste
+  const showBrowser = s.stage === 'running' && (s.phase === 'signin' || s.needsPaste) && ready && !s.checkingCode
+  const busy = s.stage === 'running' && !showDownload && !showBrowser
+  const showCode = showBrowser && s.code !== ''
+  const showPaste = showBrowser && s.needsPaste
+  const showPasteLink = showBrowser && s.phase === 'signin' && offersPasteLink(s.provider) && !s.needsPaste
+  const showReopen = showBrowser && s.phase === 'signin' && s.url !== ''
+  const yielding = showBrowser && s.phase === 'signin' && (s.url !== '' || s.code !== '') && !s.needsPaste
+  const showError = s.stage === 'error'
+  const actions = []
+  if (s.stage === 'running' && s.phase === 'signin') {
+    if (showPasteLink) actions.push('paste')
+    if (showReopen) actions.push('reopen')
+  } else if (showError) {
+    actions.push('retry')
+  }
+  return {
+    active,
+    busy,
+    ready,
+    yielding,
+    showDownload,
+    showBrowser,
+    showCode,
+    showPaste,
+    showPasteLink,
+    showReopen,
+    showError,
+    actions,
+  }
+}
+
+function createSession() {
+  return { state: initial(), stopping: false, pending: null }
+}
+
+function reduce(session, event) {
+  const cur = session || createSession()
+  const state = cur.state || initial()
+  const type = event && event.type
+
+  if (type === 'start') {
+    const cmd = command(event.provider, event.reauth)
+    if (!cmd) return { session: cur, effects: [] }
+    const nextState = start(event.provider, event.reauth)
+    if (cur.stopping || event.processRunning) {
+      return {
+        session: { state: nextState, stopping: true, pending: { cmd } },
+        effects: cur.stopping ? [] : [{ type: 'stopProcess' }],
+      }
+    }
+    return {
+      session: { state: nextState, stopping: false, pending: null },
+      effects: [{ type: 'startProcess', cmd }],
+    }
+  }
+
+  if (type === 'cancel') {
+    if (cur.stopping || event.processRunning) {
+      return {
+        session: { state: initial(), stopping: true, pending: null },
+        effects: cur.stopping ? [] : [{ type: 'stopProcess' }],
+      }
+    }
+    return {
+      session: createSession(),
+      effects: [],
+    }
+  }
+
+  if (type === 'line') {
+    if (cur.stopping || state.stage !== 'running') return { session: cur, effects: [] }
+    const provider = state.provider
+    const res = parseLine(state, event.text)
+    const effects = []
+    if (res.openUrl) {
+      const cmd = openUrlCommand(res.openUrl)
+      if (cmd) effects.push({ type: 'openUrl', url: res.openUrl, cmd })
+    } else if (res.focusBrowser) {
+      effects.push({ type: 'focusBrowser', cmd: focusBrowserCommand() })
+    }
+    if (res.finished) effects.push({ type: 'finished', provider })
+    return {
+      session: { state: res.state, stopping: false, pending: null },
+      effects,
+    }
+  }
+
+  if (type === 'submitCode') {
+    if (cur.stopping || state.stage !== 'running') return { session: cur, effects: [] }
+    const trimmed = String(event.code ?? '').trim()
+    if (!event.processRunning || trimmed === '') return { session: cur, effects: [] }
+    return {
+      session: { state: submitCode(state), stopping: false, pending: null },
+      effects: [{ type: 'writeStdin', text: trimmed + '\n' }],
+    }
+  }
+
+  if (type === 'openPaste') {
+    if (cur.stopping || state.stage !== 'running') return { session: cur, effects: [] }
+    return {
+      session: {
+        state: Object.assign({}, state, { phase: 'signin', needsPaste: true, checkingCode: false }),
+        stopping: false,
+        pending: null,
+      },
+      effects: [],
+    }
+  }
+
+  if (type === 'reopenUrl') {
+    if (cur.stopping || (state.stage !== 'running' && state.stage !== 'error') || !state.url) {
+      return { session: cur, effects: [] }
+    }
+    const cmd = openUrlCommand(state.url)
+    return {
+      session: cur,
+      effects: cmd ? [{ type: 'openUrl', url: state.url, cmd }] : [],
+    }
+  }
+
+  if (type === 'clearError') {
+    if (!cur.stopping && state.stage === 'error') {
+      return { session: createSession(), effects: [] }
+    }
+    return { session: cur, effects: [] }
+  }
+
+  if (type === 'exited') {
+    if (cur.stopping) {
+      if (cur.pending) {
+        return {
+          session: { state, stopping: false, pending: null },
+          effects: [{ type: 'startProcess', cmd: cur.pending.cmd }],
+        }
+      }
+      return {
+        session: createSession(),
+        effects: [],
+      }
+    }
+    if (state.stage === 'running') {
+      return {
+        session: { state: exited(state, event.fallbackError), stopping: false, pending: null },
+        effects: [],
+      }
+    }
+    return { session: cur, effects: [] }
+  }
+
+  return { session: cur, effects: [] }
+}
+
 function start(provider, reauth) {
   return Object.assign(initial(), {
     provider,
