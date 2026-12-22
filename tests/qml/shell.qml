@@ -2,6 +2,7 @@ import "Settings.js" as Settings
 import QtQuick
 import QtTest
 import Quickshell
+import Quickshell.Io
 
 SettingsPopup {
   id: panel
@@ -47,7 +48,8 @@ SettingsPopup {
         if (switchedTab !== "settings") throw new Error("emptySettings Enter did not open settings: " + switchedTab)
         events.keyClickChar("k", 0, 0)
         expect("header", "settings")
-        console.log("PASS SettingsPopup keyboard navigation")
+        testFileChangeAfterFailedReload()
+        return
       } catch (error) {
         console.error(error, error.stack)
       }
@@ -99,10 +101,18 @@ SettingsPopup {
   }
 
   readonly property var fileHistory: ({})
+  property int publications: 0
   readonly property RecordsReader fileReader: RecordsReader {
+    onSnapshotsChanged: {
+      panel.publications++
+      if (snapshots.codex?.limitsFetchedAt !== 5678) return
+      console.log("PASS SettingsPopup keyboard navigation")
+      Qt.quit()
+    }
     usageDir: Quickshell.env("USAGE_DIR")
     paceHistory: panel.fileHistory
   }
+  readonly property FileView codexRecord: FileView { path: Quickshell.env("USAGE_DIR") + "codex.json" }
 
   readonly property ProviderItem pill: ProviderItem {
     parent: panel.focusTarget
@@ -165,14 +175,24 @@ SettingsPopup {
       throw new Error("onlyAgent agy filter failed")
     if (Object.keys(fileReader.reloadUsage(["gemini", "codex"], "grok")).length !== 0)
       throw new Error("onlyAgent disabled provider should return empty")
-    for (let mask = 0; mask < (1 << providers.length); mask++) {
+    for (let mask = (1 << providers.length) - 1; mask >= 0; mask--) {
       const enabled = providers.filter((_, i) => mask & (1 << i))
       const expectedAgents = enabled.map(agentFor)
       for (const only of ["", ...allAgents]) {
         const expected = only ? expectedAgents.filter(agent => agent === only) : expectedAgents
-        const actual = Object.keys(fileReader.reloadUsage(enabled, only))
+        const before = fileReader.snapshots
+        publications = 0
+        const records = fileReader.reloadUsage(enabled, only)
+        const actual = Object.keys(records)
         if (JSON.stringify(actual) !== JSON.stringify(expected))
           throw new Error("reloadUsage mismatch for " + enabled + " / " + only + ": " + actual)
+        if (publications !== (expected.length ? 1 : 0))
+          throw new Error("re-reading [" + expected + "] published " + publications + " times")
+        for (const provider of providers) {
+          const agent = agentFor(provider)
+          if (fileReader.snapshots[provider] !== (expected.includes(agent) ? records[agent] : before[provider]))
+            throw new Error("re-reading [" + expected + "] left the wrong snapshot for " + provider)
+        }
       }
     }
     // Verify monitorSession toggle reloads real cached file content.
@@ -189,6 +209,15 @@ SettingsPopup {
     const remonitored = fileReader.snapshots.codex
     if (!remonitored.stale || JSON.stringify(remonitored.windows.map(w => w.kind)) !== JSON.stringify(["session", "weekly"]))
       throw new Error("expected monitorSession=true toggle to reload codex: " + JSON.stringify(remonitored))
+  }
+
+  // Ends the run: the file change must publish even though the re-read before it threw.
+  function testFileChangeAfterFailedReload() {
+    let failed = false
+    try { fileReader.reloadUsage(["codex", "unknown"], "") } catch (error) { failed = true }
+    if (!failed) throw new Error("re-reading an unknown provider should throw")
+    console.log("Waiting for a changed codex.json to publish")
+    codexRecord.setText('{"limitsFetchedAt":5678}')
   }
 
   function expect(row, action) {

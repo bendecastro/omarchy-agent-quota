@@ -13,13 +13,17 @@ Planned by: claude-code · anthropic/claude-opus-5-6
 Weight: removes four of five publications per poll → collect the re-read snapshots inside the existing function and assign once; no new module.
 State model: none, the collected snapshots live only inside one synchronous `reloadUsage` call; file changes outside it keep today's path.
 Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
+Built by: claude-code · claude-opus-5-6:low
+Reviewed by: claude-code · claude-opus-5-6:high
 Held by: claude-code 63f85044 since 2026-12-22 15:20 +00:00
 
 ## Steps
 
 - [x] Record the baseline. Blocked by: nothing. User stories covered: 3. Run `scripts/perf-look` on the commit before the change. Done when Notes hold its counts and, if a quiet period came within the default wait, its timings. If the timings say `met` for the poll at both sizes, stop: record them and move the item to work-dropped with that reason. If they say `not measured`, continue; the last step measures this commit too. Out of scope: any code change.
   Gate: pass `scripts/perf-look` counts at 41aeef3 2026-12-22
-- [ ] Publish once per re-read. Blocked by: Record the baseline. User stories covered: 1, 2, 4. Write the failing check in the offscreen QML harness first. Done when re-reading all five providers changes the reader's published snapshots exactly once (the check fails with five on the old code); `scripts/perf-look` counts per poll 1 `publishAll` and 5 `publish` on 1 monitor, 3 and 15 on 3 monitors; the existing re-read, history and session-toggle checks still pass; and `docs/guardrails/README.md` lists the check and its limit in the same commit. Out of scope: sharing reads between monitors, pausing closed cards, the session-window setting change, timing limits in the gate.
+- [x] Publish once per re-read. Blocked by: Record the baseline. User stories covered: 1, 2, 4. Write the failing check in the offscreen QML harness first. Done when re-reading all five providers changes the reader's published snapshots exactly once (the check fails with five on the old code); `scripts/perf-look` counts per poll 1 `publishAll` and 5 `publish` on 1 monitor, 3 and 15 on 3 monitors; the existing re-read, history and session-toggle checks still pass; and `docs/guardrails/README.md` lists the check and its limit in the same commit. Out of scope: sharing reads between monitors, pausing closed cards, the session-window setting change, timing limits in the gate.
+  Review: approved by reviewer (tier-1) 2026-12-22
+  Gate: pass targeted checks (`node --test tests/unit/`, `scripts/qml-test`, `scripts/perf-look --wait 0`) at 2547bdd plus the reviewed diff 2026-12-22
 - [ ] Record whether the target is met. Blocked by: Publish once per re-read. User stories covered: 3. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's result for the poll at both sizes is in `## Outcome`, met or missed. Without a quiet period, leave this step open and say so; the change stays landed. If it is missed, add one ideas line naming what remains (closed cards still recompute once per poll) and close the item with the measurement. Out of scope: further fixes.
 
 ## Schedule

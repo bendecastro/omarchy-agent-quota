@@ -10,6 +10,8 @@ Instantiator {
   property var snapshots: ({})
   property var paceHistory: ({})
   property bool monitorSession: true
+  // Set only while reloadUsage runs, so a re-read publishes once.
+  property var collectedSnapshots: null
 
   model: Settings.supportedProviders
   delegate: FileView {
@@ -27,20 +29,27 @@ Instantiator {
   }
 
   function readUsage(provider, text) {
-    const next = Object.assign({}, snapshots)
+    const next = collectedSnapshots || Object.assign({}, snapshots)
     next[provider] = Usage.snapshotFromText(provider, text, Date.now(), paceHistory, monitorSession)
-    snapshots = next
+    if (!collectedSnapshots) snapshots = next
   }
 
   function reloadUsage(enabled, onlyAgent) {
     const records = {}
-    for (const provider of enabled) {
-      const agent = Usage.agentId(provider)
-      if (onlyAgent && agent !== onlyAgent) continue
-      const file = objectAt(Settings.supportedProviders.indexOf(provider))
-      file.reload()
-      file.text() // Finish the blocking read and deliver loaded/loadFailed before sampling.
-      records[agent] = snapshots[provider] || Usage.snapshot(provider, null, Date.now())
+    const collected = {}
+    collectedSnapshots = collected
+    try {
+      for (const provider of enabled) {
+        const agent = Usage.agentId(provider)
+        if (onlyAgent && agent !== onlyAgent) continue
+        const file = objectAt(Settings.supportedProviders.indexOf(provider))
+        file.reload()
+        file.text() // Finish the blocking read and deliver loaded/loadFailed before sampling.
+        records[agent] = collected[provider] || snapshots[provider] || Usage.snapshot(provider, null, Date.now())
+      }
+    } finally {
+      collectedSnapshots = null
+      if (Object.keys(collected).length) snapshots = Object.assign({}, snapshots, collected)
     }
     return records
   }

@@ -51,4 +51,7 @@ Use the cheapest kind that reliably catches the problem.
 
 <!-- One line per check: file, what it rejects or measures, the target or budget it enforces. -->
 
-(none yet)
+- `tests/qml/shell.qml` (dynamic, about 1.3 s; run by `scripts/qml-test` on every gate, skipped where Quickshell is
+  missing, as in CI): one `reloadUsage` call changes the records reader's `snapshots` at most once, and not at
+  all when it reads no record. Agent's choice. Source: the
+  [performance review](../research/2026-12-22-performance-review/report.html), where one poll published five times.
