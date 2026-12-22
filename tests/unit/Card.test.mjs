@@ -68,6 +68,7 @@ test('Fable sits under Weekly with its percentage only, sharing the weekly reset
   const [week, fab] = hover
   assert.equal(week.resetText, '')
   assert.equal(week.resetAtText, '')
+  assert.equal(week.joinNext, true)
   assert.equal(fab.leftText, '74%')
   assert.equal(fab.resetPrefix, 'Resets in ')
   assert.equal(fab.resetText, '6d17h')
@@ -81,11 +82,13 @@ test('Fable sits under Weekly with its percentage only, sharing the weekly reset
   const overview = presentRows({ windows: [fableWeek], fable }, true)
   assert.equal(overview[0].resetText, '6d17h')
   assert.equal(overview[1].resetText, '6d17h')
-  assert.equal(overview[1].resetOpacity, 0)
+  assert.equal(overview[1].resetOpacity, overview[0].resetOpacity)
+  assert.equal(overview[0].joinNext, undefined)
 
   const ownReset = presentRows({ windows: [fableWeek], fable: { ...fable, left: 0, color: 'urgent', resetText: '2h', resetAtText: '14:00' } }, false)
   assert.equal(ownReset[0].resetText, '6d17h')
   assert.equal(ownReset[1].resetText, '2h')
+  assert.equal(ownReset[0].joinNext, undefined)
   assert.equal(ownReset[1].percentColorRole, 'urgent')
   assert.equal(presentRows({ windows: [], fable }, false)[0].paceVisible, false)
 

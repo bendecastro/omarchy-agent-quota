@@ -187,9 +187,10 @@ function present(snapshot, options) {
       blocked: false,
       dimmed: degraded,
     })
-    if (shared && overview) fableRow.resetOpacity = 0
     const at = weekIndex >= 0 ? weekIndex + 1 : rows.length
-    if (shared && !overview) rows[weekIndex] = Object.assign({}, rows[weekIndex], { resetText: '', resetAtText: '' })
+    // Hover: Weekly and Fable share one reset line, drawn under Fable, and sit together like one
+    // window. Overview repeats Fable's own `(…)` so its columns line up.
+    if (shared && !overview) rows[weekIndex] = Object.assign({}, rows[weekIndex], { resetText: '', resetAtText: '', joinNext: true })
     rows.splice(at, 0, fableRow)
   }
 

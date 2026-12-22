@@ -98,6 +98,8 @@ PopupCard {
         required property int index
         required property var modelData
         width: column.width
+        // A row joined to the next (Weekly above Fable) sits as close to it as to its own reset line.
+        height: winCard.modelData.joinNext ? implicitHeight - column.spacing + spacing : implicitHeight
         spacing: 2
         opacity: winCard.modelData.dimmed ? 0.6 : 1.0
 
@@ -190,7 +192,7 @@ PopupCard {
         }
 
         Item {
-          visible: winCard.index < root.card.rows.length - 1
+          visible: !winCard.modelData.joinNext && winCard.index < root.card.rows.length - 1
           width: winCard.width
           height: 2
         }
