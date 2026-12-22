@@ -8,6 +8,7 @@ import "Labels.js" as Labels
 SettingsPopup {
   id: panel
   open: true
+  framed: true
   activeTab: "overview"
   palette: themeColors.palette
   readonly property ThemeColors themeColors: ThemeColors {}

@@ -6,15 +6,14 @@ if ! qs=$(command -v qs) || [[ ! -d $shell/Ui || ! -d $shell/Commons || ! -d $sh
   exit 1
 fi
 cd "$(dirname "$0")/.."
+source scripts/lib/qml-sandbox.sh
 cache=${XDG_CACHE_HOME:-$HOME/.cache}
 mkdir -p "$cache"
 out=$(mktemp -d "$cache/quota-hover.XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
 tmp=$out/sandbox
-mkdir "$tmp"
-ln -s "$shell"/{Commons,Ui,services} "$PWD/assets" "$tmp/"
-cp HoverCard.qml Visibility.js Card.js ProviderHeader.qml Pace.js PaceGauge.qml Usage.js UpdateLabel.qml tests/qml/hover/shell.qml "$tmp/"
-{ printf 'const labels = '; cat i18n/en.json; } > "$tmp/Labels.js"
+stage_qml_sandbox --labels "$tmp"
+cp tests/qml/hover/shell.qml "$tmp/"
 timeout 6 env -i LANG=C.UTF-8 HOVER_OUTPUT="$out" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   "$qs" -p "$tmp/shell.qml" >"$tmp/log" 2>&1 || { cat "$tmp/log" >&2; exit 1; }
 for name in shortcut credits stale stale-cooked nudge hoarding mild severe cooked weekly-cooked weekly-low session-cooked-hoarding pinned; do

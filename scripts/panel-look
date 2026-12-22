@@ -11,24 +11,14 @@ if [[ "${1:-}" == "--theme-dir" ]]; then
   shift 2
 fi
 cd "$(dirname "$0")/.."
+source scripts/lib/qml-sandbox.sh
 cache=${XDG_CACHE_HOME:-$HOME/.cache}
 mkdir -p "$cache"
 out=$(mktemp -d "$cache/quota-panel.XXXXXXXX")
 trap 'rm -rf "$out"' EXIT
 tmp=$out/sandbox
-mkdir "$tmp"
-ln -s "$shell"/{Commons,Ui,services} "$PWD/assets" "$tmp/"
-cp Shortcut.js SignIn.js Settings.js RecordsReader.qml Visibility.js Card.js ProviderHeader.qml PanelCursor.js Pace.js PaceGauge.qml ThemeColors.qml Usage.js UpdateLabel.qml ProviderItem.qml BarClickTarget.qml PillPress.js tests/qml/panel-look/*.qml "$tmp/"
-sed 's/^KeyboardPanel {/OffscreenPanel {/' SettingsPopup.qml > "$tmp/SettingsPopup.qml"
-grep -q '^OffscreenPanel {' "$tmp/SettingsPopup.qml" || { echo 'Cannot replace KeyboardPanel surface' >&2; exit 1; }
-{ printf 'const labels = '; cat i18n/en.json; } > "$tmp/Labels.js"
-mkdir -p "$tmp/.local/state/omarchy/current/theme"
-if [[ -f "$theme_dir/colors.toml" ]]; then
-  cp "$theme_dir/colors.toml" "$tmp/.local/state/omarchy/current/theme/colors.toml"
-fi
-if [[ -f "$theme_dir/shell.toml" ]]; then
-  cp "$theme_dir/shell.toml" "$tmp/.local/state/omarchy/current/theme/shell.toml"
-fi
+stage_qml_sandbox --rewrite-panel --labels --theme-dir "$theme_dir" "$tmp"
+cp tests/qml/panel-look/*.qml "$tmp/"
 timeout 10 env -i LANG=C.UTF-8 PANEL_OUTPUT="$out" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   "$qs" -p "$tmp/shell.qml" >"$tmp/log" 2>&1 || { cat "$tmp/log" >&2; exit 1; }
