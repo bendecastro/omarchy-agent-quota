@@ -52,31 +52,35 @@ test('watch all records but reload only enabled agents for refresh, including Ge
 test('every mode combination keeps Off out of Overview and hidden Auto out of the bar count', () => {
   const Settings = load('Settings.js')
   const Usage = load('Usage.js')
-  const widget = load('BarWidget.qml', { Settings, Usage, graceUntil: 0, refreshHistory: {}, Visibility: load('Visibility.js'), RefreshState: { lastFreshAutoNeeded: {} } })
+  const Visibility = load('Visibility.js')
+  const now = Date.now()
+  const countShown = snapshots => Object.values(snapshots).filter(snapshot => snapshot.shownOnBar).length
   const ids = Settings.supportedProviders
   for (let mask = 0; mask < 3 ** ids.length; mask++) {
     const mode = id => Math.floor(mask / 3 ** ids.indexOf(id)) % 3
     const providers = ids.filter(id => mode(id) !== 0)
     const autoProviders = ids.filter(id => mode(id) === 1)
     const preferences = Settings.read({ providers, autoProviders })
-    const snapshots = widget.overviewSnapshots(preferences, {})
+    const records = Object.fromEntries(providers.map(provider => [provider, Usage.snapshot(provider, null, now)]))
+    const snapshots = Visibility.publishAll(preferences, records, { refreshHistory: {}, graceUntil: 0, memory: {}, agentId: Usage.agentId }, now)
     assert.deepEqual(Object.keys(snapshots), [...providers])
-    assert.equal(widget.countShown(snapshots), ids.filter(id => mode(id) === 2).length)
+    assert.equal(countShown(snapshots), ids.filter(id => mode(id) === 2).length)
     for (const id of providers) assert.equal(snapshots[id].shownOnBar, mode(id) === 2)
   }
 })
 
 test('an unchanged failed refresh shows ? on Auto after two failures (or at 0% left) until a newer reading arrives', () => {
   const Usage = load('Usage.js')
+  const Visibility = load('Visibility.js')
   const now = Date.now()
   const settings = load('Settings.js').read({ providers: ['codex'], autoProviders: ['codex'] })
   const limits = percent => [{ label: 'Weekly', percent, resetsAt: new Date(now + 84 * 3600000).toISOString() }]
   for (const [failures, percent, expectQuestion] of [[1, .5, false], [2, .5, true], [1, 1, true]]) {
     const refreshHistory = { codex: { failed: true, failures, fetchedAt: now - 1000 } }
-    const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js'), RefreshState: { lastFreshAutoNeeded: {} } })
+    const memory = {}
     for (const limitsFetchedAt of [now - 1000, now]) {
       const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits: limits(percent), limitsFetchedAt }, now)
-      const snap = widget.pillSnapshot('codex', settings, { codex })
+      const snap = Visibility.publish('codex', codex, settings, { refreshHistory, graceUntil: 0, memory, agentId: Usage.agentId }, now)
       const expected = expectQuestion && limitsFetchedAt !== now
       assert.equal(snap.pillLayout.question, expected, JSON.stringify({ failures, percent, sameFetch: limitsFetchedAt !== now }))
       assert.equal(snap.shownOnBar, expected || (percent === 1))
@@ -91,29 +95,33 @@ test('an unchanged failed refresh shows ? on Auto after two failures (or at 0% l
 
 test('a calm fresh reading lets its stale successor stay off the bar until a second failure', () => {
   const Usage = load('Usage.js')
+  const Visibility = load('Visibility.js')
   const now = Date.now()
   const refreshHistory = {}
-  const RefreshState = { lastFreshAutoNeeded: {} }
-  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js'), RefreshState })
+  const memory = {}
   const settings = load('Settings.js').read({ providers: ['codex'], autoProviders: ['codex'] })
   const limits = fiveHourMinutes => [
     { label: '5-hour', percent: 0, resetsAt: new Date(now + fiveHourMinutes * 60000).toISOString() },
     { label: 'Weekly', percent: .5, resetsAt: new Date(now + 84 * 3600000).toISOString() },
   ]
-  const read = (fiveHourMinutes, limitsFetchedAt) =>
-    widget.pillSnapshot('codex', settings, { codex: Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits: limits(fiveHourMinutes), limitsFetchedAt }, now) })
+  const read = (fiveHourMinutes, limitsFetchedAt) => Visibility.publish(
+    'codex',
+    Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits: limits(fiveHourMinutes), limitsFetchedAt }, now),
+    settings,
+    { refreshHistory, graceUntil: 0, memory, agentId: Usage.agentId },
+    now,
+  )
   const expired = read(-1, now - 600000)
   assert.equal(expired.stale, true)
   assert.equal(expired.shownOnBar, true)
-  assert.equal(RefreshState.lastFreshAutoNeeded.codex, undefined)
   refreshHistory.codex = { failed: true, failures: 2, fetchedAt: now - 300000 }
   const failed = read(120, now - 300000)
   assert.equal(failed.failed, true)
-  assert.equal(RefreshState.lastFreshAutoNeeded.codex, undefined)
+  // Failed refresh must not remember the calm reading as fresh.
   delete refreshHistory.codex
+  assert.equal(read(-1, now - 600000).shownOnBar, true)
   const calm = read(120, now - 300000)
   assert.equal(calm.shownOnBar, false)
-  assert.equal(RefreshState.lastFreshAutoNeeded.codex, false)
   assert.equal(read(-1, now - 600000).shownOnBar, false)
   refreshHistory.codex = { failed: true, failures: 1, fetchedAt: now - 600000 }
   assert.equal(read(-1, now - 600000).shownOnBar, false)
@@ -123,20 +131,20 @@ test('a calm fresh reading lets its stale successor stay off the bar until a sec
 
 test('failed refresh keeps the hover windows on Auto and leaves On gauges unchanged', () => {
   const Usage = load('Usage.js')
+  const Visibility = load('Visibility.js')
   const now = Date.now()
   const refreshHistory = { codex: { failed: true, fetchedAt: now } }
-  const widget = load('BarWidget.qml', { Usage, graceUntil: 0, refreshHistory, Visibility: load('Visibility.js'), RefreshState: { lastFreshAutoNeeded: {} } })
   const limits = ['5h window', 'Weekly'].map(label => ({ label, percent: .5, resetsAt: new Date(now + 3600000).toISOString() }))
   const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt: now }, now)
   const settings = load('Settings.js').read({ providers: ['codex'] })
-  const snapshot = widget.pillSnapshot('codex', settings, { codex })
+  const snapshot = Visibility.publish('codex', codex, settings, { refreshHistory, graceUntil: 0, memory: {}, agentId: Usage.agentId }, now)
   const hover = readFileSync(new URL('../../HoverCard.qml', import.meta.url), 'utf8')
   const windows = vm.runInNewContext(hover.match(/property var cardWindows: (.*)/)[1], { snapshot })
   assert.equal(windows.length, 2)
   assert.equal(snapshot.failed, true)
   assert.equal(snapshot.error, false)
   assert.equal(snapshot.limitsFetchedAt, now)
-  const on = widget.pillSnapshot('codex', { ...settings, autoProviders: [] }, { codex })
+  const on = Visibility.publish('codex', codex, { ...settings, autoProviders: [] }, { refreshHistory, graceUntil: 0, memory: {}, agentId: Usage.agentId }, now)
   assert.ok(on.failed && !on.error && on.pillLayout.showSessionPace && on.pillLayout.showWeeklyPace)
   assert.equal(on.sessionPace, codex.sessionPace)
   assert.equal(on.weeklyPace, codex.weeklyPace)
@@ -239,7 +247,7 @@ test('either Codex window can drive the gauge without changing the other row', (
   }
 })
 
-test('pillSnapshot holds a visible Auto pill during the 90s post-reset grace until refresh lands or fails', () => {
+test('publish holds a visible Auto pill during the 90s post-reset grace until refresh lands or fails', () => {
   const Usage = load('Usage.js')
   const Visibility = load('Visibility.js')
   const baseNow = Date.UTC(2026, 11, 21, 20, 50, 0)
@@ -248,12 +256,9 @@ test('pillSnapshot holds a visible Auto pill during the 90s post-reset grace unt
   const weekReset = baseNow + 5 * 86400000
   let currentNow = baseNow
   const refreshHistory = {}
-  const RefreshState = { lastFreshAutoNeeded: {}, lastFreshSnapshot: {} }
+  const memory = {}
   const settings = load('Settings.js').read({ providers: ['gemini'], autoProviders: ['gemini'] })
-  const widget = load('BarWidget.qml', {
-    Usage, Visibility, RefreshState, refreshHistory, graceUntil: 0,
-    Date: { now: () => currentNow },
-  })
+  const publish = reading => Visibility.publish('gemini', reading, settings, { refreshHistory, graceUntil: 0, memory, agentId: Usage.agentId }, currentNow)
   const makeRecord = (sessionReset, fetched, sessionUsed = 0.21, weekUsed = 0.16) =>
     Usage.snapshot('gemini', {
       schemaVersion: 1, ready: true, limitsFetchedAt: fetched,
@@ -264,35 +269,36 @@ test('pillSnapshot holds a visible Auto pill during the 90s post-reset grace unt
     }, currentNow)
 
   // Before reset: fresh reading is shown (nudge) and cached.
-  const before = widget.pillSnapshot('gemini', settings, { gemini: makeRecord(resetsAt, fetchedAt) })
+  const before = publish(makeRecord(resetsAt, fetchedAt))
   assert.equal(before.pillLayout.question, false)
   assert.equal(before.shownOnBar, true)
   assert.equal(before.pillLayout.showSessionPace, true)
-  assert.equal(RefreshState.lastFreshSnapshot.gemini.limitsFetchedAt, fetchedAt)
+  assert.equal(before.limitsFetchedAt, fetchedAt)
 
   // 30s after reset: within 90s grace and no failed refresh -> holds the fresh pill, no ?.
   currentNow = resetsAt + 30000
-  const held = widget.pillSnapshot('gemini', settings, { gemini: makeRecord(resetsAt, fetchedAt) })
+  const held = publish(makeRecord(resetsAt, fetchedAt))
   assert.equal(held.pillLayout.question, false)
   assert.equal(held.shownOnBar, true)
   assert.equal(held.pillLayout.showSessionPace, true)
+  assert.equal(held.limitsFetchedAt, fetchedAt)
 
   // If a post-reset refresh fails (at >= expiredAt), grace ends and ? shows immediately.
   refreshHistory.agy = { at: resetsAt + 35000, failed: true, failures: 1, fetchedAt, delay: 300000 }
-  const failed = widget.pillSnapshot('gemini', settings, { gemini: makeRecord(resetsAt, fetchedAt) })
+  const failed = publish(makeRecord(resetsAt, fetchedAt))
   assert.equal(failed.pillLayout.question, true)
   assert.equal(failed.shownOnBar, true)
 
   // Clear history and advance past 90s grace -> ? shows.
   delete refreshHistory.agy
   currentNow = resetsAt + 90000
-  const timedOut = widget.pillSnapshot('gemini', settings, { gemini: makeRecord(resetsAt, fetchedAt) })
+  const timedOut = publish(makeRecord(resetsAt, fetchedAt))
   assert.equal(timedOut.pillLayout.question, true)
   assert.equal(timedOut.shownOnBar, true)
 
   // Fresh post-reset reading arrives (calm, future reset) -> updates immediately.
   const freshSnap = makeRecord(resetsAt + 5 * 3600000, currentNow, 0, 0.25)
-  const recovered = widget.pillSnapshot('gemini', settings, { gemini: freshSnap })
+  const recovered = publish(freshSnap)
   assert.equal(recovered.pillLayout.question, false)
   assert.equal(recovered.shownOnBar, false)
 })

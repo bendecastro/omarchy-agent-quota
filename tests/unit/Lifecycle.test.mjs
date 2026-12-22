@@ -20,18 +20,18 @@ function harness(startNow) {
   const Card = load('Card.js')
   const Settings = load('Settings.js')
   const state = { history: {}, running: false, feedback: {} }
-  const RefreshState = { lastFreshAutoNeeded: {}, lastFreshSnapshot: {} }
+  const visibilityMemory = {}
   const paceHistory = {}
-  const widget = load('BarWidget.qml', {
-    Usage, Visibility, Card, RefreshState,
-    refreshHistory: state.history, graceUntil: 0,
-    Date: { now: () => currentNow },
-  })
-  const setNow = t => { currentNow = t; widget.refreshHistory = state.history }
+  const setNow = t => { currentNow = t }
   const snapFrom = (provider, record) => Usage.snapshot(provider, record, currentNow, paceHistory, true)
+  const publish = (provider, reading, settings) => Visibility.publish(
+    provider, reading, settings,
+    { refreshHistory: state.history, graceUntil: 0, memory: visibilityMemory, agentId: Usage.agentId },
+    currentNow,
+  )
   const tick = (provider, settings, record) => {
     const reading = snapFrom(provider, record)
-    const pill = widget.pillSnapshot(provider, settings, { [provider]: reading })
+    const pill = publish(provider, reading, settings)
     const agent = Usage.agentId(provider)
     const cmd = Refresh.claim(state, { [agent]: reading }, currentNow, false)
     return { reading, pill, cmd, agent }
@@ -40,9 +40,8 @@ function harness(startNow) {
     const before = { [cmd[2]]: snapFrom(cmd[2] === 'agy' ? 'gemini' : cmd[2], beforeRec) }
     const after = { [cmd[2]]: snapFrom(cmd[2] === 'agy' ? 'gemini' : cmd[2], afterRec) }
     Refresh.release(state, cmd, before, after, currentNow)
-    widget.refreshHistory = state.history
   }
-  return { Usage, Refresh, Visibility, Card, Settings, state, RefreshState, widget, setNow, snapFrom, tick, finish }
+  return { Usage, Refresh, Visibility, Card, Settings, state, visibilityMemory, setNow, snapFrom, publish, tick, finish }
 }
 
 test('multi-tick reset crossover waits 10s settle buffer then transitions without ? flash', () => {
@@ -237,8 +236,7 @@ test('pinned (On) provider surfaces failed: true for Hover/Overview while keepin
   }
   const reading = h.snapFrom('codex', rec)
   h.state.history.codex = { at: base + 1000, failed: true, failures: 1, fetchedAt: base, delay: 300000 }
-  h.widget.refreshHistory = h.state.history
-  const pill = h.widget.pillSnapshot('codex', settings, { codex: reading })
+  const pill = h.publish('codex', reading, settings)
   assert.equal(pill.failed, true)
   assert.equal(pill.pillLayout.question, false)
   assert.equal(pill.pillLayout.showSessionPace, true)
@@ -294,10 +292,9 @@ test('exhaustive cross-window state matrix enforces signal, degraded card, and c
       h.state.history.claude = {
         at: base + 1000, failed: true, failures: health === 'failed-1' ? 1 : 2, fetchedAt: base, delay: 300000,
       }
-      h.widget.refreshHistory = h.state.history
     }
     const reading = h.snapFrom('claude', rec)
-    const snap = h.widget.pillSnapshot('claude', settings, { claude: reading })
+    const snap = h.publish('claude', reading, settings)
     const [sWin, wWin] = snap.windows
     const label = `${s.name}/${w.name}/${isAuto ? 'auto' : 'on'}/${health}`
 

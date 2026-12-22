@@ -55,6 +55,7 @@ function calmStale(snapshot, settings, now, lastFreshAutoNeeded, refreshFailures
 function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, refreshFailures) {
   const failures = typeof refreshFailures === 'number' ? refreshFailures : (refreshFailures || snapshot.failed ? 2 : 0)
   const age = now - snapshot.limitsFetchedAt
+  const labelRole = (snapshot.setup || snapshot.reauth || snapshot.error || snapshot.stale) ? 'urgent' : ''
   const failedQuestion = !!snapshot.failed
     && (failures >= 2 || hasZeroLeft(snapshot) || !(age >= 0 && age < staleLimit(snapshot, settings)))
   const question = !!(settings.autoMode && (snapshot.stale || failedQuestion || snapshot.error))
@@ -63,7 +64,7 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
       || (now >= graceUntil && !calmStale(snapshot, settings, now, lastFreshAutoNeeded, failures))
     return { question, shown, reason: snapshot.error ? 'error' : failedQuestion ? 'failed' : 'stale', driver: snapshot.windows[0],
       autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
-      showWeeklyPace: false }
+      showWeeklyPace: false, labelRole }
   }
   const sessions = []
   const weekly = []
@@ -98,9 +99,62 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
   const shown = !settings.autoMode || (!snapshot.setup && autoNeeded)
   const showSessionPace = sessions.length > 0 && snapshot.sessionPace !== null
   const showWeeklyPace = weekly.length > 0 && snapshot.weeklyPace !== null
-  return { question, reason, driver, sessions, weekly, autoNeeded, shown, showSessionPace, showWeeklyPace }
+  return { question, reason, driver, sessions, weekly, autoNeeded, shown, showSessionPace, showWeeklyPace, labelRole }
 }
 
 function enabled(mode, urgent) {
   return mode === 'on' || (mode === 'auto' && urgent)
+}
+
+function ensureMemory(memory) {
+  if (!memory.autoNeeded) memory.autoNeeded = {}
+  if (!memory.snapshots) memory.snapshots = {}
+  return memory
+}
+
+function clearProvider(memory, provider) {
+  if (!memory || !provider) return
+  if (memory.autoNeeded) delete memory.autoNeeded[provider]
+  if (memory.snapshots) delete memory.snapshots[provider]
+}
+
+function publish(provider, reading, settings, state, now) {
+  const pubState = state || {}
+  const refreshHistory = pubState.refreshHistory || {}
+  const graceUntil = pubState.graceUntil ?? 0
+  const agentId = pubState.agentId || (p => p)
+  const memory = ensureMemory(pubState.memory || {})
+  const last = refreshHistory[agentId(provider)]
+  const autoMode = settings.autoMode !== undefined
+    ? !!settings.autoMode
+    : Array.isArray(settings.autoProviders) && settings.autoProviders.includes(provider)
+  const layoutSettings = Object.assign({}, settings, { autoMode })
+  if (!reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
+    memory.snapshots[provider] = reading
+  }
+  const cachedFresh = memory.snapshots[provider]
+  const effective = holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
+  const sameFetch = !!last?.failed && last.fetchedAt === effective.limitsFetchedAt
+  const failed = sameFetch && !effective.error && !effective.stale && !effective.setup && !effective.idle
+  const failures = sameFetch ? (last.failures ?? 2) : 0
+  const usage = Object.assign({}, effective, { failed })
+  const pillLayout = layout(usage, layoutSettings, now, graceUntil, memory.autoNeeded[provider], failures)
+  if (effective === reading) {
+    rememberFresh(memory.autoNeeded, provider, usage, pillLayout)
+  }
+  const published = pillLayout.question && usage.failed
+    ? Object.assign({}, usage, { sessionPace: null, weeklyPace: null })
+    : usage
+  return Object.assign({}, published, { pillLayout, shownOnBar: pillLayout.shown })
+}
+
+function publishAll(settings, records, state, now) {
+  const base = state || {}
+  const sharedState = base.memory ? base : Object.assign({}, base, { memory: {} })
+  const snapshots = {}
+  const providers = settings && Array.isArray(settings.providers) ? settings.providers : []
+  for (const provider of providers) {
+    snapshots[provider] = publish(provider, records[provider], settings, sharedState, now)
+  }
+  return snapshots
 }

@@ -327,53 +327,357 @@ test('a single failed refresh keeps a visible non-Cooked Auto provider on its no
   assert.equal(second.reason, 'failed')
 })
 
-test('only a reading that is not stale, failed or error updates the remembered Auto need', () => {
-  for (const state of [{}, { stale: true }, { failed: true }, { error: 'x' }])
-  for (const autoNeeded of [true, false]) {
-    const memory = { codex: 'before' }
-    Visibility.rememberFresh(memory, 'codex', state, { autoNeeded })
-    assert.equal(memory.codex, Object.keys(state).length ? 'before' : autoNeeded, JSON.stringify(state))
+test('publish updates remembered Auto need only on non-stale, non-failed, non-error effective readings', () => {
+  const fetchedAt = now - 5 * 60000
+  const calmFresh = {
+    provider: 'codex', stale: false, error: false, setup: false, idle: false, reauth: false,
+    limitsFetchedAt: fetchedAt, sessionPace: pace(0), weeklyPace: pace(0),
+    windows: [{ kind: 'session', index: 0, left: 60 }, { kind: 'weekly', index: 0, left: 60 }],
   }
+  const urgentFresh = { ...deficit, provider: 'codex', stale: false, error: false, setup: false, idle: false, reauth: false, limitsFetchedAt: fetchedAt }
+  const calmStale = { ...calmFresh, stale: true, limitsStale: true, limitsFetchedAt: fetchedAt - 1000 }
+
+  for (const [label, seed] of [['calm', calmFresh], ['urgent', urgentFresh]]) {
+    const expectedShown = label === 'urgent'
+    const memory = {}
+    Visibility.publish('codex', seed, settings, { memory, refreshHistory: {} }, now)
+    assert.equal(Visibility.publish('codex', calmStale, settings, { memory, refreshHistory: {} }, now).shownOnBar, expectedShown, label + ' base')
+
+    // Stale, failed, and error readings never overwrite remembered Auto need.
+    Visibility.publish('codex', { ...urgentFresh, stale: true, limitsStale: true, limitsFetchedAt: fetchedAt - 2000 }, settings, { memory, refreshHistory: {} }, now)
+    assert.equal(Visibility.publish('codex', calmStale, settings, { memory, refreshHistory: {} }, now).shownOnBar, expectedShown, label + ' after stale')
+
+    Visibility.publish('codex', label === 'calm' ? urgentFresh : calmFresh, settings, {
+      memory, refreshHistory: { codex: { failed: true, failures: label === 'urgent' ? 1 : 2, fetchedAt } },
+    }, now)
+    assert.equal(Visibility.publish('codex', calmStale, settings, { memory, refreshHistory: {} }, now).shownOnBar, expectedShown, label + ' after failed')
+
+    Visibility.publish('codex', { ...urgentFresh, error: 'x' }, settings, { memory, refreshHistory: {} }, now)
+    assert.equal(Visibility.publish('codex', calmStale, settings, { memory, refreshHistory: {} }, now).shownOnBar, expectedShown, label + ' after error')
+  }
+
+  // Fresh calm (autoNeeded: false) -> fresh urgent (autoNeeded: true) updates remembered Auto need so eligible stale shows ?.
+  const transitionMemory = {}
+  Visibility.publish('codex', calmFresh, settings, { memory: transitionMemory, refreshHistory: {} }, now)
+  assert.equal(Visibility.publish('codex', calmStale, settings, { memory: transitionMemory, refreshHistory: {} }, now).shownOnBar, false)
+  Visibility.publish('codex', urgentFresh, settings, { memory: transitionMemory, refreshHistory: {} }, now)
+  const staleAfterUrgent = Visibility.publish('codex', calmStale, settings, { memory: transitionMemory, refreshHistory: {} }, now)
+  assert.equal(staleAfterUrgent.pillLayout.question, true)
+  assert.equal(staleAfterUrgent.shownOnBar, true)
+
+  // effective === reading guard: holding a cached fresh reading under different settings does not overwrite remembered Auto need.
+  const expiredAt = now
+  const sessionWin = { kind: 'session', index: 0, left: 60 }
+  const memory = {}
+  const heldSettings = { ...settings, sessionMode: 'full' }
+  const mildFresh = {
+    provider: 'codex', stale: false, error: false, setup: false, idle: false, reauth: false,
+    limitsFetchedAt: fetchedAt, sessionPace: pace(-1), weeklyPace: pace(0), windows: [sessionWin],
+  }
+  Visibility.publish('codex', mildFresh, { ...settings, sessionMode: 'off' }, { memory, refreshHistory: {} }, fetchedAt)
+  const held = Visibility.publish('codex', {
+    ...mildFresh, stale: true, limitsStale: false, expiredAt,
+  }, heldSettings, { memory, refreshHistory: {} }, expiredAt)
+  assert.equal(held.pillLayout.question, false)
+  assert.equal(held.shownOnBar, true) // held under sessionMode: 'full' (mild -> autoNeeded: true)
+  // After grace ends, remembered Auto need must still be false from the initial sessionMode: 'off' publish.
+  const afterGrace = Visibility.publish('codex', {
+    ...mildFresh, stale: true, limitsStale: false, expiredAt,
+  }, heldSettings, { memory, refreshHistory: {} }, expiredAt + 90000)
+  assert.equal(afterGrace.pillLayout.question, true)
+  assert.equal(afterGrace.shownOnBar, false)
 })
 
-test('holdResetGrace keeps a freshly expired reading for 90s until a post-reset refresh runs or fails', () => {
+test('publish holds a freshly expired reading for 90s until a post-reset refresh runs or fails', () => {
   const fetchedAt = now - 23000
   const expiredAt = now
   const sessionWin = { kind: 'session', index: 0, left: 82 }
-  const cachedFresh = { stale: false, failed: false, error: false, limitsFetchedAt: fetchedAt, windows: [sessionWin] }
+  const cachedFresh = {
+    provider: 'codex', stale: false, failed: false, error: false, setup: false, idle: false, reauth: false,
+    limitsFetchedAt: fetchedAt, sessionPace: pace(-1), weeklyPace: pace(0), windows: [sessionWin],
+  }
   const reading = {
-    stale: true, limitsStale: false, error: false, failed: false,
+    provider: 'codex', stale: true, limitsStale: false, error: false, failed: false, setup: false, idle: false, reauth: false,
     limitsFetchedAt: fetchedAt, expiredAt, windows: [sessionWin],
   }
   const priorOk = { at: fetchedAt, failed: false, fetchedAt }
+  const holds = (nextReading, at, lastRefresh, seedFresh = cachedFresh) => {
+    const memory = {}
+    if (seedFresh) Visibility.publish('codex', seedFresh, settings, { memory, refreshHistory: {} }, fetchedAt)
+    const refreshHistory = lastRefresh ? { codex: lastRefresh } : {}
+    const res = Visibility.publish('codex', nextReading, settings, { memory, refreshHistory }, at)
+    return !res.pillLayout.question && !res.stale
+  }
 
-  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt, undefined), true)
-  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt, priorOk), true)
-  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 89999, priorOk), true)
+  assert.equal(holds(reading, expiredAt, undefined), true)
+  assert.equal(holds(reading, expiredAt, priorOk), true)
+  assert.equal(holds(reading, expiredAt + 89999, priorOk), true)
 
   // Ends at 90s past reset.
-  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 90000, priorOk), false)
+  assert.equal(holds(reading, expiredAt + 90000, priorOk), false)
   // Ends before reset.
-  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt - 1, priorOk), false)
+  assert.equal(holds(reading, expiredAt - 1, priorOk), false)
   // Ends once a post-reset refresh ran with no clock-skew retry pending.
-  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 5000, { at: expiredAt, failed: false, fetchedAt }), false)
-  // Holds while the single clock-skew retry is pending (resetAttempts < 2, !failed, reading fetched at/after reset).
+  assert.equal(holds(reading, expiredAt + 5000, { at: expiredAt, failed: false, fetchedAt }), false)
+  // Holds while the single clock-skew retry is pending (resetAttempts < 2, resetExpiredAt matches, !failed, reading fetched at/after reset).
   const skewedReading = { ...reading, limitsFetchedAt: expiredAt + 10000 }
   const skewAttempt1 = { at: expiredAt + 10000, failed: false, fetchedAt: expiredAt + 10000, resetExpiredAt: expiredAt, resetAttempts: 1 }
-  assert.equal(Visibility.holdResetGrace(skewedReading, cachedFresh, settings, expiredAt + 20000, skewAttempt1), true)
-  // Ends once clock-skew retry is exhausted (resetAttempts >= 2).
+  assert.equal(holds(skewedReading, expiredAt + 20000, skewAttempt1), true)
+  // Non-failure skew exits: resetAttempts >= 2, resetExpiredAt mismatch, or reading fetched before expiredAt.
   const skewAttempt2 = { at: expiredAt + 40000, failed: false, fetchedAt: expiredAt + 40000, resetExpiredAt: expiredAt, resetAttempts: 2 }
-  assert.equal(Visibility.holdResetGrace({ ...reading, limitsFetchedAt: expiredAt + 40000 }, cachedFresh, settings, expiredAt + 45000, skewAttempt2), false)
+  assert.equal(holds({ ...reading, limitsFetchedAt: expiredAt + 40000 }, expiredAt + 45000, skewAttempt2), false)
+  assert.equal(holds(skewedReading, expiredAt + 20000, { ...skewAttempt1, resetExpiredAt: expiredAt - 1 }), false)
+  assert.equal(holds({ ...reading, limitsFetchedAt: expiredAt - 1 }, expiredAt + 20000, skewAttempt1), false)
   // Ends if the fetched reading already failed refresh.
-  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, expiredAt + 5000, { at: fetchedAt + 1000, failed: true, fetchedAt }), false)
-  // Rejects limitsStale, errors, failed, non-stale, missing/mismatched cachedFresh, and over-age readings.
-  assert.equal(Visibility.holdResetGrace({ ...reading, limitsStale: true }, cachedFresh, settings, expiredAt, priorOk), false)
-  assert.equal(Visibility.holdResetGrace({ ...reading, error: true }, cachedFresh, settings, expiredAt, priorOk), false)
-  assert.equal(Visibility.holdResetGrace({ ...reading, failed: true }, cachedFresh, settings, expiredAt, priorOk), false)
-  assert.equal(Visibility.holdResetGrace({ ...reading, stale: false }, cachedFresh, settings, expiredAt, priorOk), false)
-  assert.equal(Visibility.holdResetGrace({ ...reading, expiredAt: 0 }, cachedFresh, settings, expiredAt, priorOk), false)
-  assert.equal(Visibility.holdResetGrace(reading, null, settings, expiredAt, priorOk), false)
-  assert.equal(Visibility.holdResetGrace(reading, { ...cachedFresh, stale: true }, settings, expiredAt, priorOk), false)
-  assert.equal(Visibility.holdResetGrace(reading, { ...cachedFresh, limitsFetchedAt: fetchedAt - 1 }, settings, expiredAt, priorOk), false)
-  assert.equal(Visibility.holdResetGrace(reading, cachedFresh, settings, fetchedAt + 1800000, priorOk), false)
+  assert.equal(holds(reading, expiredAt + 5000, { at: fetchedAt + 1000, failed: true, fetchedAt }), false)
+  // Rejects limitsStale, errors, failed, missing/mismatched cachedFresh, and over-age readings.
+  assert.equal(holds({ ...reading, limitsStale: true }, expiredAt, priorOk), false)
+  assert.equal(holds({ ...reading, error: true }, expiredAt, priorOk), false)
+  assert.equal(holds({ ...reading, failed: true }, expiredAt, priorOk), false)
+  assert.equal(holds({ ...reading, expiredAt: 0 }, expiredAt, priorOk), false)
+  assert.equal(holds(reading, expiredAt, priorOk, null), false)
+  assert.equal(holds(reading, expiredAt, priorOk, { ...cachedFresh, limitsFetchedAt: fetchedAt - 1 }), false)
+  assert.equal(holds(reading, fetchedAt + 1800000, priorOk), false)
+
+  // Publishing a stale seed leaves no cached fresh snapshot so a subsequent expired reading does not hold grace;
+  // publishing a stale reading also leaves an existing cachedFresh intact.
+  const memStaleSeed = {}
+  Visibility.publish('codex', { ...cachedFresh, stale: true }, settings, { memory: memStaleSeed, refreshHistory: {} }, fetchedAt)
+  const afterStaleSeed = Visibility.publish('codex', reading, settings, { memory: memStaleSeed, refreshHistory: {} }, expiredAt)
+  assert.equal(afterStaleSeed.pillLayout.question, true)
+  assert.equal(afterStaleSeed.stale, true)
+
+  const memStale = {}
+  Visibility.publish('codex', cachedFresh, settings, { memory: memStale, refreshHistory: {} }, fetchedAt)
+  Visibility.publish('codex', { ...reading, limitsFetchedAt: fetchedAt + 1000 }, settings, { memory: memStale, refreshHistory: {} }, fetchedAt + 1000)
+  const afterStale = Visibility.publish('codex', reading, settings, { memory: memStale, refreshHistory: {} }, expiredAt)
+  assert.equal(afterStale.pillLayout.question, false)
+  assert.equal(afterStale.stale, false)
+
+  // Non-stale reading publishes fresh directly rather than holding cachedFresh.
+  const freshNow = { ...reading, stale: false, limitsFetchedAt: expiredAt }
+  const memFresh = {}
+  Visibility.publish('codex', cachedFresh, settings, { memory: memFresh, refreshHistory: {} }, fetchedAt)
+  const freshRes = Visibility.publish('codex', freshNow, settings, { memory: memFresh, refreshHistory: {} }, expiredAt)
+  assert.equal(freshRes.limitsFetchedAt, expiredAt)
+
+  // error reading never clears cachedFresh: fresh -> error -> expired still holds grace.
+  const memError = {}
+  Visibility.publish('codex', cachedFresh, settings, { memory: memError, refreshHistory: {} }, fetchedAt)
+  const errRes = Visibility.publish('codex', { ...reading, stale: false, error: true }, settings, { memory: memError, refreshHistory: {} }, fetchedAt + 1000)
+  assert.equal(errRes.pillLayout.reason, 'error')
+  assert.equal(errRes.pillLayout.labelRole, 'urgent')
+  assert.equal(errRes.failed, false)
+  const afterErr = Visibility.publish('codex', reading, settings, { memory: memError, refreshHistory: {} }, expiredAt)
+  assert.equal(afterErr.pillLayout.question, false)
+  assert.equal(afterErr.stale, false)
+
+  // setup/idle overwrite cachedFresh (breaking grace) and update autoNeeded,
+  // except last.failed && last.fetchedAt === undefined skips snapshot overwrite while still forcing failed: false and updating autoNeeded.
+  const setupReading = { provider: 'codex', stale: false, error: false, setup: true, idle: false, reauth: false, limitsFetchedAt: undefined, windows: [] }
+  const memSetup = {}
+  Visibility.publish('codex', cachedFresh, settings, { memory: memSetup, refreshHistory: {} }, fetchedAt)
+  const setupRes = Visibility.publish('codex', setupReading, settings, { memory: memSetup, refreshHistory: {} }, fetchedAt + 1000)
+  assert.equal(setupRes.failed, false)
+  assert.equal(setupRes.pillLayout.labelRole, 'urgent')
+  assert.equal(Visibility.publish('codex', reading, settings, { memory: memSetup, refreshHistory: {} }, expiredAt).pillLayout.question, true)
+  // Setup wrote autoNeeded: false so calmStale applies to expired reading.
+  assert.equal(Visibility.publish('codex', reading, settings, { memory: memSetup, refreshHistory: {} }, expiredAt).shownOnBar, false)
+
+  const memSetupSkip = {}
+  Visibility.publish('codex', cachedFresh, settings, { memory: memSetupSkip, refreshHistory: {} }, fetchedAt)
+  const failUndef = { codex: { failed: true, failures: 2, fetchedAt: undefined } }
+  const setupSkipped = Visibility.publish('codex', setupReading, settings, { memory: memSetupSkip, refreshHistory: failUndef }, fetchedAt + 1000)
+  assert.equal(setupSkipped.failed, false)
+  // Older cachedFresh survived snapshot skip so grace still holds!
+  const afterSetupSkip = Visibility.publish('codex', reading, settings, { memory: memSetupSkip, refreshHistory: {} }, expiredAt)
+  assert.equal(afterSetupSkip.pillLayout.question, false)
+  // And setup still updated autoNeeded: false (after grace expires, calmStale hides it).
+  const afterSetupSkipExpired = Visibility.publish('codex', reading, settings, { memory: memSetupSkip, refreshHistory: {} }, expiredAt + 90000)
+  assert.equal(afterSetupSkipExpired.pillLayout.question, true)
+  assert.equal(afterSetupSkipExpired.shownOnBar, false)
+
+  // Non-Muse idle updates autoNeeded: true while Muse idle updates autoNeeded: false.
+  for (const provider of ['codex', 'muse']) {
+    const memIdle = {}
+    const idleReading = { provider, stale: false, error: false, setup: false, idle: true, reauth: false, limitsFetchedAt: undefined, windows: [] }
+    Visibility.publish(provider, { ...cachedFresh, provider }, settings, { memory: memIdle, refreshHistory: {} }, fetchedAt)
+    const idleRes = Visibility.publish(provider, idleReading, settings, { memory: memIdle, refreshHistory: failUndef }, fetchedAt + 1000)
+    assert.equal(idleRes.failed, false)
+    assert.equal(idleRes.pillLayout.autoNeeded, provider !== 'muse')
+    const afterIdleExpired = Visibility.publish(provider, { ...reading, provider }, settings, { memory: memIdle, refreshHistory: {} }, expiredAt + 90000)
+    assert.equal(afterIdleExpired.shownOnBar, provider !== 'muse', provider)
+  }
+})
+
+test('layout sets labelRole to urgent exactly when setup, reauth, error or stale is true', () => {
+  for (const setup of [false, true])
+  for (const reauth of [false, true])
+  for (const error of [false, true])
+  for (const stale of [false, true])
+  for (const failed of [false, true])
+  for (const autoMode of [false, true]) {
+    const snapshot = {
+      ...deficit,
+      limitsFetchedAt: now - 5 * 60000,
+      setup, reauth, error, stale, failed,
+    }
+    const result = Visibility.layout(snapshot, { ...settings, autoMode }, now, 0, true, failed ? 2 : 0)
+    const expected = (setup || reauth || error || stale) ? 'urgent' : ''
+    assert.equal(result.labelRole, expected, JSON.stringify({ setup, reauth, error, stale, failed, autoMode }))
+  }
+})
+
+test('publish handles autoMode precedence, agentId mapping, omitted state/memory, failures default, and forces failed false on non-fresh readings', () => {
+  const fetchedAt = now - 5 * 60000
+  const calmReading = {
+    provider: 'gemini', stale: false, error: false, setup: false, idle: false, reauth: false,
+    limitsFetchedAt: fetchedAt, sessionPace: pace(0), weeklyPace: pace(0),
+    windows: [{ kind: 'session', index: 0, left: 60 }, { kind: 'weekly', index: 0, left: 60 }],
+  }
+  const urgentReading = { ...deficit, provider: 'gemini', stale: false, error: false, setup: false, idle: false, reauth: false, limitsFetchedAt: fetchedAt }
+
+  // Omitted / nullish state and memory do not throw and share no hidden module-level cache.
+  const noState = Visibility.publish('gemini', calmReading, { ...settings, autoMode: true }, undefined, now)
+  assert.equal(noState.shownOnBar, false)
+  assert.equal(noState.failed, false)
+  const afterNoStateStale = Visibility.publish('gemini', { ...calmReading, stale: true }, { ...settings, autoMode: true }, null, now)
+  assert.equal(afterNoStateStale.shownOnBar, true)
+  const noMemory = Visibility.publish('gemini', calmReading, { ...settings, autoMode: true }, { refreshHistory: {} }, now)
+  assert.equal(noMemory.shownOnBar, false)
+
+  // autoMode precedence: explicit autoMode overrides autoProviders; undefined falls back to autoProviders.
+  for (const autoMode of [undefined, false, true])
+  for (const autoProviders of [undefined, [], ['gemini']]) {
+    const pub = Visibility.publish('gemini', calmReading, { sessionMode: 'full', numberMode: 'auto', countdownMode: 'auto', autoMode, autoProviders }, {}, now)
+    const expectedAuto = autoMode !== undefined ? !!autoMode : Array.isArray(autoProviders) && autoProviders.includes('gemini')
+    assert.equal(pub.shownOnBar, !expectedAuto, JSON.stringify({ autoMode, autoProviders }))
+  }
+
+  // agentId defaults to identity; custom callback maps gemini -> agy.
+  const defaultHistory = { gemini: { failed: true, fetchedAt } }
+  const viaDefault = Visibility.publish('gemini', urgentReading, settings, { refreshHistory: defaultHistory }, now)
+  assert.equal(viaDefault.failed, true)
+  assert.equal(viaDefault.pillLayout.question, true) // failures omitted -> defaults to 2
+  assert.equal(viaDefault.sessionPace, null)
+  assert.equal(viaDefault.weeklyPace, null)
+
+  const agyHistory = { agy: { failed: true, fetchedAt } }
+  const missedWithoutAgentId = Visibility.publish('gemini', urgentReading, settings, { refreshHistory: agyHistory }, now)
+  assert.equal(missedWithoutAgentId.failed, false)
+  const hitWithAgentId = Visibility.publish('gemini', urgentReading, settings, { refreshHistory: agyHistory, agentId: Usage.agentId }, now)
+  assert.equal(hitWithAgentId.failed, true)
+  assert.equal(hitWithAgentId.pillLayout.question, true)
+  assert.equal(hitWithAgentId.sessionPace, null)
+  assert.equal(hitWithAgentId.weeklyPace, null)
+
+  // Stale/error/setup/idle readings always publish failed: false on both Auto and On.
+  // On stale with sameFetch and failures: 1, calmStale tightens maxAge from 60m to 30m (session monitored).
+  const staleAt40m = { ...calmReading, stale: true, failed: true, limitsFetchedAt: now - 40 * 60000 }
+  const staleAt20m = { ...calmReading, stale: true, failed: true, limitsFetchedAt: now - 20 * 60000 }
+  for (const autoMode of [true, false]) {
+    const memory = {}
+    const pubSettings = { ...settings, autoMode }
+    Visibility.publish('gemini', { ...calmReading, limitsFetchedAt: now - 20 * 60000 }, pubSettings, { memory, agentId: Usage.agentId }, now)
+    const stale1Fail40m = Visibility.publish('gemini', staleAt40m, pubSettings, {
+      memory, agentId: Usage.agentId, refreshHistory: { agy: { failed: true, failures: 1, fetchedAt: now - 40 * 60000 } },
+    }, now)
+    assert.equal(stale1Fail40m.failed, false, JSON.stringify({ autoMode, case: 'stale40m' }))
+    assert.equal(stale1Fail40m.pillLayout.labelRole, 'urgent')
+    assert.equal(stale1Fail40m.shownOnBar, true) // Auto: 40m >= 30m staleLimit; On: always shown
+
+    const stale1Fail20m = Visibility.publish('gemini', staleAt20m, pubSettings, {
+      memory, agentId: Usage.agentId, refreshHistory: { agy: { failed: true, failures: 1, fetchedAt: now - 20 * 60000 } },
+    }, now)
+    assert.equal(stale1Fail20m.failed, false, JSON.stringify({ autoMode, case: 'stale20m' }))
+    assert.equal(stale1Fail20m.shownOnBar, !autoMode) // Auto: 20m < 30m staleLimit -> calmStale hidden
+
+    for (const kind of [{ error: true }, { setup: true }, { idle: true }]) {
+      const special = Visibility.publish('gemini', { ...calmReading, ...kind, failed: true, limitsFetchedAt: fetchedAt }, pubSettings, {
+        memory: {}, agentId: Usage.agentId, refreshHistory: { agy: { failed: true, failures: 2, fetchedAt } },
+      }, now)
+      assert.equal(special.failed, false, JSON.stringify({ autoMode, kind }))
+    }
+  }
+})
+
+test('clearProvider drops both cached snapshot and Auto-need memory for one provider and no-ops safely', () => {
+  const fetchedAt = now - 23000
+  const expiredAt = now
+  const sessionWin = { kind: 'session', index: 0, left: 82 }
+  const calmFresh = {
+    stale: false, failed: false, error: false, setup: false, idle: false, reauth: false,
+    limitsFetchedAt: fetchedAt, sessionPace: pace(0), weeklyPace: pace(0), windows: [sessionWin],
+  }
+  const expired = {
+    stale: true, limitsStale: false, error: false, failed: false, setup: false, idle: false, reauth: false,
+    limitsFetchedAt: fetchedAt, expiredAt, windows: [sessionWin],
+  }
+  const memory = {}
+  const state = { memory, refreshHistory: {}, graceUntil: 0 }
+
+  // Safe no-ops do not throw.
+  Visibility.clearProvider(undefined, 'codex')
+  Visibility.clearProvider(null, 'codex')
+  Visibility.clearProvider(memory, '')
+  Visibility.clearProvider(memory, undefined)
+
+  // Seed both codex and claude with calm fresh readings.
+  Visibility.publish('codex', calmFresh, settings, state, fetchedAt)
+  Visibility.publish('claude', calmFresh, settings, state, fetchedAt)
+  assert.equal(Visibility.publish('codex', expired, settings, state, expiredAt).pillLayout.question, false)
+  assert.equal(Visibility.publish('claude', expired, settings, state, expiredAt).pillLayout.question, false)
+
+  // Clear codex only: loses both reset-grace hold and calmStale suppression.
+  Visibility.clearProvider(memory, 'codex')
+  const codexAfterClear = Visibility.publish('codex', expired, settings, state, expiredAt)
+  assert.equal(codexAfterClear.pillLayout.question, true)
+  assert.equal(codexAfterClear.shownOnBar, true)
+  const codexStaleLater = Visibility.publish('codex', { ...expired, limitsStale: true }, settings, state, expiredAt)
+  assert.equal(codexStaleLater.shownOnBar, true)
+
+  // Claude memory is untouched.
+  const claudeStillHeld = Visibility.publish('claude', expired, settings, state, expiredAt)
+  assert.equal(claudeStillHeld.pillLayout.question, false)
+  assert.equal(claudeStillHeld.shownOnBar, false)
+})
+
+test('publishAll strips pace on Auto failed question, keeps pace on On/1st failure, and accepts omitted state/memory', () => {
+  const fetchedAt = now - 5 * 60000
+  const reading = provider => ({
+    ...deficit, provider, stale: false, error: false, setup: false, idle: false, reauth: false, limitsFetchedAt: fetchedAt,
+  })
+  const allSettings = {
+    providers: ['claude', 'codex', 'gemini'],
+    autoProviders: ['claude', 'gemini'],
+    sessionMode: 'full', numberMode: 'auto', countdownMode: 'auto',
+  }
+  const records = { claude: reading('claude'), codex: reading('codex'), gemini: reading('gemini') }
+  const refreshHistory = {
+    claude: { failed: true, failures: 2, fetchedAt },
+    codex: { failed: true, failures: 2, fetchedAt },
+    agy: { failed: true, failures: 1, fetchedAt },
+  }
+  const published = Visibility.publishAll(allSettings, records, { refreshHistory, agentId: Usage.agentId }, now)
+  assert.deepEqual(Object.keys(published), ['claude', 'codex', 'gemini'])
+  // Claude: Auto + 2nd failure -> ? shown, pace stripped.
+  assert.equal(published.claude.failed, true)
+  assert.equal(published.claude.pillLayout.question, true)
+  assert.equal(published.claude.sessionPace, null)
+  assert.equal(published.claude.weeklyPace, null)
+  assert.equal(published.claude.pillLayout.labelRole, '')
+  // Codex: On + 2nd failure -> gauges and pace intact.
+  assert.equal(published.codex.failed, true)
+  assert.equal(published.codex.pillLayout.question, false)
+  assert.deepEqual(published.codex.sessionPace, deficit.sessionPace)
+  assert.deepEqual(published.codex.weeklyPace, deficit.weeklyPace)
+  // Gemini (mapped to agy): Auto + 1st non-Cooked failure -> normal layout, pace intact.
+  assert.equal(published.gemini.failed, true)
+  assert.equal(published.gemini.pillLayout.question, false)
+  assert.deepEqual(published.gemini.sessionPace, deficit.sessionPace)
+  assert.deepEqual(published.gemini.weeklyPace, deficit.weeklyPace)
+  // Omitted state does not throw.
+  const bare = Visibility.publishAll(allSettings, records, undefined, now)
+  assert.deepEqual(Object.keys(bare), ['claude', 'codex', 'gemini'])
+  assert.equal(bare.claude.failed, false)
 })
