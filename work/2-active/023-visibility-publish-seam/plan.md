@@ -11,6 +11,7 @@ Dependencies: none new
 Planned by: antigravity · gemini-neon:high
 Weight: Concentrates the BarWidget/Visibility/RefreshState publication seam and removes BarWidget/ProviderItem regex slicing → deepen Visibility.js rather than adding a new module.
 Plan review: research subagent (Plan Re-Reviewer Stateful), approved (round 2)
+Held by: antigravity driver since 2026-12-22 03:43 UTC
 
 ## Steps
 
