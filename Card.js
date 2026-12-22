@@ -1,37 +1,5 @@
-function statusSummary(snap, t) {
-  if (snap?.failed) return snap.authHelpText || t('why.failed', 'Could not read usage. Refresh to retry.')
-  if (snap?.stale) return snap.authHelpText || t('why.refresh', 'Refresh to update.')
-  const tooltip = snap && snap.tooltip ? snap.tooltip.trim() : ''
-  return tooltip ? tooltip.slice(tooltip.lastIndexOf('\n') + 1).trim() : t('overview.empty', 'No quota data yet. Run the agent or refresh to start tracking.')
-}
-
-function paceForWindow(snap, win) {
-  if (!snap || snap.failed || snap.stale) return null
-  if (typeof win !== 'string') return win.pace
-  return win === 'weekly' ? snap.weeklyPace : snap.sessionPace
-}
-
 // Auto pills show because of one window; pinned pills show because the user chose On.
 const driverReasons = ['hoarding', 'nudge', 'mild', 'low', 'severe', 'cooked']
-
-function isDriver(snap, win, isAuto) {
-  const layout = snap && snap.pillLayout
-  const reasonWindow = layout && layout.driver
-  return !!(isAuto && reasonWindow && layout.shown && driverReasons.includes(layout.reason)
-    && reasonWindow.kind === win.kind && reasonWindow.index === win.index)
-}
-
-function isBlocked(snap, win) {
-  return !!(snap && !snap.failed && !snap.stale && win && win.blockedByWeekly)
-}
-
-function isCalmPercent(snap, win, isAuto) {
-  if (!snap || snap.failed || snap.stale || !win || win.left === 0 || win.color || win.nudge) return false
-  if (isDriver(snap, win, isAuto)) return false
-  if (isBlocked(snap, win)) return true
-  const pace = paceForWindow(snap, win)
-  return !pace || pace.balanceStep === 0 || pace.balanceStep === 1
-}
 
 function iconSize(provider) {
   return provider === 'gemini' ? 17 : provider === 'muse' ? 16 : 14
@@ -43,44 +11,6 @@ function resetCreditsText(credits, t) {
   const available = t('credits.available', '⟳%1 available').replace('%1', credits.count)
   const expiry = credits.expiryText
   return [available, expiry ? t('credits.expiresIn', ' · expires in ') : '', expiry]
-}
-
-function primaryWindow(snap) {
-  const windows = snap && Array.isArray(snap.windows) ? snap.windows : []
-  if (!windows.length) return null
-  let best = windows[0]
-  for (let i = 1; i < windows.length; i++) {
-    const win = windows[i]
-    const bestLeft = typeof best.left === 'number' ? best.left : Infinity
-    const winLeft = typeof win.left === 'number' ? win.left : Infinity
-    if (winLeft < bestLeft || (winLeft === 0 && bestLeft === 0 && win.kind === 'weekly' && best.kind !== 'weekly')) {
-      best = win
-    }
-  }
-  return best
-}
-
-function why(snap, win, age, t) {
-  if (!snap || (!snap.failed && !snap.stale)) return ''
-  const driver = primaryWindow(snap)
-  if (!driver || driver.kind !== win.kind || driver.index !== win.index) return ''
-  let line = ''
-  if (snap.failed && !snap.stale) {
-    line = snap.authHelpText
-      ? t('why.failedWithAdvice', 'Could not read usage. ') + snap.authHelpText
-      : t('why.failed', 'Could not read usage. Refresh to retry.')
-  } else {
-    const advice = snap.authHelpText || t('why.refresh', 'Refresh to update.')
-    line = age ? t('why.stale', '').replace('%1', age).replace('%2', win.left + '%') + ' ' + advice : advice
-  }
-  return line ? win.label + ': ' + line : ''
-}
-
-function blocker(snap, age, t) {
-  if (!snap || (!snap.failed && !snap.stale)) return ''
-  const driver = primaryWindow(snap)
-  if (!driver) return statusSummary(snap, t)
-  return why(snap, driver, age, t)
 }
 
 function setupAction(snap) {
@@ -96,14 +26,77 @@ function present(snapshot, options) {
   const action = setupAction(snapshot)
   const rawWindows = snapshot && !snapshot.error && Array.isArray(snapshot.windows) ? snapshot.windows : []
   const rawExtraLines = snapshot && !snapshot.error && Array.isArray(snapshot.extraLines) ? snapshot.extraLines : []
-  const hasDriver = rawWindows.some(win => isDriver(snapshot, win, isAuto))
+
+  function statusSummary() {
+    if (snapshot?.failed) return snapshot.authHelpText || t('why.failed', 'Could not read usage. Refresh to retry.')
+    if (snapshot?.stale) return snapshot.authHelpText || t('why.refresh', 'Refresh to update.')
+    const tooltip = snapshot && snapshot.tooltip ? snapshot.tooltip.trim() : ''
+    return tooltip ? tooltip.slice(tooltip.lastIndexOf('\n') + 1).trim() : t('overview.empty', 'No quota data yet. Run the agent or refresh to start tracking.')
+  }
+
+  function paceForWindow(win) {
+    if (!snapshot || snapshot.failed || snapshot.stale) return null
+    return win.pace
+  }
+
+  function isDriver(win) {
+    const layout = snapshot && snapshot.pillLayout
+    const reasonWindow = layout && layout.driver
+    return !!(isAuto && reasonWindow && layout.shown && driverReasons.includes(layout.reason)
+      && reasonWindow.kind === win.kind && reasonWindow.index === win.index)
+  }
+
+  function isBlocked(win) {
+    return !!(snapshot && !snapshot.failed && !snapshot.stale && win && win.blockedByWeekly)
+  }
+
+  function isCalmPercent(win) {
+    if (!snapshot || snapshot.failed || snapshot.stale || !win || win.left === 0 || win.color || win.nudge) return false
+    if (isDriver(win)) return false
+    if (isBlocked(win)) return true
+    const pace = paceForWindow(win)
+    return !pace || pace.balanceStep === 0 || pace.balanceStep === 1
+  }
+
+  function primaryWindow() {
+    const windows = snapshot && Array.isArray(snapshot.windows) ? snapshot.windows : []
+    if (!windows.length) return null
+    let best = windows[0]
+    for (let i = 1; i < windows.length; i++) {
+      const win = windows[i]
+      const bestLeft = typeof best.left === 'number' ? best.left : Infinity
+      const winLeft = typeof win.left === 'number' ? win.left : Infinity
+      if (winLeft < bestLeft || (winLeft === 0 && bestLeft === 0 && win.kind === 'weekly' && best.kind !== 'weekly')) {
+        best = win
+      }
+    }
+    return best
+  }
+
+  function blocker() {
+    if (!degraded) return ''
+    const driver = primaryWindow()
+    if (!driver) return statusSummary()
+    let line = ''
+    if (snapshot.failed && !snapshot.stale) {
+      line = snapshot.authHelpText
+        ? t('why.failedWithAdvice', 'Could not read usage. ') + snapshot.authHelpText
+        : t('why.failed', 'Could not read usage. Refresh to retry.')
+    } else {
+      const advice = snapshot.authHelpText || t('why.refresh', 'Refresh to update.')
+      line = age ? t('why.stale', '').replace('%1', age).replace('%2', driver.left + '%') + ' ' + advice : advice
+    }
+    return line ? driver.label + ': ' + line : ''
+  }
+
+  const hasDriver = rawWindows.some(win => isDriver(win))
   const hasCookedWindow = rawWindows.some(win => win.left === 0)
 
   const windows = rawWindows.map(win => {
-    const winPace = paceForWindow(snapshot, win)
-    const driver = isDriver(snapshot, win, isAuto)
-    const blocked = isBlocked(snapshot, win)
-    const calmPercent = isCalmPercent(snapshot, win, isAuto)
+    const winPace = paceForWindow(win)
+    const driver = isDriver(win)
+    const blocked = isBlocked(win)
+    const calmPercent = isCalmPercent(win)
     const quiet = hasDriver && !driver
     const calmPace = !!(winPace && !winPace.color && !driver && !blocked)
     const paceLabelText = paceLabel(win.left, winPace, t, blocked)
@@ -144,11 +137,11 @@ function present(snapshot, options) {
   })
 
   const summaryText = degraded
-    ? blocker(snapshot, age, t)
+    ? blocker()
     : (overview && action !== '')
       ? ''
       : rawWindows.length === 0
-        ? statusSummary(snapshot, t)
+        ? statusSummary()
         : ''
 
   const parts = resetCreditsText(snapshot && snapshot.resetCredits, t)

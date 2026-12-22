@@ -10,45 +10,9 @@ const Pace = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Pace.js', import.meta.url), 'utf8'), Pace)
 const hover = readFileSync(new URL('../../HoverCard.qml', import.meta.url), 'utf8')
 const barWidget = readFileSync(new URL('../../BarWidget.qml', import.meta.url), 'utf8')
-const updateLabel = readFileSync(new URL('../../UpdateLabel.qml', import.meta.url), 'utf8')
 
 test('Overview and hover omit numeric pace and hourly rates', () => {
   assert.doesNotMatch(hover + source, /deltaPercent|affordablePerHour|fairSharePerHour|%\/h/)
-})
-
-test('Overview and hover labels follow measured balance steps unless quota is exhausted', () => {
-  for (const strings of [null, { t: key => english[key] }]) {
-    const popup = vm.createContext({ strings, Pace })
-    popup.root = popup
-    vm.runInContext(source.match(/^  function \w+\(.*?\) \{[^]*?^  }/gm).join('\n'), popup)
-    const binding = hover.match(/text: (Pace\.label\(.*\))/)[1]
-    function hoverLabel(left, winPace, blocked = false) {
-      popup.winCard = { modelData: { left }, winPace, blocked }
-      return vm.runInContext(binding, popup)
-    }
-    const overviewBinding = source.match(/text: (Pace\.label\(.*\))/)[1]
-    function overviewLabel(left, winPace, blocked = false) {
-      popup.winRow = { modelData: { left }, winPace, blocked }
-      return vm.runInContext(overviewBinding, popup)
-    }
-    const labels = ['Tokenmaxxing', 'Vibecoding', 'On pace', 'Slacking', 'Hoarding']
-    for (const [index, label] of labels.entries()) {
-      const pace = { balanceStep: index - 2 }
-      assert.equal(hoverLabel(50, pace), label)
-      assert.equal(hoverLabel(0, pace), 'Cooked')
-      assert.equal(overviewLabel(50, pace), label)
-      assert.equal(overviewLabel(0, pace), 'Cooked')
-    }
-    assert.equal(hoverLabel(0, null), 'Cooked')
-    assert.equal(hoverLabel(50, null), '')
-    assert.equal(hoverLabel(83, null, true), 'Grounded')
-    assert.equal(hoverLabel(0, null, true), 'Cooked')
-    assert.equal(overviewLabel(0, null), 'Cooked')
-    assert.equal(overviewLabel(50, null), '')
-    assert.equal(overviewLabel(83, null, true), 'Grounded')
-    assert.equal(overviewLabel(0, null, true), 'Cooked')
-    assert.equal(overviewLabel(50, { affordablePerHour: 1.234 }), '')
-  }
 })
 
 test('Settings ends with a cursor button that opens shell.json and closes the panel', () => {
@@ -101,59 +65,14 @@ test('Settings tab omits the Auto promise prose paragraph', () => {
   assert.doesNotMatch(source, /setting\.autoPromise/)
 })
 
-test('HoverCard omits permanent click-hint tutorial and renders blocker before windows', () => {
+test('HoverCard omits permanent click-hint tutorial and renders summaryText before cardWindows', () => {
   assert.equal(english['hover.hint'], undefined)
   assert.doesNotMatch(hover, /hover\.hint/)
-  const blockerIndex = hover.indexOf('Card.blocker(')
-  const repeaterIndex = hover.indexOf('model: root.cardWindows')
-  assert.ok(blockerIndex > 0, 'missing Card.blocker in HoverCard')
-  assert.ok(blockerIndex < repeaterIndex, 'Card.blocker must render above cardWindows')
-})
-
-test('Overview suppresses summary prose for fresh setup and reauth cards while keeping degraded and plain summaries', () => {
-  const overview = source.split('id: overviewTab')[1]
-  const match = overview.match(/text: (overviewCard\.[^]*?)\n\s+color:/)
-  assert.ok(match, 'missing overviewCard summary text binding')
-  const expr = match[1]
-  const evalSummary = overviewCard => vm.runInNewContext(expr, {
-    overviewCard,
-    overviewUpdate: { age: '2m ago' },
-    root: { t: key => key },
-    Card: {
-      blocker: () => 'blocker-text',
-      statusSummary: () => 'status-summary',
-    },
-  })
-  assert.equal(evalSummary({
-    isDegraded: false,
-    setupKind: 'reauth',
-    snap: { authHelpText: "Grok's saved sign-in expired. Start Grok to refresh it." },
-    cardWindows: [],
-  }), '')
-  assert.equal(evalSummary({
-    isDegraded: false,
-    setupKind: 'setup',
-    snap: { authHelpText: 'Set up Muse in Omarchy' },
-    cardWindows: [],
-  }), '')
-  assert.equal(evalSummary({
-    isDegraded: true,
-    setupKind: 'reauth',
-    snap: { stale: true, authHelpText: 'expired' },
-    cardWindows: [],
-  }), 'blocker-text')
-  assert.equal(evalSummary({
-    isDegraded: false,
-    setupKind: '',
-    snap: { usageStatusText: 'No active quota window' },
-    cardWindows: [],
-  }), 'status-summary')
-  assert.equal(evalSummary({
-    isDegraded: false,
-    setupKind: '',
-    snap: {},
-    cardWindows: [{ left: 80 }],
-  }), '')
+  assert.doesNotMatch(hover, /Card\.blocker/)
+  const summaryIndex = hover.indexOf('root.card.summaryText')
+  const repeaterIndex = hover.indexOf('model: root.card.windows')
+  assert.ok(summaryIndex > 0, 'missing root.card.summaryText in HoverCard')
+  assert.ok(summaryIndex < repeaterIndex, 'summaryText must render above cardWindows')
 })
 
 test('SettingsPopup yields during browser sign-in and uses SignIn browser commands', () => {
@@ -199,30 +118,6 @@ test('SettingsPopup yields during browser sign-in and uses SignIn browser comman
   assert.match(barWidget, /Refresh\.nextResetWakeMs\(/)
   assert.doesNotMatch(source, /"omarchy-launch-browser"/)
   assert.doesNotMatch(barWidget, /"omarchy-launch-browser"/)
-})
-
-test('HoverCard falls back to window colour for Cooked labels when pace is null', () => {
-  const match = hover.match(/text: Pace\.label\(winCard\.[\s\S]*?color: (Pace\.color\([^)]+\))/)
-  assert.ok(match, 'missing HoverCard pace label color binding')
-  const colorExpr = match[1]
-  const theme = { warning: 'caution', urgent: '#d35f5f', accent: '#e68e0d', popups: { text: '#ffffff' } }
-  const resolved = vm.runInNewContext(colorExpr, {
-    Pace,
-    Commons: { Color: theme },
-    root: { palette: null },
-    winCard: { winPace: null, modelData: { color: 'urgent' } },
-  })
-  assert.equal(resolved, '#d35f5f')
-})
-
-test('UpdateLabel hides age on stale cards with windows but keeps age on fresh failed cards', () => {
-  const match = updateLabel.match(/readonly property bool blockerShowsAge:\s*([^]*?)\n\s*readonly property bool shouldShow:/)
-  assert.ok(match, 'missing UpdateLabel blockerShowsAge binding')
-  const evalBlocker = snapshot => vm.runInNewContext(match[1], { snapshot, age: '20m' })
-  assert.equal(evalBlocker({ stale: true, failed: false, windows: [{ left: 50 }] }), true)
-  assert.equal(evalBlocker({ stale: false, failed: true, windows: [{ left: 50 }] }), false)
-  assert.equal(evalBlocker({ stale: true, failed: true, windows: [{ left: 50 }] }), true)
-  assert.equal(evalBlocker({ stale: true, failed: false, windows: [] }), false)
 })
 
 test('SettingsPopup shows busy state until sign-in page, code, or paste prompt arrives', () => {

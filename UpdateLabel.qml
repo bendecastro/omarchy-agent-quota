@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import "Usage.js" as Usage
+import "Card.js" as Card
 
 Text {
   id: root
@@ -9,28 +10,27 @@ Text {
   required property var snapshot
   required property var feedback
   required property string provider
-  readonly property string status: feedback[Usage.agentId(provider)] || ""
   property double now: Date.now()
   onSnapshotChanged: now = Date.now()
-  readonly property string age: Usage.updateAge(snapshot?.limitsFetchedAt, now)
-  readonly property double fetchedAt: Number(snapshot?.limitsFetchedAt)
-  readonly property bool isOld: Number.isFinite(fetchedAt) && fetchedAt > 0 && (now - fetchedAt) >= 15 * 60000
-  readonly property bool blockerShowsAge: !!(snapshot && snapshot.stale === true
-    && Array.isArray(snapshot.windows) && snapshot.windows.length > 0 && age !== "")
-  readonly property bool shouldShow: status !== "" || (!blockerShowsAge && (snapshot?.stale === true || snapshot?.failed === true || isOld))
-
-  visible: text !== ""
-  textFormat: Text.PlainText
-  text: {
-    if (!strings || !shouldShow) return ""
-    if (status === "running") return strings.t("refresh.running")
-    if (status === "busy") return strings.t("refresh.busy")
-    if (status === "failed" && !snapshot?.failed) return strings.t("refresh.failed")
-    if (status === "skipped" || age === "now") return strings.t("refresh.justNow")
-    return age ? strings.t("refresh.age").arg(age) : ""
+  readonly property var line: {
+    const s = root.strings
+    return Card.updateLine(root.snapshot, root.feedback, root.provider, {
+      now: root.now,
+      t: (key, fallback) => s ? s.t(key) : fallback,
+      agentId: Usage.agentId,
+      updateAge: Usage.updateAge,
+      hasStrings: !!s
+    })
   }
-  color: status === "failed" ? Commons.Color.urgent : status ? Commons.Color.accent : Commons.Color.popups.text
-  opacity: status ? 1 : 0.65
+  readonly property string age: line.age
+
+  visible: line.visible
+  textFormat: Text.PlainText
+  text: line.text
+  color: line.colorRole === "urgent" ? Commons.Color.urgent
+    : line.colorRole === "accent" ? Commons.Color.accent
+    : Commons.Color.popups.text
+  opacity: line.opacity
   font.family: Style.font.family
   font.pixelSize: Style.font.caption
 

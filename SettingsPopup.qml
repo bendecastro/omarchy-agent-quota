@@ -662,10 +662,16 @@ KeyboardPanel {
           required property int index
           required property string modelData
           readonly property var snap: root.snapshotFor(modelData)
-          readonly property var cardWindows: snap && !snap.error && Array.isArray(snap.windows) ? snap.windows : []
-          readonly property var cardExtraLines: snap && !snap.error && Array.isArray(snap.extraLines) ? snap.extraLines : []
-          readonly property bool isDegraded: !!(snap && (snap.stale || snap.failed))
-          readonly property string setupKind: Card.setupAction(snap)
+          readonly property var card: {
+            const s = root.strings
+            return Card.present(overviewCard.snap, {
+              isAuto: root.providerMode(overviewCard.modelData) === "auto",
+              overview: true,
+              age: overviewUpdate.age,
+              t: (key, fallback) => s ? s.t(key) : fallback,
+              paceLabel: Pace.label
+            })
+          }
           width: overviewTab.width
           spacing: Style.space(4)
 
@@ -722,13 +728,7 @@ KeyboardPanel {
             width: overviewCard.width
             leftPadding: 23
             textFormat: Text.PlainText
-            text: overviewCard.isDegraded
-              ? Card.blocker(overviewCard.snap, overviewUpdate.age, root.t)
-              : overviewCard.setupKind !== ""
-                ? ""
-                : overviewCard.cardWindows.length === 0
-                  ? Card.statusSummary(overviewCard.snap, root.t)
-                  : ""
+            text: overviewCard.card.summaryText
             color: Commons.Color.popups.text
             opacity: 0.68
             wrapMode: Text.WordWrap
@@ -737,7 +737,7 @@ KeyboardPanel {
           }
 
           Item {
-            visible: overviewCard.setupKind !== ""
+            visible: overviewCard.card.setupAction !== ""
             width: overviewCard.width
             height: setupButton.implicitHeight
 
@@ -747,7 +747,7 @@ KeyboardPanel {
               cursorRow: overviewCard.modelData + ":setup"
               action: "setup"
               bordered: true
-              text: overviewCard.setupKind === "reauth"
+              text: overviewCard.card.setupAction === "reauth"
                 ? root.t("overview.signInAgain", "Sign in again")
                 : root.t("overview.setupProvider", "Set up %1").arg(root.t("provider." + overviewCard.modelData, overviewCard.modelData))
               fontSize: Style.font.caption
@@ -758,18 +758,13 @@ KeyboardPanel {
           }
 
           Repeater {
-            model: overviewCard.cardWindows
+            model: overviewCard.card.windows
             delegate: Item {
               id: winRow
               required property var modelData
-              readonly property var winPace: Card.paceForWindow(overviewCard.snap, modelData)
-              readonly property bool driver: Card.isDriver(overviewCard.snap, modelData, root.providerMode(overviewCard.modelData) === "auto")
-              readonly property bool blocked: Card.isBlocked(overviewCard.snap, modelData)
-              readonly property bool calmPercent: Card.isCalmPercent(overviewCard.snap, modelData, root.providerMode(overviewCard.modelData) === "auto")
-              readonly property bool calmPace: !!(winPace && !winPace.color && !driver && !blocked)
               width: overviewCard.width
               height: 18
-              opacity: overviewCard.isDegraded || winRow.blocked ? 0.6 : 1.0
+              opacity: winRow.modelData.dimmed ? 0.6 : 1.0
 
               Text {
                 anchors.left: parent.left
@@ -778,10 +773,10 @@ KeyboardPanel {
                 textFormat: Text.PlainText
                 text: winRow.modelData.label
                 color: Commons.Color.popups.text
-                opacity: winRow.driver || winRow.blocked || overviewCard.isDegraded ? 1.0 : 0.72
+                opacity: winRow.modelData.labelOpacity
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
-                font.bold: winRow.driver
+                font.bold: winRow.modelData.labelBold
               }
 
               Row {
@@ -792,12 +787,12 @@ KeyboardPanel {
                 Text {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
-                  text: winRow.modelData.left + "%"
-                  color: Pace.color(winRow.modelData.color, Commons.Color)
-                  opacity: winRow.calmPercent && !winRow.blocked && !overviewCard.isDegraded ? 0.72 : 1.0
+                  text: winRow.modelData.leftText
+                  color: Pace.color(winRow.modelData.percentColorRole, Commons.Color)
+                  opacity: winRow.modelData.percentOpacity
                   font.family: Style.font.family
                   font.pixelSize: Style.font.body
-                  font.bold: !winRow.calmPercent
+                  font.bold: winRow.modelData.percentBold
                 }
 
                 Text {
@@ -806,7 +801,7 @@ KeyboardPanel {
                   textFormat: Text.PlainText
                   text: "(" + winRow.modelData.resetText + ")"
                   color: Commons.Color.popups.text
-                  opacity: winRow.blocked || overviewCard.isDegraded ? 0.85 : 0.7
+                  opacity: winRow.modelData.resetOpacity
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -814,21 +809,21 @@ KeyboardPanel {
                 PaceGauge {
                   size: PaceGauge.Card
                   fallbackColor: Commons.Color.popups.text
-                  visible: winRow.winPace !== null || winRow.blocked
-                  opacity: winRow.winPace !== null ? (winRow.calmPace ? 0.72 : 1.0) : 0
+                  visible: winRow.modelData.paceVisible
+                  opacity: winRow.modelData.paceGaugeOpacity
                   anchors.verticalCenter: parent.verticalCenter
-                  pace: winRow.winPace
+                  pace: winRow.modelData.pace
                   palette: root.palette
                 }
 
                 Text {
-                  visible: text !== "" || (overviewCard.isDegraded && overviewCard.cardWindows.some(w => w.left === 0))
+                  visible: winRow.modelData.paceLabelVisible
                   width: Math.ceil(root.paceLabelMetrics.advanceWidth)
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
-                  text: Pace.label(winRow.modelData.left, winRow.winPace, root.t, winRow.blocked)
-                  color: Pace.color(winRow.winPace ? winRow.winPace.color : winRow.modelData.color, Commons.Color, Commons.Color.popups.text, root.palette)
-                  opacity: winRow.calmPace ? 0.72 : 1.0
+                  text: winRow.modelData.paceLabel
+                  color: Pace.color(winRow.modelData.paceColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
+                  opacity: winRow.modelData.paceLabelOpacity
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -837,16 +832,15 @@ KeyboardPanel {
           }
 
           Repeater {
-            model: overviewCard.cardExtraLines
+            model: overviewCard.card.extraLines
             delegate: Text {
-              required property string modelData
-              readonly property bool exhausted: /— 0% left\b/.test(modelData)
+              required property var modelData
               width: overviewCard.width
               leftPadding: 23
               textFormat: Text.PlainText
-              text: modelData
-              color: exhausted ? Commons.Color.urgent : Commons.Color.popups.text
-              opacity: overviewCard.isDegraded ? 0.6 : exhausted ? 1.0 : 0.65
+              text: modelData.text
+              color: modelData.colorRole === "urgent" ? Commons.Color.urgent : Commons.Color.popups.text
+              opacity: modelData.opacity
               elide: Text.ElideRight
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -921,7 +915,7 @@ KeyboardPanel {
             height: 17
 
             Image {
-              readonly property int iconSize: providerRow.modelData === "gemini" ? 17 : (providerRow.modelData === "muse" ? 16 : 14)
+              readonly property int iconSize: Card.iconSize(providerRow.modelData)
               anchors.centerIn: parent
               width: iconSize
               height: iconSize

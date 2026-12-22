@@ -132,15 +132,16 @@ test('a calm fresh reading lets its stale successor stay off the bar until a sec
 test('failed refresh keeps the hover windows on Auto and leaves On gauges unchanged', () => {
   const Usage = load('Usage.js')
   const Visibility = load('Visibility.js')
+  const Card = load('Card.js')
+  const Pace = load('Pace.js')
   const now = Date.now()
   const refreshHistory = { codex: { failed: true, fetchedAt: now } }
   const limits = ['5h window', 'Weekly'].map(label => ({ label, percent: .5, resetsAt: new Date(now + 3600000).toISOString() }))
   const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt: now }, now)
   const settings = load('Settings.js').read({ providers: ['codex'] })
   const snapshot = Visibility.publish('codex', codex, settings, { refreshHistory, graceUntil: 0, memory: {}, agentId: Usage.agentId }, now)
-  const hover = readFileSync(new URL('../../HoverCard.qml', import.meta.url), 'utf8')
-  const windows = vm.runInNewContext(hover.match(/property var cardWindows: (.*)/)[1], { snapshot })
-  assert.equal(windows.length, 2)
+  const view = Card.present(snapshot, { isAuto: true, overview: false, age: '', t: (_, fallback) => fallback, paceLabel: Pace.label })
+  assert.equal(view.windows.length, 2)
   assert.equal(snapshot.failed, true)
   assert.equal(snapshot.error, false)
   assert.equal(snapshot.limitsFetchedAt, now)
@@ -189,10 +190,11 @@ test('successive reads append to the injected pace history', () => {
   }
 })
 
-test('Codex primary and secondary sub-day windows keep independent histories and one why line', () => {
+test('Codex primary and secondary sub-day windows keep independent histories and one summary line', () => {
   const Usage = load('Usage.js')
   const Card = load('Card.js')
   const Visibility = load('Visibility.js')
+  const Pace = load('Pace.js')
   const now = Date.now()
   const history = {}
   const limits = [2, 5].map(hours => ({ label: `${hours}h window`, percent: .5,
@@ -201,8 +203,8 @@ test('Codex primary and secondary sub-day windows keep independent histories and
     const snap = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt }, now, history)
     snap.failed = true
     snap.pillLayout = Visibility.layout(snap, { autoMode: true }, now)
-    const lines = snap.windows.map(win => Card.why(snap, win, '1m', () => 'Retry'))
-    assert.equal(lines.filter(Boolean).length, 1)
+    const view = Card.present(snap, { isAuto: true, overview: false, age: '1m', t: () => 'Retry', paceLabel: Pace.label })
+    assert.equal(view.summaryText, '5-hour: Retry')
   }
   assert.deepEqual(Object.values(history).map(series => series.entries.length), [2, 2])
 })
@@ -231,6 +233,7 @@ test('either Codex window can drive the gauge without changing the other row', (
   const Usage = load('Usage.js')
   const Card = load('Card.js')
   const Visibility = load('Visibility.js')
+  const Pace = load('Pace.js')
   const now = Date.now()
   for (const worse of [0, 1]) for (const durations of [[2, 5], [5, 5]]) {
     const limits = durations.map((hours, i) => ({ label: `${hours}h window`, percent: i === worse ? .9 : .5,
@@ -239,10 +242,11 @@ test('either Codex window can drive the gauge without changing the other row', (
     snap.pillLayout = Visibility.layout(snap, { autoMode: true, sessionMode: 'full', numberMode: 'auto' }, now)
     assert.equal(snap.sessionPace.balanceStep, -2)
     assert.ok(snap.pillLayout.showSessionPace)
-    for (const { window, showNumber } of snap.pillLayout.sessions) {
+    const view = Card.present(snap, { isAuto: true, overview: false, age: '', t: (_, fallback) => fallback, paceLabel: Pace.label })
+    for (const [i, { window, showNumber }] of snap.pillLayout.sessions.entries()) {
       const urgent = window.left === 10
       assert.equal(showNumber, urgent)
-      assert.equal(Card.paceForWindow(snap, window).balanceStep, urgent ? -2 : 0)
+      assert.equal(view.windows[i].pace.balanceStep, urgent ? -2 : 0)
     }
   }
 })

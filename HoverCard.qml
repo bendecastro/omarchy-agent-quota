@@ -21,9 +21,16 @@ PopupCard {
 
   triggerMode: "hover"
 
-  readonly property var cardWindows: snapshot && Array.isArray(snapshot.windows) ? snapshot.windows : []
-  readonly property bool hasDriver: cardWindows.some(win => Card.isDriver(snapshot, win, isAuto))
-  readonly property var cardExtraLines: snapshot && Array.isArray(snapshot.extraLines) ? snapshot.extraLines : []
+  readonly property var card: {
+    const s = root.strings
+    return Card.present(root.snapshot, {
+      isAuto: root.isAuto,
+      overview: false,
+      age: updated.age,
+      t: (key, fallback) => s ? s.t(key) : fallback,
+      paceLabel: Pace.label
+    })
+  }
 
   function t(key, fallback) {
     return strings ? strings.t(key) : fallback
@@ -72,30 +79,27 @@ PopupCard {
     PanelSeparator {}
 
     Text {
-      id: blockerText
+      id: summaryText
       visible: text !== ""
       width: column.width
       textFormat: Text.PlainText
-      text: Card.blocker(root.snapshot, updated.age, root.t)
+      text: root.card.summaryText
       wrapMode: Text.WordWrap
       color: Commons.Color.popups.text
+      opacity: root.card.degraded ? 1.0 : 0.72
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
     }
 
     Repeater {
-      model: root.cardWindows
+      model: root.card.windows
       delegate: Column {
         id: winCard
         required property int index
         required property var modelData
-        readonly property var winPace: Card.paceForWindow(root.snapshot, modelData)
-        // With a driver, only the other labels step back; danger colours keep full strength.
-        readonly property bool quiet: root.hasDriver && !Card.isDriver(root.snapshot, modelData, root.isAuto)
-        readonly property bool blocked: Card.isBlocked(root.snapshot, modelData)
         width: column.width
         spacing: 2
-        opacity: (root.snapshot && (root.snapshot.stale || root.snapshot.failed)) || winCard.blocked ? 0.6 : 1.0
+        opacity: winCard.modelData.dimmed ? 0.6 : 1.0
 
         Item {
           width: winCard.width
@@ -107,10 +111,10 @@ PopupCard {
             textFormat: Text.PlainText
             text: winCard.modelData.label
             color: Commons.Color.popups.text
-            opacity: winCard.quiet && !winCard.blocked ? 0.65 : 1.0
+            opacity: winCard.modelData.labelOpacity
             font.family: Style.font.family
             font.pixelSize: Style.font.body
-            font.bold: !winCard.quiet && !winCard.blocked
+            font.bold: winCard.modelData.labelBold
           }
 
           Row {
@@ -121,28 +125,31 @@ PopupCard {
             Text {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
-              text: winCard.modelData.left + "%"
-              color: Pace.color(winCard.modelData.color, Commons.Color)
+              text: winCard.modelData.leftText
+              color: Pace.color(winCard.modelData.percentColorRole, Commons.Color)
+              opacity: winCard.modelData.percentOpacity
               font.family: Style.font.family
               font.pixelSize: Style.font.body
-              font.bold: true
+              font.bold: winCard.modelData.percentBold
             }
 
             PaceGauge {
               size: PaceGauge.Card
               fallbackColor: Commons.Color.popups.text
-              visible: winCard.winPace !== null
+              visible: winCard.modelData.paceVisible
+              opacity: winCard.modelData.paceGaugeOpacity
               anchors.verticalCenter: parent.verticalCenter
-              pace: winCard.winPace
+              pace: winCard.modelData.pace
               palette: root.palette
             }
 
             Text {
-              visible: text !== ""
+              visible: winCard.modelData.paceLabelVisible
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
-              text: Pace.label(winCard.modelData.left, winCard.winPace, root.t, winCard.blocked)
-              color: Pace.color(winCard.winPace ? winCard.winPace.color : winCard.modelData.color, Commons.Color, Commons.Color.popups.text, root.palette)
+              text: winCard.modelData.paceLabel
+              color: Pace.color(winCard.modelData.paceColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
+              opacity: winCard.modelData.paceLabelOpacity
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
@@ -158,7 +165,7 @@ PopupCard {
             textFormat: Text.PlainText
             text: root.t("hover.resetsIn", "Resets in ")
             color: Commons.Color.popups.text
-            opacity: winCard.blocked ? 0.85 : 0.65
+            opacity: winCard.modelData.resetOpacity
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
           }
@@ -172,46 +179,33 @@ PopupCard {
           }
 
           Text {
-            visible: String(winCard.modelData.resetAtText || "") !== ""
+            visible: winCard.modelData.resetAtText !== ""
             textFormat: Text.PlainText
-            text: " · " + String(winCard.modelData.resetAtText || "")
+            text: " · " + winCard.modelData.resetAtText
             color: Commons.Color.popups.text
-            opacity: winCard.blocked ? 0.85 : 0.65
+            opacity: winCard.modelData.resetOpacity
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
           }
         }
 
         Item {
-          visible: winCard.index < root.cardWindows.length - 1
+          visible: winCard.index < root.card.windows.length - 1
           width: winCard.width
           height: 2
         }
       }
     }
 
-    Text {
-      visible: root.cardWindows.length === 0 && blockerText.text === ""
-      width: column.width
-      textFormat: Text.PlainText
-      text: Card.statusSummary(root.snapshot, root.t)
-      color: Commons.Color.popups.text
-      opacity: 0.72
-      wrapMode: Text.WordWrap
-      font.family: Style.font.family
-      font.pixelSize: Style.font.caption
-    }
-
     Row {
       id: credits
-      readonly property var parts: Card.resetCreditsText(root.snapshot && root.snapshot.resetCredits, root.t)
-      visible: parts[0] !== ""
+      visible: root.card.credits.visible
       width: column.width
       spacing: 0
 
       Text {
         textFormat: Text.PlainText
-        text: credits.parts[0]
+        text: root.card.credits.prefix
         color: Commons.Color.popups.text
         opacity: 0.78
         font.family: Style.font.family
@@ -219,9 +213,9 @@ PopupCard {
       }
 
       Text {
-        visible: credits.parts[2] !== ""
+        visible: root.card.credits.expiry !== ""
         textFormat: Text.PlainText
-        text: credits.parts[1]
+        text: root.card.credits.separator
         color: Commons.Color.popups.text
         opacity: 0.65
         font.family: Style.font.family
@@ -229,25 +223,24 @@ PopupCard {
       }
 
       Text {
-        visible: credits.parts[2] !== ""
+        visible: root.card.credits.expiry !== ""
         textFormat: Text.PlainText
-        text: credits.parts[2]
-        color: Pace.color(root.snapshot?.resetCredits?.expiryColor, Commons.Color)
+        text: root.card.credits.expiry
+        color: Pace.color(root.card.credits.expiryColorRole, Commons.Color)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
     }
 
     Repeater {
-      model: root.cardExtraLines
+      model: root.card.extraLines
       delegate: Text {
-        required property string modelData
-        readonly property bool exhausted: /— 0% left\b/.test(modelData)
+        required property var modelData
         width: column.width
         textFormat: Text.PlainText
-        text: modelData
-        color: exhausted ? Commons.Color.urgent : Commons.Color.popups.text
-        opacity: (root.snapshot && (root.snapshot.stale || root.snapshot.failed)) ? 0.6 : exhausted ? 1.0 : 0.65
+        text: modelData.text
+        color: modelData.colorRole === "urgent" ? Commons.Color.urgent : Commons.Color.popups.text
+        opacity: modelData.opacity
         elide: Text.ElideRight
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
