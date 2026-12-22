@@ -30,7 +30,10 @@ test('active limits only, ordered shortest first with model limits separate and 
   assert.equal(week.resetText, '3d12h')
   assert.equal(week.resetColor, '')
   assert.match(week.resetAtText, /\w{3}.*\d\d:\d\d/)
-  assert.match(data.extraLines[0], /Fable Weekly.*65%/)
+  assert.equal(data.extraLines[0].exhausted, false)
+  assert.match(data.extraLines[0].text, /Fable Weekly.*65%/)
+  assert.doesNotMatch(data.tooltip, /\[object Object\]/)
+  assert.match(data.tooltip, /Fable Weekly.*65%/)
   assert.equal(data.sessionPace.balanceStep, 0)
   assert.equal(data.sessionPace.color, 'onPace')
   // 65% left with half the week to go: Slacking, plain rather than on-pace green.
@@ -210,7 +213,10 @@ test('Codex model titles never replace account windows or pace', () => {
       assert.deepEqual(data.windows, expected.windows)
       assert.deepEqual(data.sessionPace, expected.sessionPace)
       assert.deepEqual(data.weeklyPace, expected.weeklyPace)
-      assert.ok(data.extraLines[0].startsWith(model.title + ' — 0% left'))
+      assert.ok(data.extraLines[0].text.startsWith(model.title + ' — 0% left'))
+      assert.equal(data.extraLines[0].exhausted, true)
+      assert.doesNotMatch(data.tooltip, /\[object Object\]/)
+      assert.match(data.tooltip, new RegExp(model.title + ' — 0% left'))
     }
   }
 })

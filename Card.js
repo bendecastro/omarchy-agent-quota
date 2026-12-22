@@ -89,3 +89,104 @@ function setupAction(snap) {
   if (snap.setup) return 'setup'
   return ''
 }
+
+function present(snapshot, options) {
+  const { isAuto = false, overview = false, age = '', t, paceLabel } = options || {}
+  const degraded = !!(snapshot && (snapshot.stale || snapshot.failed))
+  const action = setupAction(snapshot)
+  const rawWindows = snapshot && !snapshot.error && Array.isArray(snapshot.windows) ? snapshot.windows : []
+  const rawExtraLines = snapshot && !snapshot.error && Array.isArray(snapshot.extraLines) ? snapshot.extraLines : []
+  const hasDriver = rawWindows.some(win => isDriver(snapshot, win, isAuto))
+  const hasCookedWindow = rawWindows.some(win => win.left === 0)
+
+  const windows = rawWindows.map(win => {
+    const winPace = paceForWindow(snapshot, win)
+    const driver = isDriver(snapshot, win, isAuto)
+    const blocked = isBlocked(snapshot, win)
+    const calmPercent = isCalmPercent(snapshot, win, isAuto)
+    const quiet = hasDriver && !driver
+    const calmPace = !!(winPace && !winPace.color && !driver && !blocked)
+    const paceLabelText = paceLabel(win.left, winPace, t, blocked)
+    return {
+      label: win.label,
+      left: win.left,
+      leftText: win.left + '%',
+      percentColorRole: win.color || '',
+      percentOpacity: overview ? (calmPercent && !blocked && !degraded ? 0.72 : 1.0) : 1.0,
+      percentBold: overview ? !calmPercent : true,
+      labelOpacity: overview ? (driver || blocked || degraded ? 1.0 : 0.72) : (quiet && !blocked ? 0.65 : 1.0),
+      labelBold: overview ? driver : (!quiet && !blocked),
+      driver,
+      calmPercent,
+      pace: winPace,
+      paceLabel: paceLabelText,
+      paceColorRole: winPace ? winPace.color : (win.color || ''),
+      paceGaugeOpacity: overview ? (winPace !== null ? (calmPace ? 0.72 : 1.0) : 0) : 1.0,
+      paceLabelOpacity: overview ? (calmPace ? 0.72 : 1.0) : 1.0,
+      paceVisible: overview ? (winPace !== null || blocked) : (winPace !== null),
+      paceLabelVisible: overview ? (paceLabelText !== '' || (degraded && hasCookedWindow)) : (paceLabelText !== ''),
+      resetText: win.resetText || '',
+      resetAtText: win.resetAtText || '',
+      resetOpacity: overview ? (blocked || degraded ? 0.85 : 0.7) : (blocked ? 0.85 : 0.65),
+      blocked,
+      dimmed: degraded || blocked,
+    }
+  })
+
+  const extraLines = rawExtraLines.map(line => {
+    const exhausted = !!line.exhausted
+    return {
+      text: line.text,
+      exhausted,
+      colorRole: exhausted ? 'urgent' : '',
+      opacity: degraded ? 0.6 : exhausted ? 1.0 : 0.65,
+    }
+  })
+
+  const summaryText = degraded
+    ? blocker(snapshot, age, t)
+    : (overview && action !== '')
+      ? ''
+      : rawWindows.length === 0
+        ? statusSummary(snapshot, t)
+        : ''
+
+  const parts = resetCreditsText(snapshot && snapshot.resetCredits, t)
+  const credits = {
+    visible: parts[0] !== '',
+    prefix: parts[0],
+    separator: parts[1],
+    expiry: parts[2],
+    expiryColorRole: (snapshot && snapshot.resetCredits && snapshot.resetCredits.expiryColor) || '',
+    fullText: parts.join(''),
+  }
+
+  return { degraded, setupAction: action, summaryText, windows, extraLines, credits }
+}
+
+function updateLine(snapshot, feedback, provider, options) {
+  const { now, t, agentId, updateAge, hasStrings = true } = options || {}
+  const status = (feedback && feedback[agentId(provider)]) || ''
+  const age = updateAge(snapshot?.limitsFetchedAt, now)
+  const fetchedAt = Number(snapshot?.limitsFetchedAt)
+  const isOld = Number.isFinite(fetchedAt) && fetchedAt > 0 && (now - fetchedAt) >= 15 * 60000
+  const blockerShowsAge = !!(snapshot && snapshot.stale === true
+    && Array.isArray(snapshot.windows) && snapshot.windows.length > 0 && age !== '')
+  const shouldShow = status !== '' || (!blockerShowsAge && (snapshot?.stale === true || snapshot?.failed === true || isOld))
+  let text = ''
+  if (hasStrings && shouldShow) {
+    if (status === 'running') text = t('refresh.running', 'Refreshing…')
+    else if (status === 'busy') text = t('refresh.busy', 'Another refresh is running')
+    else if (status === 'failed' && !snapshot?.failed) text = t('refresh.failed', 'Refresh failed')
+    else if (status === 'skipped' || age === 'now') text = t('refresh.justNow', 'Updated just now')
+    else text = age ? t('refresh.age', 'Updated %1 ago').replace('%1', age) : ''
+  }
+  return {
+    visible: text !== '',
+    text,
+    age,
+    colorRole: status === 'failed' ? 'urgent' : status ? 'accent' : '',
+    opacity: status ? 1 : 0.65,
+    blockerShowsAge,
+  }
+}

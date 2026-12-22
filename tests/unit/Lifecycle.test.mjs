@@ -18,6 +18,7 @@ function harness(startNow) {
   const Refresh = load('Refresh.js')
   const Visibility = load('Visibility.js')
   const Card = load('Card.js')
+  const Pace = load('Pace.js')
   const Settings = load('Settings.js')
   const state = { history: {}, running: false, feedback: {} }
   const visibilityMemory = {}
@@ -41,7 +42,7 @@ function harness(startNow) {
     const after = { [cmd[2]]: snapFrom(cmd[2] === 'agy' ? 'gemini' : cmd[2], afterRec) }
     Refresh.release(state, cmd, before, after, currentNow)
   }
-  return { Usage, Refresh, Visibility, Card, Settings, state, visibilityMemory, setNow, snapFrom, publish, tick, finish }
+  return { Usage, Refresh, Visibility, Card, Pace, Settings, state, visibilityMemory, setNow, snapFrom, publish, tick, finish }
 }
 
 test('multi-tick reset crossover waits 10s settle buffer then transitions without ? flash', () => {
@@ -313,9 +314,12 @@ test('exhaustive cross-window state matrix enforces signal, degraded card, and c
       if (sWin.left === 0 && wWin.pace?.balanceStep === 2) {
         assert.notEqual(wWin.pace.color, 'surplus', label)
       }
-      for (const win of snap.windows) {
-        const calm = h.Card.isCalmPercent(snap, win, isAuto)
-        if (win.left === 0 || win.color || win.nudge || h.Card.isDriver(snap, win, isAuto)) {
+      const card = h.Card.present(snap, { isAuto, overview: true, age: '5m', t, paceLabel: h.Pace.label })
+      for (let i = 0; i < snap.windows.length; i++) {
+        const win = snap.windows[i]
+        const w = card.windows[i]
+        const calm = w.calmPercent
+        if (win.left === 0 || win.color || win.nudge || w.driver) {
           assert.equal(calm, false, `${label} ${win.label}`)
         }
         if (win.pace && [-2, -1, 2].includes(win.pace.balanceStep)) {
@@ -324,12 +328,12 @@ test('exhaustive cross-window state matrix enforces signal, degraded card, and c
       }
     } else if (health === 'stale') {
       assert.equal(snap.stale, true, label)
-      const blocker = h.Card.blocker(snap, '2h', t)
+      const blocker = h.Card.present(snap, { isAuto, overview: true, age: '2h', t, paceLabel: h.Pace.label }).summaryText
       if (wWin.left === 0 && sWin.left > 0) assert.match(blocker, /^Weekly:/, label)
     } else {
       // failed-1 / failed-2
       assert.equal(snap.failed, true, label)
-      const blocker = h.Card.blocker(snap, '5m', t)
+      const blocker = h.Card.present(snap, { isAuto, overview: true, age: '5m', t, paceLabel: h.Pace.label }).summaryText
       assert.doesNotMatch(blocker, /No fresh reading/, label)
       assert.match(blocker, /Could not read usage\./, label)
       if (wWin.left === 0 && sWin.left > 0) assert.match(blocker, /^Weekly:/, label)

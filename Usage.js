@@ -146,7 +146,10 @@ function readRecord(provider, record, now, history, monitorSession) {
     const reset = Date.parse(limit.resetsAt)
     const remaining = reset - now
     if (!duration) {
-      if (name) data.extraLines.push(`${name} — ${left}% left` + (remaining > 0 ? `, resets in ${countdown(remaining)}` : ''))
+      if (name) data.extraLines.push({
+        text: `${name} — ${left}% left` + (remaining > 0 ? `, resets in ${countdown(remaining)}` : ''),
+        exhausted: left === 0,
+      })
       continue
     }
     if (monitorSession && duration < day && age >= hour / 2) data.stale = true
@@ -179,7 +182,7 @@ function readRecord(provider, record, now, history, monitorSession) {
   if (data.stale) data.sessionPace = data.weeklyPace = null
   const lowest = data.windows.reduce((min, win) => Math.min(min, win.left), 100)
   data.status = data.stale ? 'stale' : lowest <= 10 ? 'critical' : lowest <= 25 ? 'warning' : 'normal'
-  data.tooltip = data.windows.map(w => `${w.label}: ${w.left}% left`).concat(data.extraLines).join('\n') || 'No usable limits'
+  data.tooltip = data.windows.map(w => `${w.label}: ${w.left}% left`).concat(data.extraLines.map(line => line.text)).join('\n') || 'No usable limits'
   return data
 }
 
@@ -193,7 +196,7 @@ function readRecord(provider, record, now, history, monitorSession) {
  * - windows (sessions before weekly): kind ('session'|'weekly'), index within kind, pace, durationMs, resetsInMs
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
  *   resetColor (always plain), nudge (boolean), blockedByWeekly (boolean).
- * - sessionPace, weeklyPace: worst step per kind, null or {balanceStep: -2..2, color}; extraLines: string[].
+ * - sessionPace, weeklyPace: worst step per kind, null or {balanceStep: -2..2, color}; extraLines: Array<{text, exhausted}>.
  * - resetCredits: null or {count, expiryText, expiryColor}; empty strings without near expiry.
  */
 function snapshot(provider, record, now, history = {}, monitorSession = true) {
