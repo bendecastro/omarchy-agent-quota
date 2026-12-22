@@ -12,6 +12,7 @@ Dependencies: none new
 Planned by: antigravity · gemini-neon:high
 Weight: Replaces open globals, 3 ad-hoc widgets[0] lookups, duplicate per-monitor timers, and split unplug hand-off → replace RefreshState.js with ShellState.js coordinator rather than adding a second layer.
 Plan review: research subagent (Plan Re-Reviewer Stateful), approved (round 2)
+Held by: pi 01a29c99 since 2026-12-22 07:31 UTC
 
 ## Steps
 
