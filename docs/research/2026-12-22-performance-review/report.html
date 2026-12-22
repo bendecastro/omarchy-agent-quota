@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Quota: performance review 2026-12-22</title>
+<style>
+:root{color-scheme:dark;--bg:#16161e;--card:#1f2030;--sub:#1a1b26;--fg:#c0caf5;--mut:#8a90b0;--acc:#7aa2f7;--ok:#9ece6a;--warn:#e0af68;--bad:#f7768e;--line:#33364a;--code:#2a2c3f}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,sans-serif;max-width:1000px;margin:2rem auto;padding:0 1.2rem 3rem}
+h1{font-size:1.6rem;margin:0 0 .35rem;letter-spacing:-.01em}
+h2{font-size:1.12rem;margin:0 0 .6rem;line-height:1.35}
+h3{font-size:.98rem;margin:0 0 .45rem;color:var(--acc)}
+p{margin:.5rem 0}
+ul{margin:.4rem 0;padding-left:1.3rem}
+li{margin:.3rem 0}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:.05em .32em;border-radius:4px;color:#d5dcf9}
+.meta{color:var(--mut);font-size:13.5px;margin:0 0 1rem}
+.lead{background:var(--sub);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;padding:.85rem 1.05rem;margin:1rem 0 1.4rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.1rem 1.25rem;margin:1.25rem 0}
+.card.muted{background:var(--sub)}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem;margin-bottom:.3rem}
+.tag{font-size:12px;font-weight:600;padding:.14em .65em;border-radius:99px;border:1px solid;white-space:nowrap}
+.strong{color:var(--ok);border-color:rgba(158,206,106,.45);background:rgba(158,206,106,.08)}
+.explore{color:var(--warn);border-color:rgba(224,175,104,.45);background:rgba(224,175,104,.08)}
+.summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.75rem;margin:1rem 0 1.4rem}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.7rem .9rem}
+.stat .num{font:600 1.25rem/1.2 ui-monospace,monospace;color:var(--acc)}
+.stat .lbl{font-size:12.5px;color:var(--mut);margin-top:.15rem}
+dl{margin:.35rem 0}
+dt{font-weight:600;color:#dce2ff;margin-top:.6rem}
+dd{margin:.15rem 0 0 1rem}
+.prov{margin-top:.7rem;padding:.6rem .8rem;background:var(--sub);border:1px solid var(--line);border-radius:7px;font-size:13.5px;color:var(--mut)}
+.prov b{color:var(--fg)}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:.85rem;margin:.85rem 0 .2rem}
+.ba .pane{background:var(--sub);border:1px dashed var(--line);border-radius:8px;padding:.65rem .8rem;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow-x:auto}
+.ba .pane b{display:block;font:600 12px/1.3 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin-bottom:.35rem}
+.ba .after{border-color:rgba(158,206,106,.45)}
+.ba .after b{color:var(--ok)}
+.ba .before b{color:var(--bad)}
+.rec{background:var(--card);border:1px solid rgba(122,162,247,.5);border-radius:10px;padding:1.1rem 1.25rem;margin:1.5rem 0 0}
+.ask{font-size:1.05rem;font-weight:600;color:#ffffff;margin-top:.85rem}
+@media (max-width:720px){.ba{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;margin:.8rem 0 1.4rem;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:.45rem .6rem;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.good{color:var(--ok)}.miss{color:var(--bad)}.near{color:var(--warn)}
+h2.sec{margin-top:2rem}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<h1>Agent Quota: performance review</h1>
+<p class="meta">2026-12-22 &middot; commit <code>090c7ae</code> &middot; project type: local-data interactive app (Omarchy shell plugin, Quickshell/QML with plain JavaScript modules). No production code was changed.</p>
+
+<div class="lead">
+<p><b>Short answer.</b> On today's setup (one monitor, records at today's size) and a quiet machine, every timed journey meets its target except one that is borderline: the first Overview opening after login. At the largest agreed size, the 30-second poll holds up the bar for several frames, because one poll publishes every provider five times instead of once.</p>
+<p>Memory did not grow over 2,000 polls (about a tenth of the agreed week), the hover card and manual refresh are well inside their targets, and the gate takes about a third to a half of its limit.</p>
+</div>
+
+<h2 class="sec">Journeys and targets</h2>
+<p>The owner confirmed the journeys, sizes and targets on 2026-12-22 and reported nothing that feels slow. <b>Normal day:</b> 5 providers, 1 monitor, records of about 6 KB each. <b>Most:</b> 5 providers, 3 monitors, records of about 60 KB each with 8 limits, one week without restarting the shell (20,160 polls).</p>
+<div class="wrap"><table>
+<tr><th>Journey</th><th>Target</th><th>Normal day</th><th>Most</th><th>Verdict</th></tr>
+<tr><td>Hover a pill to see its card (after the deliberate 260 ms delay)</td><td class="n">100 ms</td><td class="n">first 15.8 ms (max 31.2)<br>again 2.3 ms (max 5.3)</td><td class="n">first 16.6 ms (max 22.4)<br>again 2.9 ms (max 3.3)</td><td class="good">Meets</td></tr>
+<tr><td>Click to open Overview</td><td class="n">100 ms</td><td class="n">first 111 ms (63&ndash;251)<br>again 2.7 ms (max 3.6)</td><td class="n">first 90 ms (58&ndash;111)<br>again 2.2 ms (max 3.0)</td><td class="near">First opening borderline; later ones meet</td></tr>
+<tr><td>Poll every 30 s without holding up the bar</td><td class="n">16 ms</td><td class="n">7.2 and 9.4 ms (max 15.8)</td><td class="n">54.7 and 66.2 ms (max 98.1)</td><td class="miss">Meets on a normal day, misses at most</td></tr>
+<tr><td>Memory stays flat all day</td><td class="n">no growth</td><td colspan="2">99.1 MB after 20 polls, 97.9 MB after 2,000. Opening and closing both cards 1,000 times: 106.3 MB at 100, 99.2 MB at 1,000. Pace history over a simulated week: at most 70 entries. One monitor, normal records.</td><td class="good">No growth seen; a full week was not run</td></tr>
+<tr><td>Refresh by hand shows &ldquo;Refreshing&hellip;&rdquo;</td><td class="n">100 ms</td><td class="n">29.6 ms (max 40.7)</td><td class="n">40.0 ms (max 62.6)</td><td class="good">Meets</td></tr>
+<tr><td>Run <code>scripts/gate</code></td><td class="n">10 s</td><td class="n" colspan="2">3.5, 3.5 and 4.9 s</td><td class="good">Meets</td></tr>
+</table></div>
+<p class="meta">Opening and refresh rows: median of 6 fresh starts, one monitor at both record sizes. Poll rows: medians of two runs of 36 polls each, after both cards had been opened once.</p>
+
+<h2 class="sec">How it was measured</h2>
+<ul>
+<li>The real <code>BarWidget.qml</code> ran in a throwaway sandbox on Omarchy's own shell components, offscreen, with generated records and a stand-in for the usage fetch. The live bar, real records and provider services were not used.</li>
+<li>Command shape: <code>QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software taskset -c 0 qs -p &lt;sandbox&gt;/shell.qml</code>, on an i5-1334U. Poll time is the synchronous time of <code>ShellState.tick</code> plus <code>refreshUsage(false, "")</code>. Opening time runs from the call to the first rendered frame.</li>
+<li>Other work on the machine changed the timings a lot. The figures above come from a period with a load average between 2 and 3. Timings from busier periods are left out of the table. Treat the figures as the right size, not exact to the millisecond.</li>
+<li>A busy machine changes the verdict. With other work running, seven first Overview openings took between 92 and 692 ms, and the medians of seven one-monitor poll runs ranged from 11 to 58 ms. These runs are a warning, not a baseline, because the other load was not controlled.</li>
+<li>Counts of function calls come from the same rig with counters added to a scratch copy. They don't depend on machine load.</li>
+<li>The QML profiler did not produce a trace here, so causes were tested by changing one thing at a time in a scratch copy and timing it again.</li>
+</ul>
+
+<h2 class="sec">Ranked candidates</h2>
+<div class="wrap"><table>
+<tr><th>#</th><th>Candidate</th><th>Journey</th><th>Against target</th><th>Evidence</th><th>Strength</th></tr>
+<tr><td>1</td><td>Publish once per poll, not once per provider</td><td>Leave it running</td><td>Misses at the largest size, meets on a normal day</td><td>Measured</td><td>Strong</td></tr>
+<tr><td>2</td><td>Build the Settings tab only when it is opened</td><td>First Overview opening</td><td>Borderline at both sizes</td><td>Measured</td><td>Worth exploring</td></tr>
+<tr><td>3</td><td>Read the records once for all monitors</td><td>Leave it running, several monitors</td><td>Misses with 3 monitors</td><td>Measured</td><td>Worth exploring</td></tr>
+</table></div>
+
+<div class="card">
+<div class="head"><h2>1. Publish once per poll, not once per provider</h2><span class="tag strong">Strong</span></div>
+<p>Every 30 seconds the bar stops responding while the plugin redoes the same work five times. On one monitor today that fits in a frame. With larger records or more monitors it doesn't.</p>
+<dl>
+<dt>Files</dt><dd><code>RecordsReader.qml:29-46</code>, <code>BarWidget.qml:40-51</code>, <code>HoverCard.qml:24</code>, <code>SettingsPopup.qml:635-637</code></dd>
+<dt>Evidence tier and fix class</dt><dd>Measured. Hot-path tuning.</dd>
+<dt>Problem</dt><dd><code>reloadUsage</code> re-reads each provider in turn, and each <code>readUsage</code> call replaces the whole <code>snapshots</code> map (<code>RecordsReader.qml:30-32</code>). Each replacement re-runs <code>Visibility.publishAll</code> over all five providers. One poll on one monitor therefore makes 5 parses, 5 <code>publishAll</code> calls and 25 <code>publish</code> calls, even when no record changed. Once Overview and the hover card have been opened, they also recompute while closed: 30 <code>Card.present</code> and 30 <code>Card.updateLine</code> calls per poll.</dd>
+<dt>Numbers (median of each run, 36 polls per run)</dt><dd>
+<div class="wrap"><table><tr><th>Setup</th><th>Before any card was opened</th><th>After both were opened once</th></tr>
+<tr><td>1 monitor, normal records</td><td class="n">4.8 and 8.9 ms</td><td class="n">7.2 and 9.4 ms</td></tr>
+<tr><td>1 monitor, large records</td><td class="n">11.6 and 15.4 ms</td><td class="n">17.5 and 25.9 ms</td></tr>
+<tr><td>3 monitors, normal records</td><td class="n">18.6 and 22.4 ms</td><td class="n">17.0 and 30.9 ms</td></tr>
+<tr><td>3 monitors, large records</td><td class="n">35.1 and 36.7 ms</td><td class="n">54.7 and 66.2 ms</td></tr></table></div></dd>
+<dt>Tried in a scratch copy</dt><dd>Assigning the snapshots once per re-read cut one poll on one monitor from 5 <code>publishAll</code> calls to 1, from 25 <code>publish</code> calls to 5, and from 30 <code>Card.present</code> calls to 6. Parsing stayed at 5. The time saved is not proven: the machine was too busy during the paired timing runs, and most of them timed out.</dd>
+<dt>Modular direction</dt><dd>Make <code>reloadUsage</code> collect all re-read snapshots and assign <code>snapshots</code> once at the end. A single record changing on disk keeps its own update. If closed cards still matter after that, give them their snapshot only while open.</dd>
+<dt>Guardrail to add</dt><dd>Dynamic, but load-independent: a QML test that re-reads five providers and fails if <code>snapshots</code> changes more than once.</dd>
+</dl>
+<div class="ba"><div class="pane before"><b>Before, one monitor</b>poll
+ read claude -> publish all 5 -> redraw
+ read codex  -> publish all 5 -> redraw
+ read gemini -> publish all 5 -> redraw
+ read grok   -> publish all 5 -> redraw
+ read muse   -> publish all 5 -> redraw
+ = 25 publishes</div><div class="pane after"><b>After, one monitor</b>poll
+ read claude, codex, gemini, grok, muse
+   -> publish all 5 -> redraw
+ = 5 publishes</div></div>
+</div>
+
+<div class="card">
+<div class="head"><h2>2. Build the Settings tab only when it is opened</h2><span class="tag explore">Worth exploring</span></div>
+<p>The first click after login takes about as long as the limit allows, partly because it also builds a Settings tab nobody asked for.</p>
+<dl>
+<dt>Files</dt><dd><code>SettingsPopup.qml:622-630</code> (Overview), <code>:863-874</code> (Settings), <code>BarWidget.qml:429-453</code> (loader)</dd>
+<dt>Evidence tier and fix class</dt><dd>Measured. Structural refactor (small).</dd>
+<dt>Problem</dt><dd>Both tabs are plain <code>Column</code>s switched with <code>visible</code>, so opening Overview creates every Settings row too. The popup holds 51 buttons on that first opening. Later openings reuse it and take 2 to 3 ms.</dd>
+<dt>Tried in a scratch copy</dt><dd>Leaving out only the five provider rows of the hidden tab cut the buttons built on first opening from 51 to 26. In four runs each, the first opening took 40, 44, 47 and 86 ms, against 57, 66, 86 and 87 ms unchanged. A later, larger comparison ran on a busy machine and was too noisy to confirm the gain.</dd>
+<dt>Ruled out</dt><dd>Each button rebuilds the shared <code>cursorButtons</code> list as it is created (<code>SettingsPopup.qml:78</code>), which grows with the square of the button count. Batching those updates gave no visible gain at 51 buttons (four runs: 64, 66, 71 and 114 ms, against 57, 66, 86 and 87 ms unchanged), so it is not a candidate.</dd>
+<dt>Modular direction</dt><dd>Put the Settings tab behind a <code>Loader</code> that activates the first time the tab is shown and then stays. Keyboard focus and tab switching must keep working.</dd>
+<dt>Guardrail to add</dt><dd>Dynamic, load-independent: open Overview in the QML harness and fail if any Settings button exists.</dd>
+</dl>
+<div class="ba"><div class="pane before"><b>Before</b>first click
+ -> build Overview
+ -> build Settings (hidden)
+ -> show Overview</div><div class="pane after"><b>After</b>first click
+ -> build Overview
+ -> show Overview
+first Settings click
+ -> build Settings -> show</div></div>
+</div>
+
+<div class="card">
+<div class="head"><h2>3. Read the records once for all monitors</h2><span class="tag explore">Worth exploring</span></div>
+<p>Each extra monitor adds a full copy of the poll's work, all in the same moment. This doesn't affect a one-monitor setup.</p>
+<dl>
+<dt>Files</dt><dd><code>ShellState.js:62-65</code>, <code>BarWidget.qml:53-58</code>, <code>BarWidget.qml:476-478</code>, <code>RecordsReader.qml:7-27</code></dd>
+<dt>Evidence tier and fix class</dt><dd>Measured. Structural refactor.</dd>
+<dt>Problem</dt><dd>Every widget owns a <code>RecordsReader</code>, and <code>tick</code> makes each one re-read the same five files. One poll with 3 monitors makes 15 parses and 75 <code>publish</code> calls, against 5 and 25 with one. Before any card was opened, polls took 18.6 and 22.4 ms on 3 monitors against 4.8 and 8.9 ms on one (normal records).</dd>
+<dt>Modular direction</dt><dd>Let the host widget read and publish, and hand the result to the others through <code>ShellState</code>, which already shares refresh and sign-in state. Do candidate 1 first and measure again: it may bring 3 monitors close enough to drop this one.</dd>
+<dt>Guardrail to add</dt><dd>Dynamic, load-independent: with three widgets registered, one tick must parse each record once.</dd>
+</dl>
+<div class="ba"><div class="pane before"><b>Before, 3 monitors</b>tick
+ monitor 1: read 5, publish
+ monitor 2: read 5, publish
+ monitor 3: read 5, publish</div><div class="pane after"><b>After, 3 monitors</b>tick
+ host: read 5, publish
+   -> monitors 1, 2, 3 show it</div></div>
+</div>
+
+<h2 class="sec">Latent risks, outside the agreed journeys</h2>
+<ul>
+<li><b>A quota fetch can start a full history scan.</b> Structural. The plugin asks for <code>--limits-only</code> (<code>Refresh.js:71</code>), but Omarchy reuses its last scan for only 900 seconds (<code>LIMITS_ONLY_REUSE_SECONDS</code> in Omarchy's <code>collectors.py:57</code>). When Omarchy's own Agents panel hasn't scanned within that time, the plugin's fetch does the scan. The code is Omarchy's, at idle priority. The plugin's share of it was not measured.</li>
+<li><b>Update-age timers keep running after Overview closes.</b> Measured. <code>UpdateLabel.qml:37-43</code> runs while its parent is visible, and that stays true in a closed popup: 5 label updates every 10 seconds. The cost is too small to rank.</li>
+</ul>
+
+<h2 class="sec">Earlier observations</h2>
+<p>There is no earlier performance review, and <code>work/0-ideas.md</code> holds no performance notes, so there was nothing to verify or discard. <code>docs/guardrails/README.md</code> lists no targets, budgets or checks yet.</p>
+
+<h2 class="sec">Coverage</h2>
+<div class="wrap"><table>
+<tr><th>Category</th><th>Status</th><th>Notes</th></tr>
+<tr><td>Computing</td><td>Measured</td><td>Poll and publish counts, timings at both sizes.</td></tr>
+<tr><td>Waiting</td><td>Measured in part</td><td>Blocking record reads are included in the poll time. Provider network time belongs to Omarchy and was not assessed.</td></tr>
+<tr><td>Memory growth</td><td>Measured in part</td><td>2,000 polls and 1,000 card openings in the shell; a full week for pace history only, in Node.</td></tr>
+<tr><td>Startup</td><td>Measured in part</td><td>First hover and first Overview. Shell start and login were not assessed.</td></tr>
+<tr><td>Size and transfer</td><td>Measured</td><td>Records at 6 KB and 60 KB. The plugin has no build output.</td></tr>
+<tr><td>Fixed per-action delays</td><td>Read only</td><td>The 260 ms hover delay (<code>BarWidget.qml:400</code>) is deliberate and excluded.</td></tr>
+<tr><td>Worst-case latency</td><td>Measured in part</td><td>Maximums are reported. Behaviour on a busy machine was seen but not controlled.</td></tr>
+<tr><td>Perceived speed</td><td>Measured</td><td>Feedback after a manual refresh.</td></tr>
+<tr><td>Developer loop</td><td>Measured</td><td>Three gate runs. The last five CI runs took 15 to 19 s.</td></tr>
+<tr><td>Running cost</td><td>Read only</td><td>Battery and the cost of Omarchy's collectors were not measured.</td></tr>
+<tr><td>Guardrail coverage and drift</td><td>Read only</td><td>No performance guardrails exist, so there are no budget raises to check.</td></tr>
+</table></div>
+<p><b>Not assessed:</b> the live bar, real GPU rendering, layer-shell window placement, panel animation and real multi-monitor hardware. The offscreen rig leaves these out, so real openings may take longer than the figures here.</p>
+
+<div class="rec">
+<h2>Top recommendation</h2>
+<p>Start with candidate 1. It is a small change in one file, it has the largest miss, and it reduces the work behind candidate 3. If nothing changes, a one-monitor setup on a quiet machine still meets its targets, apart from the borderline first opening. Every candidate starts with a repeatable benchmark, because the gains in time are not proven yet.</p>
+<p class="ask">Which of these would you like to explore?</p>
+</div>
+</body>
+</html>
