@@ -10,9 +10,8 @@ Planned: bc-draft-to-ready 2026-12-21
 Dependencies: none new
 Planned by: antigravity · gemini-neon:high
 Weight: Concentrates the BarWidget/Visibility/RefreshState publication seam and removes BarWidget/ProviderItem regex slicing → deepen Visibility.js rather than adding a new module.
-Plan review: bc-drain-reviewer, approved (replan-1)
-Replanning: state-model review round 2 finding (stale-visible exits to stale-calm when another stale/expired reading passes calmStale) — decides: agent
-Rounds: 2 blocking reviews, 1 replans
+Plan review: bc-drain-reviewer, approved (replan-2)
+Rounds: 2 blocking reviews, 2 replans
 Held by: antigravity driver since 2026-12-22 03:43 UTC
 
 ## Steps
@@ -55,3 +54,7 @@ Pending.
   - `requirements.md` § State model: added `resetExpiredAt === expiredAt`, `(resetAttempts || 0) < 2`, and `reading.limitsFetchedAt >= expiredAt` to `reset-grace-skew-retry`, plus explicit non-failure exit when `resetAttempts >= 2`, `resetExpiredAt !== expiredAt`, or `reading.limitsFetchedAt < expiredAt` (`Visibility.js:31-34`, `Lifecycle.test.mjs:136-142`).
   - `requirements.md` § Implementation Decisions: specified defaults for omitted/nullish `state` and `state.memory` (ephemeral `{}` per call, no throw, no hidden global) and `clearProvider(undefined, provider)` (safe no-op).
   - `plan.md`: set `Plan review: pending`; reminded Step 3 builder to replace the fallback `root.pillSnapshot(...)` expression in `BarWidget.qml`'s `Repeater` delegate (`BarWidget.qml:372`) while keeping `countShown` (`BarWidget.qml:145-147`).
+  Changed in `023-replan-2` (uncommitted for independent plan check; `Replanning:` and `Rounds:` preserved intact per handoff):
+  - `requirements.md` § State model: added shared `staleAuto(failures)` helper definition routing every stale Auto output through `now >= state.graceUntil && !calmStale(...)` (and `On` mode ignoring both), plus an explicit retained-`lastFreshAutoNeeded` summary classifying all 12 rows (`false`, not `false`, or depends on retained value).
+  - `requirements.md` § State model: swept every stale-emitting cell across all 12 rows (`unseen`, `fresh-calm`, `fresh-active`, `reset-grace`, `reset-grace-skew-retry`, `failed-1`, `failed-2+`, `stale-calm`, `stale-visible`, `after-error`, `after-setup`, `after-idle`) to remove unconditional `"Auto ? shown"` and `"remains stale-visible"` claims. Key fixes: `stale-visible` can exit to `stale-calm` when `now < graceUntil` or retained `autoNeeded === false` with a stale/expired reading meeting `calmStale` (e.g. newer `T2 !== T1`, `!hasZeroLeft`, `failures < 2`, or widened `maxAge`); `failed-2+` failing-grace cell now covers `!sameFetch` (`failures: 0` / `60m`) entering `stale-calm` when retained `autoNeeded === false`; `failed-1` failing-grace and `failures: 1` cells cover both `!sameFetch` and `sameFetch` with `graceUntil`; `unseen`, `fresh-active`, `stale-calm`, `after-error`, `after-setup`, and `after-idle` stale fallbacks all route through `staleAuto`.
+  - `plan.md`: set `Plan review: pending`; kept `Replanning:` and `Rounds: 2 blocking reviews, 1 replans` intact; Step 1 left unchecked.
