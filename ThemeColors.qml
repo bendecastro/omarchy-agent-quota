@@ -24,7 +24,6 @@ QtObject {
   }
 
   readonly property FileView colorsFile: FileView {
-    id: colorsFile
     path: root.colorsPath
     watchChanges: true
     printErrors: false

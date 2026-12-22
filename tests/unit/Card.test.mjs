@@ -12,11 +12,11 @@ vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8')
 const english = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
 const t = key => english[key]
 
-test('Card.js exports only iconSize, setupAction, resetCreditsText, present, and updateLine', () => {
+test('Card.js exports only iconPath, iconSize, setupAction, resetCreditsText, present, and updateLine', () => {
   for (const retired of ['statusSummary', 'paceForWindow', 'isDriver', 'isBlocked', 'isCalmPercent', 'primaryWindow', 'why', 'blocker']) {
     assert.equal(card[retired], undefined, `retired shim ${retired} should not be exported`)
   }
-  for (const kept of ['iconSize', 'setupAction', 'resetCreditsText', 'present', 'updateLine']) {
+  for (const kept of ['iconPath', 'iconSize', 'setupAction', 'resetCreditsText', 'present', 'updateLine']) {
     assert.equal(typeof card[kept], 'function', `expected ${kept} to be exported`)
   }
 })
@@ -588,5 +588,18 @@ test('Card.updateLine enforces visibility, colorRole, opacity, and no-duplicate-
     assert.equal(line.opacity, status ? 1 : 0.65)
     if (!hasStrings) assert.equal(line.visible, false)
     if (failed && status === 'failed') assert.notEqual(line.text, 'Refresh failed')
+  }
+})
+
+test('provider logos use installed marks and only available light variants', () => {
+  const base = '/custom/shell/plugins/agents/assets/'
+  for (const light of [false, true]) {
+    assert.equal(card.iconPath('gemini', light, ''), 'assets/gemini.svg')
+    assert.equal(card.iconPath('unknown', light, '/custom'), '')
+    assert.equal(card.iconPath('claude', light, '/custom'), base + 'claude.svg')
+    for (const id of ['codex', 'grok', 'muse']) {
+      assert.equal(card.iconPath(id, light, '/custom'), base + id + (light ? '-light.svg' : '.svg'))
+      assert.equal(card.iconPath(id, light, ''), '')
+    }
   }
 })

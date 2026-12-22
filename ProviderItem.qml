@@ -13,7 +13,7 @@ BarClickTarget {
   readonly property string agentId: Usage.agentId(provider)
   property real baseFontSize: 11
   property var preferences: Settings.read()
-  property var palette: null
+  property var gaugePalette: null
   signal refreshRequested()
 
   readonly property int horizontalPadding: 6
@@ -25,17 +25,6 @@ BarClickTarget {
 
   required property var usage
   readonly property bool isHovered: mouseArea.containsMouse
-
-  component ProviderIcon: Image {
-    width: root.iconSize
-    height: root.iconSize
-    source: Qt.resolvedUrl("assets/" + root.provider + ".svg")
-    sourceSize.width: root.iconSize * 2
-    sourceSize.height: root.iconSize * 2
-    fillMode: Image.PreserveAspectFit
-    smooth: true
-    mipmap: true
-  }
 
   component WindowLabel: Row {
     id: winLabel
@@ -147,11 +136,14 @@ BarClickTarget {
       y: Math.round((content.height - height) / 2)
       visible: root.pillLayout.showSessionPace
       pace: root.usage.sessionPace
-      palette: root.palette
+      gaugePalette: root.gaugePalette
       fallbackColor: root.labelColor
     }
 
     ProviderIcon {
+      provider: root.provider
+      iconSize: root.iconSize
+      surface: Commons.Color.bar.background
       y: (content.height - height) / 2 + 0.5
     }
 
@@ -171,7 +163,7 @@ BarClickTarget {
       y: Math.round((content.height - height) / 2)
       visible: root.pillLayout.showWeeklyPace
       pace: root.usage.weeklyPace
-      palette: root.palette
+      gaugePalette: root.gaugePalette
       fallbackColor: root.labelColor
     }
 

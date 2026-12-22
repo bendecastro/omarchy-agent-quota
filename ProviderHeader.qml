@@ -25,17 +25,9 @@ Item {
       width: 17
       height: 17
 
-      Image {
-        readonly property int iconSize: Card.iconSize(root.provider)
+      ProviderIcon {
+        provider: root.provider
         anchors.centerIn: parent
-        width: iconSize
-        height: iconSize
-        source: root.provider ? Qt.resolvedUrl("assets/" + root.provider + ".svg") : ""
-        sourceSize.width: iconSize * 2
-        sourceSize.height: iconSize * 2
-        fillMode: Image.PreserveAspectFit
-        smooth: true
-        mipmap: true
       }
     }
 

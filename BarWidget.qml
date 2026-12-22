@@ -307,7 +307,7 @@ BarWidget {
             || (root.signInState.stage === "running" && root.signInState.provider === modelData) ? 0.65 : 1
           baseFontSize: root.baseFontSize
           preferences: root.preferences
-          palette: themeColors.palette
+          gaugePalette: themeColors.palette
           onRefreshRequested: root.refreshUsage(true, agentId)
           onOverviewRequested: root.handleOpenPopup("overview")
           onSettingsRequested: root.handleOpenPopup("settings")

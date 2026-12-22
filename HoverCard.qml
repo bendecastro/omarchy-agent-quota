@@ -140,7 +140,7 @@ PopupCard {
               opacity: winCard.modelData.paceGaugeOpacity
               anchors.verticalCenter: parent.verticalCenter
               pace: winCard.modelData.pace
-              palette: root.palette
+              gaugePalette: root.palette
             }
 
             Text {

@@ -27,7 +27,7 @@ printf '{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}\n' > "$tmp
 : > "$tmp/usage/claude.json"
 printf '{' > "$tmp/usage/grok.json"
 # Keep shell singletons and the Quickshell instance away from the desktop.
-timeout 6 env -i LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
+timeout 6 env -i OMARCHY_PATH="${shell%/shell}" LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
   USAGE_DIR="$tmp/usage/" \
   EXPECTED_GREEN="#40a02b" EXPECTED_MAGENTA="#ea76cb" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \

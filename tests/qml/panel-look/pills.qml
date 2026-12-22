@@ -113,7 +113,7 @@ Window {
             provider: row.modelData.provider
             usage: row.modelData.snap
             preferences: row.modelData.snap.prefs
-            palette: win.themeColors.palette
+            gaugePalette: win.themeColors.palette
           }
         }
       }

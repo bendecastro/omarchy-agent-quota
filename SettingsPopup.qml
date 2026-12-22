@@ -123,7 +123,7 @@ KeyboardPanel {
   component ChoiceRow: Item {
     id: choiceRow
     required property string label
-    property alias cursorRow: controls.cursorRow
+    required property string cursorRow
     property alias choices: controls.choices
     required property var current
     signal chosen(var value)
@@ -145,6 +145,7 @@ KeyboardPanel {
 
     ChoiceButtons {
       id: controls
+      cursorRow: choiceRow.cursorRow
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
       current: choiceRow.current
@@ -274,17 +275,9 @@ KeyboardPanel {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(8)
 
-        Image {
-          readonly property int iconSize: root.signIn.provider ? Card.iconSize(root.signIn.provider) : 14
+        ProviderIcon {
+          provider: root.signIn.provider || ""
           anchors.verticalCenter: parent.verticalCenter
-          width: iconSize
-          height: iconSize
-          source: root.signIn.provider ? Qt.resolvedUrl("assets/" + root.signIn.provider + ".svg") : ""
-          sourceSize.width: iconSize * 2
-          sourceSize.height: iconSize * 2
-          fillMode: Image.PreserveAspectFit
-          smooth: true
-          mipmap: true
         }
 
         Column {
@@ -790,7 +783,7 @@ KeyboardPanel {
                   opacity: winRow.modelData.paceGaugeOpacity
                   anchors.verticalCenter: parent.verticalCenter
                   pace: winRow.modelData.pace
-                  palette: root.palette
+                  gaugePalette: root.palette
                 }
 
                 Text {
@@ -891,17 +884,9 @@ KeyboardPanel {
             width: 17
             height: 17
 
-            Image {
-              readonly property int iconSize: Card.iconSize(providerRow.modelData)
+            ProviderIcon {
+              provider: providerRow.modelData
               anchors.centerIn: parent
-              width: iconSize
-              height: iconSize
-              source: Qt.resolvedUrl("assets/" + providerRow.modelData + ".svg")
-              sourceSize.width: iconSize * 2
-              sourceSize.height: iconSize * 2
-              fillMode: Image.PreserveAspectFit
-              smooth: true
-              mipmap: true
               opacity: providerRow.isEnabled ? 1.0 : 0.45
             }
           }

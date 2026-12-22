@@ -28,7 +28,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `Pace.js` | pace label helper shared by QML and tests |
 | `Card.js` | shared card status, window pace, logo sizing and reset credit text |
 | `i18n/en.json` | English strings |
-| `assets/*.svg` | provider logos |
+| `assets/gemini.svg` | bundled Gemini drawing; `ProviderIcon.qml` loads other marks from Omarchy |
 | `tests/unit/*.test.mjs` | `node:test` unit tests, one per covered file |
 | `scripts/check-privacy.mjs` | gate check for personal data and secrets in tracked files |
 | `scripts/gate` | full gate; `.github/workflows/gate.yml` runs it in CI |

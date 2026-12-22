@@ -1,6 +1,13 @@
 // Auto pills show because of one window; pinned pills show because the user chose On.
 const driverReasons = ['hoarding', 'nudge', 'mild', 'low', 'severe', 'cooked']
 
+function iconPath(provider, light, omarchyPath) {
+  if (provider === 'gemini') return 'assets/gemini.svg'
+  if (!omarchyPath || !['claude', 'codex', 'grok', 'muse'].includes(provider)) return ''
+  const suffix = light && provider !== 'claude' ? '-light.svg' : '.svg'
+  return omarchyPath + '/shell/plugins/agents/assets/' + provider + suffix
+}
+
 function iconSize(provider) {
   return provider === 'gemini' ? 17 : provider === 'muse' ? 16 : 14
 }

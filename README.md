@@ -68,4 +68,4 @@ omarchy plugin remove bc.agent-quota
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Provider logos (Claude/Anthropic, Codex/OpenAI, Gemini/Google, Grok/xAI, Muse/Meta) are trademarks of their respective owners and are included solely to identify those services.
+MIT — see [LICENSE](LICENSE). Provider logos for Claude, Codex, Grok and Muse are not distributed with this plugin; it shows the marks Omarchy itself installs. Claude and Anthropic, Codex and OpenAI, Gemini and Google, Grok and xAI, Muse and Meta are trademarks of their respective owners; this project is not affiliated with, endorsed by or sponsored by any of them.
