@@ -52,7 +52,7 @@ else
 fi
 stage unit 'node:test unit tests failed; failing test names are in the output above' \
   node --test tests/unit/*.test.mjs
-stage qml 'SettingsPopup keyboard navigation failed; see the Quickshell output above' scripts/qml-test
+stage qml 'an offscreen Settings or three-bar check failed; see the Quickshell output above' scripts/qml-test
 # No slower stages yet (no build, no browser tests); quick and full gate are the same.
 
 if [ ${#failed[@]} -gt 0 ]; then

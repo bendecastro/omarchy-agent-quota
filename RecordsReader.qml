@@ -13,11 +13,11 @@ Instantiator {
   // Set only while reloadUsage runs, so a re-read publishes once.
   property var collectedSnapshots: null
 
+  onMonitorSessionChanged: if (count) reloadUsage(Settings.supportedProviders, "")
+
   model: Settings.supportedProviders
   delegate: FileView {
     required property string modelData
-    readonly property bool monitored: root.monitorSession
-    onMonitoredChanged: if (loaded) root.readUsage(modelData, text())
     path: root.usageDir + Usage.agentId(modelData) + ".json"
     // The shared poll needs the new timestamp before deciding which agents to fetch.
     blockAllReads: true

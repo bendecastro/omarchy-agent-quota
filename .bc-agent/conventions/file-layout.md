@@ -11,7 +11,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | --- | --- |
 | `manifest.json` | plugin id `bc.agent-quota`, version, bar-widget defaults and settings schema |
 | `BarWidget.qml` | entry point: reads settings, lays out provider pills, batches limits updates, saves settings via `omarchy-bar set` |
-| `RecordsReader.qml` | watches every supported provider’s usage file and reloads enabled records for refresh |
+| `RecordsReader.qml` | watches and parses every supported provider’s usage file; active only in the host bar, the first one registered |
 | `ProviderItem.qml` | one provider pill: renders its snapshot and visibility layout |
 | `PillPress.js` | provider pill press routing and popup tab toggling |
 | `HoverCard.qml` | hover details card |
@@ -24,7 +24,7 @@ Flat Omarchy shell plugin (QML, loaded by Quickshell); no build step.
 | `Usage.js` | schema 1 record to display payload, including freshness, window colours and balance steps |
 | `Visibility.js` | provider Auto rules, window details and pace gauge visibility |
 | `Refresh.js` | batch selection and retry delays |
-| `ShellState.js` | host election, host-only timers, shared refresh state, sign-in ownership and monitor removal hand-offs |
+| `ShellState.js` | host election, host-only timers, the readings all bars share, shared refresh state, sign-in ownership and monitor removal hand-offs |
 | `Pace.js` | pace label helper shared by QML and tests |
 | `Card.js` | shared card status, window pace, logo sizing and reset credit text |
 | `i18n/en.json` | English strings |

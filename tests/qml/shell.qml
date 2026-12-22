@@ -197,11 +197,17 @@ SettingsPopup {
     onSnapshotsChanged: {
       panel.publications++
       if (snapshots.codex?.limitsFetchedAt !== 5678) return
-      console.log("PASS SettingsPopup keyboard navigation")
-      Qt.quit()
+      if (!threeBars) threeBars = threeBarsComponent.createObject(panel)
     }
     usageDir: Quickshell.env("USAGE_DIR")
     paceHistory: panel.fileHistory
+  }
+  property ThreeBars threeBars: null
+  readonly property Component threeBarsComponent: ThreeBars {
+    onPassed: {
+      console.log("PASS SettingsPopup keyboard navigation and shared readings")
+      Qt.quit()
+    }
   }
   readonly property FileView codexRecord: FileView { path: Quickshell.env("USAGE_DIR") + "codex.json" }
 
@@ -302,7 +308,7 @@ SettingsPopup {
       throw new Error("expected monitorSession=true toggle to reload codex: " + JSON.stringify(remonitored))
   }
 
-  // Ends the run: the file change must publish even though the re-read before it threw.
+  // Starts the last checks, in ThreeBars.qml: the file change must publish even though the re-read before it threw.
   function testFileChangeAfterFailedReload() {
     let failed = false
     try { fileReader.reloadUsage(["codex", "unknown"], "") } catch (error) { failed = true }

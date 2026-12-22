@@ -5,6 +5,8 @@
 var shared = { history: {}, running: false, feedback: {} }
 var paceHistory = {}
 var visibilityMemory = {}
+// The latest reading of every supported provider, shown by all bars.
+var readings = {}
 
 let live = []
 let session = SignIn.createSession()
@@ -20,6 +22,7 @@ function signInState() { return session.state }
 function register(widget) {
   widget.syncFromSettings()
   live.push(widget)
+  widget.readings = readings
   widget.showSignIn(session.state)
   if (shared.running) widget.showRefresh(shared.feedback, true)
   if (isHost(widget)) widget.becomeHost()
@@ -61,7 +64,18 @@ function publishRefresh() {
 
 function tick(now) {
   for (const widget of live) widget.noteTick(now)
-  for (const widget of live) if (!isHost(widget)) widget.rereadUsage()
+}
+
+// Only the host watches and reads the records, so each is parsed once for all bars.
+function readRecords(providers, onlyAgent) {
+  return host().readRecords(providers, onlyAgent)
+}
+
+// Pushes even an unchanged reading: what a bar shows also depends on the time.
+function shareReadings(from, next) {
+  if (!isHost(from)) return
+  readings = next
+  for (const widget of live) widget.readings = readings
 }
 
 function dispatchSignIn(from, kind, payload) {

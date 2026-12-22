@@ -58,3 +58,8 @@ Use the cheapest kind that reliably catches the problem.
 - `tests/qml/shell.qml`, run by `scripts/qml-test` (dynamic, every change, under 6 s; skipped where Quickshell is
   missing, so not in CI): opening on Overview creates no Settings control, and switching back and forth builds the
   Settings tab once. It counts controls, not time. Source: the performance review of 2026-12-22. Agent's choice.
+- `tests/qml/ThreeBars.qml`, run by `scripts/qml-test` (dynamic, every change, about 0.5 s of that script's 2 s;
+  skipped where Quickshell is missing, so not in CI): with three real bars, one poll parses each of the five records
+  once and publishes once on each bar. Starting the bars and a change of host also parse each record once; adding a
+  bar parses none. It counts parses, not time. Source: the performance review of 2026-12-22, where three bars parsed
+  15 records per poll. Agent's choice.

@@ -12,6 +12,10 @@ Window {
   property bool open: true
   property bool yielding: false
   property Item focusTarget
+  // Assigned by BarWidget.
+  property Item anchorItem
+  property QtObject bar
+  property var owner
   property int padding: Style.spacing.popupPadding
   property int contentWidth: Style.space(350)
   property int contentHeight: Style.space(200)

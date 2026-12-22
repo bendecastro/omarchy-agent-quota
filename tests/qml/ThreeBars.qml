@@ -1,0 +1,141 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "Perf.js" as Perf
+import "ShellState.js" as ShellState
+
+// The real bar widget and records reader on three monitors: one bar reads, all show the same.
+// ShellState.test.mjs covers the whole state model without Quickshell.
+QtObject {
+  id: root
+  signal passed()
+  property var steps: checks()
+  readonly property int recordCount: 5
+  readonly property string usageDir: Quickshell.env("HOME") + "/.local/state/omarchy/agents/usage/"
+  readonly property FileView museRecord: FileView { path: root.usageDir + "muse.json"; blockAllReads: true }
+  // The refresh stand-in in scripts/qml-test waits for this file.
+  readonly property FileView finishRefresh: FileView { path: Quickshell.env("HOME") + "/finish-refresh"; printErrors: false }
+
+  readonly property Timer next: Timer {
+    interval: 10
+    running: true
+    onTriggered: {
+      try {
+        if (root.steps.next().done) root.passed()
+        else restart()
+      } catch (error) {
+        console.error(error, error.stack)
+        Qt.quit()
+      }
+    }
+  }
+
+  readonly property Component bar: QuotaWidget {
+    property int publications: 0
+    property bool wentBlank: false
+    settings: ({ providers: ["claude", "codex", "gemini", "grok", "muse"], autoProviders: [] })
+    onProviderSnapshotsChanged: {
+      publications++
+      if (Object.values(providerSnapshots).some(reading => reading.setup)) wentBlank = true
+    }
+  }
+
+  function check(ok, message) {
+    if (!ok) throw new Error(message)
+  }
+
+  function* until(condition) {
+    while (!condition()) yield
+  }
+
+  function expectParses(count, event, act) {
+    const before = Perf.counts.parsed
+    act()
+    checkParses(count, event, before)
+  }
+
+  // Also waits for late file events, which could parse a record again.
+  function* expectParsesOnceSettled(count, event, act, condition) {
+    const before = Perf.counts.parsed
+    act()
+    yield* until(condition)
+    const end = Date.now() + 60
+    yield* until(() => Date.now() >= end)
+    checkParses(count, event, before)
+  }
+
+  function checkParses(count, event, before) {
+    const parsed = Perf.counts.parsed - before
+    check(parsed === count, event + " parsed " + parsed + " records, not " + count)
+  }
+
+  function expectPublications(widgets, limit, event, act) {
+    for (const widget of widgets) widget.publications = 0
+    expectParses(recordCount, event, act)
+    for (const widget of widgets)
+      check(widget.publications <= limit, event + " published " + widget.publications + " times on one bar")
+  }
+
+  function shown(widget) {
+    return JSON.stringify(Object.values(widget.providerSnapshots).map(reading => [reading.provider, reading.limitsFetchedAt, reading.windows.length]))
+  }
+
+  function expectSameReadings(widgets, event) {
+    for (const widget of widgets) {
+      check(!widget.wentBlank, event + ": a bar went blank")
+      check(shown(widget) === shown(widgets[0]), event + ": bars disagree: " + shown(widget) + " and " + shown(widgets[0]))
+    }
+  }
+
+  function* checks() {
+    const widgets = []
+    const add = () => widgets.push(bar.createObject(null))
+
+    yield* expectParsesOnceSettled(recordCount, "starting three bars", () => {
+      add()
+      widgets[0].wentBlank = false // it had nothing to show before its first read
+      add()
+      add()
+    }, () => widgets.every(widget => widget.providerSnapshots.muse.limitsFetchedAt))
+    expectSameReadings(widgets, "start")
+
+    const polls = [...widgets[0].data].filter(item => item && item.interval === 30000 && item.repeat === true)
+    check(polls.length === 1 && polls[0].running, "the first bar runs no 30-second poll")
+    expectPublications(widgets, 1, "one poll with three bars", () => polls[0].triggered())
+    expectSameReadings(widgets, "poll")
+
+    // At most twice: for the new readings, and for the bar's own new preferences.
+    expectPublications(widgets, 2, "a new session-window setting", () => {
+      for (const widget of widgets) widget.settings = Object.assign({}, widget.settings, { sessionMode: "off" })
+    })
+    expectSameReadings(widgets, "session-window setting")
+
+    const changedAt = Date.now() - 1000
+    yield* expectParsesOnceSettled(1, "a changed record", () => {
+      museRecord.setText(museRecord.text().replace(/"limitsFetchedAt":\d+/, '"limitsFetchedAt":' + changedAt))
+    }, () => widgets.every(widget => widget.providerSnapshots.muse.limitsFetchedAt === changedAt))
+    expectSameReadings(widgets, "record change")
+
+    // A peer refreshes, and the host leaves while the process runs.
+    const before = widgets[0].providerSnapshots.codex.limitsFetchedAt
+    expectParses(1, "refreshing one provider from a peer", () => widgets[1].refreshUsage(true, "codex"))
+    check(widgets[1].ownsRefresh && widgets.every(widget => widget.refreshing), "the peer's refresh does not show on every bar")
+    expectParses(0, "adding a bar during a refresh", add)
+    check(widgets[3].refreshing, "the added bar does not show the running refresh")
+    expectSameReadings(widgets, "added bar")
+    yield* expectParsesOnceSettled(recordCount, "the next host", () => widgets.shift().destroy(),
+      () => ShellState.host() === widgets[0])
+    check(widgets[0].ownsRefresh && ShellState.shared.running, "the peer lost its refresh when the host left")
+    expectSameReadings(widgets, "host left")
+    finishRefresh.setText("now")
+    yield* until(() => !ShellState.shared.running)
+    check(widgets[0].providerSnapshots.codex.limitsFetchedAt > before, "the refreshed record does not show")
+    check(ShellState.shared.feedback.codex === "updated", "the refresh ended as " + ShellState.shared.feedback.codex)
+    expectSameReadings(widgets, "refresh ended")
+
+    while (widgets.length) widgets.pop().destroy()
+    yield* until(() => !ShellState.host())
+    expectParses(recordCount, "the first bar after all had left", add)
+    expectSameReadings(widgets, "first bar after all had left")
+  }
+}

@@ -34,6 +34,7 @@ BarWidget {
   property double lastTick: Date.now()
   property double graceUntil: 0
   property var refreshHistory: ShellState.shared.history
+  property var readings: ShellState.readings
   property var beforeRefresh: ({})
   readonly property int visibleProviderCount: countShown(providerSnapshots)
   property var saveQueue: []
@@ -41,7 +42,7 @@ BarWidget {
     const now = Date.now()
     const records = {}
     for (const provider of preferences.providers)
-      records[provider] = reader.snapshots[provider] || Usage.snapshot(provider, null, now)
+      records[provider] = readings[provider] || Usage.snapshot(provider, null, now)
     return Visibility.publishAll(preferences, records, {
       refreshHistory: refreshHistory,
       graceUntil: graceUntil,
@@ -52,6 +53,8 @@ BarWidget {
 
   RecordsReader {
     id: reader
+    active: false // until this bar becomes the host
+    onSnapshotsChanged: if (active) ShellState.shareReadings(root, snapshots)
     paceHistory: ShellState.paceHistory
     monitorSession: Visibility.monitorsSession(root.preferences)
     usageDir: root.usageDir
@@ -185,7 +188,7 @@ BarWidget {
     Refresh.clearAgent(ShellState.shared, agent)
     Visibility.clearProvider(ShellState.visibilityMemory, provider)
     ShellState.publishRefresh()
-    reader.reloadUsage(preferences.providers, agent)
+    ShellState.readRecords(preferences.providers, agent)
     schedulePostSignInRefresh({ provider, agent, at: Date.now() })
   }
 
@@ -215,7 +218,7 @@ BarWidget {
     }
     const records = {}
     for (const provider of preferences.providers) {
-      const snap = reader.snapshots[provider]
+      const snap = readings[provider]
       if (snap) records[Usage.agentId(provider)] = snap
     }
     const delay = Refresh.nextResetWakeMs(records, ShellState.shared.history, Date.now())
@@ -243,7 +246,7 @@ BarWidget {
       const pending = root.postSignInRefresh
       root.postSignInRefresh = null
       if (!pending) return
-      const records = reader.reloadUsage(root.preferences.providers, pending.agent)
+      const records = ShellState.readRecords(root.preferences.providers, pending.agent)
       const snap = records[pending.agent]
       if (!snap || snap.reauth || snap.setup || snap.stale || !(snap.limitsFetchedAt >= pending.at)) {
         root.refreshUsage(true, pending.agent, true)
@@ -292,7 +295,7 @@ BarWidget {
             const now = Date.now()
             return Visibility.publish(
               modelData,
-              reader.snapshots[modelData] || Usage.snapshot(modelData, null, now),
+              root.readings[modelData] || Usage.snapshot(modelData, null, now),
               root.preferences,
               {
                 refreshHistory: root.refreshHistory,
@@ -453,7 +456,7 @@ BarWidget {
   }
 
   function refreshUsage(force, onlyAgent, bypassFloor) {
-    var records = reader.reloadUsage(preferences.providers, onlyAgent)
+    var records = ShellState.readRecords(preferences.providers, onlyAgent)
     var command = Refresh.claim(ShellState.shared, records, Date.now(), force, !!bypassFloor)
     if (force || command.length) ShellState.publishRefresh()
     if (!command.length) return
@@ -465,6 +468,9 @@ BarWidget {
 
   function becomeHost() {
     pollTimer.start()
+    reader.snapshots = ShellState.readings // before activation, so a partial read never blanks a pill
+    reader.active = true
+    readRecords(Settings.supportedProviders, "")
     scheduleResetWake()
   }
 
@@ -473,8 +479,8 @@ BarWidget {
     lastTick = now
   }
 
-  function rereadUsage() {
-    reader.reloadUsage(preferences.providers, "")
+  function readRecords(providers, onlyAgent) {
+    return reader.reloadUsage(providers, onlyAgent)
   }
 
   Timer {
@@ -495,7 +501,7 @@ BarWidget {
     onRunningChanged: {
       if (running || !root.ownsRefresh) return
       root.ownsRefresh = false
-      var records = reader.reloadUsage(root.preferences.providers, "")
+      var records = ShellState.readRecords(root.preferences.providers, "")
       Refresh.release(ShellState.shared, command, root.beforeRefresh, records, Date.now())
       ShellState.publishRefresh()
     }

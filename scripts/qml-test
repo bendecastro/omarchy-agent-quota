@@ -12,7 +12,12 @@ mkdir -p "$cache"
 tmp=$(mktemp -d "$cache/quota-qml.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 stage_qml_sandbox --rewrite-panel "$tmp"
-cp tests/qml/shell.qml "$tmp/"
+cp tests/qml/shell.qml tests/qml/ThreeBars.qml tests/qml/perf-look/Perf.js "$tmp/"
+# The real bar widget, under its own name because it extends Omarchy's BarWidget.
+cp BarWidget.qml "$tmp/QuotaWidget.qml"
+cp -r i18n "$tmp/"
+# Count every parsed record.
+sed -i -e '1i .import "Perf.js" as Perf' -e "s/^function snapshotFromText(.*{\$/&\n  Perf.hit('parsed')/" "$tmp/Usage.js"
 mkdir -p "$tmp/.local/state/omarchy/current/theme" "$tmp/usage"
 cat > "$tmp/.local/state/omarchy/current/theme/colors.toml" <<'EOF'
 green = "#40a02b"
@@ -26,6 +31,18 @@ EOF
 printf '{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}\n' > "$tmp/usage/agy.json"
 : > "$tmp/usage/claude.json"
 printf '{' > "$tmp/usage/grok.json"
+node tests/qml/perf-look/records.mjs "$tmp/.local/state/omarchy/agents/usage" normal
+# Refresh stand-in: once ThreeBars.qml says so, gives the Codex record a new time. Gives up after about 4 s.
+cat > "$tmp/omarchy-agent-usage-update" <<'EOF'
+#!/usr/bin/bash
+for ((i = 0; i < 200; i++)); do
+  [[ ! -e "$HOME/finish-refresh" ]] || break
+  /usr/bin/sleep 0.02
+done
+printf -v now '%(%s)T000' -1
+/usr/bin/sed -i "s/\"limitsFetchedAt\":[0-9]*/\"limitsFetchedAt\":$now/" "$HOME/.local/state/omarchy/agents/usage/codex.json"
+EOF
+chmod +x "$tmp/omarchy-agent-usage-update"
 # Keep shell singletons and the Quickshell instance away from the desktop.
 timeout 6 env -i OMARCHY_PATH="${shell%/shell}" LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
   USAGE_DIR="$tmp/usage/" \

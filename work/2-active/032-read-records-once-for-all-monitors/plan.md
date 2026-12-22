@@ -12,6 +12,8 @@ Dependencies: none new
 Planned by: claude-code · anthropic/claude-opus-5-6
 Weight: helps only setups with several monitors, and the owner has one → build it only if the poll still misses its target after `030-publish-once-per-poll`; then extend the existing `ShellState.js` coordinator, no new module.
 Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
+Built by: claude-code · claude-opus-5-6:medium
+Reviewed by: claude-code · claude-opus-5-6:high
 Held by: claude-code 63f85044 since 2026-12-22 15:38 +00:00
 
 ## Steps
@@ -21,7 +23,9 @@ Held by: claude-code 63f85044 since 2026-12-22 15:38 +00:00
   Gate: pass no code gate needed at a777b3f 2026-12-22
 - [x] Decide from a baseline. Blocked by: Review the state model. User stories covered: 5. Run `scripts/perf-look` on the current commit. Done when a quiet run's poll result at both sizes is in Notes. If it says `met` at both sizes, stop: record it and move the item to work-dropped with that reason. Without a quiet period, leave this step open: this item is not built without that evidence. Out of scope: any code change.
   Gate: pass `scripts/perf-look 2547bdd 8c2304a` (5 quiet runs per size and commit) at 8c2304a 2026-12-22
-- [ ] Share one set of readings between bars. Blocked by: Decide from a baseline. User stories covered: 1, 2, 3, 4. Write the failing checks first. Done when one poll with three bars parses each record once (the check fails with three on the old code); every row of the state model has a check; `scripts/perf-look` counts 5 parses per poll on both 1 and 3 monitors; and `docs/guardrails/README.md` lists the check in the same commit. Out of scope: sharing published pills between bars, changing the poll interval or the refresh rules.
+- [x] Share one set of readings between bars. Blocked by: Decide from a baseline. User stories covered: 1, 2, 3, 4. Write the failing checks first. Done when one poll with three bars parses each record once (the check fails with three on the old code); every row of the state model has a check; `scripts/perf-look` counts 5 parses per poll on both 1 and 3 monitors; and `docs/guardrails/README.md` lists the check in the same commit. Out of scope: sharing published pills between bars, changing the poll interval or the refresh rules.
+  Review: approved by reviewer (tier-2, spec and standards) 2026-12-22
+  Gate: pass targeted checks (`node --test tests/unit/`, `scripts/qml-test`, `scripts/perf-look --wait 0`) at eac4256 plus the reviewed diff 2026-12-22
 - [ ] Record whether the target is met. Blocked by: Share one set of readings between bars. User stories covered: 5. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's poll result at both sizes is in `## Outcome`, met or missed. Without a quiet period, leave this step open and say so; the change stays landed. Out of scope: further fixes.
 
 ## Schedule

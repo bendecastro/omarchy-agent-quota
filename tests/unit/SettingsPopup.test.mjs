@@ -99,10 +99,14 @@ test('BarWidget wiring lint: ShellState owns widget lifetime and polling', () =>
   assert.match(barWidget, /Component\.onDestruction: ShellState\.detach\(root, Date\.now\(\), \{[^}]*interruptedError: root\.interruptedError\b/)
   assert.doesNotMatch(barWidget, /dispatchSignIn\((root, )?"cancel"/)
   assert.match(barWidget, /function scheduleResetWake\(\)\s*\{[^}]*!ShellState\.isHost\(root\)/)
-  assert.match(barWidget, /function rereadUsage\(\)\s*\{\s*reader\.reloadUsage\(preferences\.providers, ""\)\s*\}/)
+  assert.match(barWidget, /id: reader\s+active: false/)
+  assert.deepEqual(barWidget.match(/reader\.(reloadUsage|readUsage|snapshots|active = )/g), ['reader.snapshots', 'reader.active = ', 'reader.reloadUsage'],
+    'only becomeHost and readRecords may touch the reader')
+  assert.match(barWidget, /function readRecords\(providers, onlyAgent\)\s*\{\s*return reader\.reloadUsage\(providers, onlyAgent\)\s*\}/)
   assert.match(barWidget, /interval: 30000\s+running: false/)
   const host = barWidget.match(/function becomeHost\(\)\s*\{([^}]*)\}/)?.[1] ?? ''
   assert.match(host, /pollTimer\.start\(\)/)
+  assert.match(host, /reader\.active = true\s+readRecords\(Settings\.supportedProviders, ""\)/)
   assert.match(host, /scheduleResetWake\(\)/)
   assert.match(barWidget, /function noteTick\(now\)\s*\{[^}]*graceUntil = Refresh\.wakeUntil\(lastTick, now, graceUntil, ShellState\.shared\.completed\)/)
   assert.match(barWidget, /ShellState\.tick\(Date\.now\(\)\)\s+root\.refreshUsage\(false, ""\)/)

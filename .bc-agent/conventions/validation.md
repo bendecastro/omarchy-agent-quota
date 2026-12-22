@@ -25,9 +25,10 @@ node --test tests/unit/Visibility.test.mjs     # Auto reveal reasons, freshness,
 node --test tests/unit/Card.test.mjs           # shared why lines and reset-credit text
 node --test tests/unit/RecordsReader.test.mjs # record reloads, shared history, freshness and bar snapshots
 node --test tests/unit/Lifecycle.test.mjs     # multi-tick reset/skew/failure crossovers and cross-window state matrix
+node --test tests/unit/ShellState.test.mjs    # several bars: one reader, shared readings, refresh and sign-in hand-offs
 node --test tests/unit/ProviderItem.test.mjs   # ProviderItem.qml: record reading and clicks
 node --test tests/unit/SettingsPopup.test.mjs  # SettingsPopup.qml, HoverCard.qml, Pace.js, i18n labels
-scripts/qml-test                  # SettingsPopup keyboard navigation, failed reading age and shared history on Omarchy
+scripts/qml-test                  # SettingsPopup keyboard navigation, failed reading age, shared history and three bars sharing one reader on Omarchy
 ```
 
 Node widget tests load QML and JavaScript source text and run its JavaScript in `node:vm`; they never start
@@ -42,7 +43,9 @@ The `qml` stage in both gate modes skips with a message unless `qs`, Qt 6 QtTest
 surface of a temporary SettingsPopup copy with an offscreen Qt window. QtTest sends keys
 through Omarchy’s PanelKeyCatcher and checks row order, provider columns, provider modes, Bar details,
 the first switch to Settings and the pill's 5-hour separators. It uses default fixture props, a temporary home and runtime directory,
-and no desktop session. Update `tests/qml/shell.qml` when Settings rows change.
+and no desktop session. Update `tests/qml/shell.qml` when Settings rows change. The same run then starts
+three real bars on made-up records (`tests/qml/ThreeBars.qml`) and checks that one of them reads for all: at the
+start, on a poll, a record change, a new setting and a refresh, and when a bar is added or the reading one leaves.
 
 Run `scripts/hover-look` for the [hover visual check](../../docs/design/README.md#checks).
 It uses Quickshell and Omarchy shell with made-up snapshots and no desktop session.
