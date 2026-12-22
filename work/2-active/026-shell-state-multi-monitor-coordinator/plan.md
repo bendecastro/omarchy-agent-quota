@@ -18,8 +18,10 @@ Held by: pi 01a29c99 since 2026-12-22 07:31 UTC
 
 ## Steps
 
-- [ ] Review the state model. Blocked by: none. User stories covered: all. An independent reviewer (fresh agent, not the planner) checks both tables in `requirements.md` § State model and invariants I1-I5 against the current code (`SignIn.js` reducer, `BarWidget.qml`, `SettingsPopup.qml`, `Refresh.js`, `Visibility.js`). The reviewer looks for missing topology, timer, wake-grace, refresh-lock, save-queue, `postSignInRefresh` and sign-in ownership (`owner`/`launcher`) pairings, and for cells the routing rules in § Sign-in cannot produce. Done when the reviewer approves the tables with no unresolved cells. Out of scope: code or test edits.
+- [x] Review the state model. Blocked by: none. User stories covered: all. An independent reviewer (fresh agent, not the planner) checks both tables in `requirements.md` § State model and invariants I1-I5 against the current code (`SignIn.js` reducer, `BarWidget.qml`, `SettingsPopup.qml`, `Refresh.js`, `Visibility.js`). The reviewer looks for missing topology, timer, wake-grace, refresh-lock, save-queue, `postSignInRefresh` and sign-in ownership (`owner`/`launcher`) pairings, and for cells the routing rules in § Sign-in cannot produce. Done when the reviewer approves the tables with no unresolved cells. Out of scope: code or test edits.
   Review: changes requested by bc-drain-reviewer 2026-12-22 (round 1: 3 Important, 1 Minor)
+  Review: approved by bc-drain-reviewer 2026-12-22 (round 2: all 4 findings resolved)
+  Gate: pass no code gate needed at 4de27f9 2026-12-22
 - [ ] Create the ShellState.js coordinator with unit tests (not yet wired). Blocked by: Review the state model. User stories covered: 1, 2, 3, 4, 5.
   - Add `ShellState.js` (`.pragma library`, `.import` of `SignIn.js` and `Refresh.js`) implementing § Implementation Decisions:
     - the functions and widget port; registration, host election and `becomeHost()` promotion; `tick(now)` propagating `noteTick` to every widget, then `rereadUsage()` to every non-host widget;
