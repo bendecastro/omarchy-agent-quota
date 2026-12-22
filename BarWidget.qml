@@ -5,8 +5,7 @@ import "Settings.js" as Settings
 import "Usage.js" as Usage
 import "Visibility.js" as Visibility
 import "Refresh.js" as Refresh
-import "RefreshState.js" as RefreshState
-import "SignIn.js" as SignIn
+import "ShellState.js" as ShellState
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
@@ -34,7 +33,7 @@ BarWidget {
   property bool ownsRefresh: false
   property double lastTick: Date.now()
   property double graceUntil: 0
-  property var refreshHistory: RefreshState.shared.history
+  property var refreshHistory: ShellState.shared.history
   property var beforeRefresh: ({})
   readonly property int visibleProviderCount: countShown(providerSnapshots)
   property var saveQueue: []
@@ -46,14 +45,14 @@ BarWidget {
     return Visibility.publishAll(preferences, records, {
       refreshHistory: refreshHistory,
       graceUntil: graceUntil,
-      memory: RefreshState.visibilityMemory,
+      memory: ShellState.visibilityMemory,
       agentId: Usage.agentId
     }, now)
   }
 
   RecordsReader {
     id: reader
-    paceHistory: RefreshState.paceHistory
+    paceHistory: ShellState.paceHistory
     monitorSession: Visibility.monitorsSession(root.preferences)
     usageDir: root.usageDir
   }
@@ -84,7 +83,7 @@ BarWidget {
   }
 
   function syncFromSettings() {
-    const writer = RefreshState.widgets[0]
+    const writer = ShellState.host()
     preferences = writer && writer.saveQueue.length ? writer.preferences : Settings.read(settings)
   }
 
@@ -128,7 +127,7 @@ BarWidget {
   function changeSetting(key, value) {
     const result = Settings.apply(preferences, { key, value })
     if (!result.writes.length) return
-    for (const widget of RefreshState.widgets) {
+    for (const widget of ShellState.widgets()) {
       widget.preferences = result.next
     }
     const queue = saveQueue.slice()
@@ -150,54 +149,54 @@ BarWidget {
 
   property var refreshFeedback: ({})
   property bool refreshing: false
-  property var signInSession: SignIn.createSession()
-  readonly property var signInState: signInSession.state
+  property var signInState: ShellState.signInState()
   property var postSignInRefresh: null
+  readonly property string interruptedError: translations.t("signin.interrupted", "Sign-in was interrupted. Try again.")
 
   function showSignIn(state) {
-    if (state !== signInState) signInSession = Object.assign({}, signInSession, { state: state || SignIn.initial() })
+    signInState = state
   }
 
-  function signInHost() {
-    return RefreshState.widgets[0] || root
+  function signInProcessRunning() {
+    return signInProcess.running
   }
 
-  function dispatchSignIn(kind, payload) {
-    const event = Object.assign({ type: kind, processRunning: signInProcess.running }, payload)
-    const result = SignIn.reduce(signInSession, event)
-    const changed = result.session.state !== signInState
-    signInSession = result.session
-    if (changed) RefreshState.publishSignIn(signInState)
+  function startSignInProcess(cmd) {
+    signInProcess.command = cmd
+    signInProcess.running = true
+  }
 
-    for (const effect of result.effects) {
-      if (effect.type === "startProcess") {
-        signInProcess.command = effect.cmd
-        signInProcess.running = true
-      } else if (effect.type === "stopProcess") {
-        signInProcess.signal(15)
-      } else if (effect.type === "writeStdin") {
-        signInProcess.write(effect.text)
-      } else if (effect.type === "openUrl" || effect.type === "focusBrowser") {
-        Util.execArgv(effect.cmd)
-      } else if (effect.type === "finished") {
-        const provider = effect.provider
-        for (const widget of RefreshState.widgets) widget.popupTab = "overview"
-        if (provider) {
-          const agent = Usage.agentId(provider)
-          Refresh.clearAgent(RefreshState.shared, agent)
-          Visibility.clearProvider(RefreshState.visibilityMemory, provider)
-          RefreshState.publish()
-          reader.reloadUsage(preferences.providers, agent)
-          postSignInRefresh = { provider, agent, at: Date.now() }
-          postSignInRefreshTimer.restart()
-        }
-      }
-    }
+  function stopSignInProcess() {
+    signInProcess.signal(15)
+  }
+
+  function writeSignIn(text) {
+    signInProcess.write(text)
+  }
+
+  function runCommand(cmd) {
+    Util.execArgv(cmd)
+  }
+
+  function signInFinished(provider) {
+    for (const widget of ShellState.widgets()) widget.popupTab = "overview"
+    if (!provider) return
+    const agent = Usage.agentId(provider)
+    Refresh.clearAgent(ShellState.shared, agent)
+    Visibility.clearProvider(ShellState.visibilityMemory, provider)
+    ShellState.publishRefresh()
+    reader.reloadUsage(preferences.providers, agent)
+    schedulePostSignInRefresh({ provider, agent, at: Date.now() })
+  }
+
+  function schedulePostSignInRefresh(pending) {
+    postSignInRefresh = pending
+    postSignInRefreshTimer.restart()
   }
 
   function showRefresh(feedback, running) {
-    refreshHistory = RefreshState.shared.history
-    if (!running && graceUntil) graceUntil = Refresh.wakeUntil(lastTick, Date.now(), graceUntil, RefreshState.shared.completed)
+    refreshHistory = ShellState.shared.history
+    if (!running && graceUntil) graceUntil = Refresh.wakeUntil(lastTick, Date.now(), graceUntil, ShellState.shared.completed)
     refreshFeedback = feedback
     refreshing = running
     if (running) {
@@ -210,7 +209,7 @@ BarWidget {
   }
 
   function scheduleResetWake() {
-    if (RefreshState.shared.running) {
+    if (!ShellState.isHost(root) || ShellState.shared.running) {
       resetWakeTimer.stop()
       return
     }
@@ -219,7 +218,7 @@ BarWidget {
       const snap = reader.snapshots[provider]
       if (snap) records[Usage.agentId(provider)] = snap
     }
-    const delay = Refresh.nextResetWakeMs(records, RefreshState.shared.history, Date.now())
+    const delay = Refresh.nextResetWakeMs(records, ShellState.shared.history, Date.now())
     if (delay > 0) {
       resetWakeTimer.interval = delay
       resetWakeTimer.restart()
@@ -258,27 +257,11 @@ BarWidget {
     onTriggered: root.refreshUsage(false, "")
   }
 
-  Component.onCompleted: {
-    syncFromSettings()
-    RefreshState.widgets.push(root)
-    if (RefreshState.signIn.state) showSignIn(RefreshState.signIn.state)
-    if (RefreshState.shared.running) showRefresh(RefreshState.shared.feedback, true)
-    else scheduleResetWake()
-  }
-  Component.onDestruction: {
-    if (signInProcess.running) dispatchSignIn("cancel", {})
-    const next = Refresh.detach(RefreshState.widgets, root, RefreshState.shared, refreshProcess.command, Date.now())
-    RefreshState.widgets = next.widgets
-    if (next.writer) {
-      next.writer.saveQueue = root.saveQueue
-      next.writer.flushSaveQueue()
-    }
-    if (next.released) {
-      root.ownsRefresh = false
-      Object.assign(RefreshState.shared, next.released)
-      RefreshState.publish()
-    }
-  }
+  Component.onCompleted: ShellState.register(root)
+  Component.onDestruction: ShellState.detach(root, Date.now(), {
+    started: refreshProcess.command,
+    interruptedError: root.interruptedError
+  })
   onSettingsChanged: syncFromSettings()
 
   implicitWidth: Math.max(12, container.implicitWidth + root.horizontalMargin * 2)
@@ -314,7 +297,7 @@ BarWidget {
               {
                 refreshHistory: root.refreshHistory,
                 graceUntil: root.graceUntil,
-                memory: RefreshState.visibilityMemory,
+                memory: ShellState.visibilityMemory,
                 agentId: Usage.agentId
               },
               now
@@ -461,18 +444,18 @@ BarWidget {
         palette: themeColors.palette
         signIn: root.signInState
         onSetActiveTab: function(tab) { root.popupTab = tab }
-        onChange: (key, value) => RefreshState.widgets[0].changeSetting(key, value)
+        onChange: (key, value) => ShellState.host()?.changeSetting(key, value)
         onRefreshAll: root.refreshUsage(true, "")
         onRefreshProvider: provider => root.refreshUsage(true, Usage.agentId(provider))
-        onSignInAction: (kind, payload) => root.signInHost().dispatchSignIn(kind, payload)
+        onSignInAction: (kind, payload) => ShellState.dispatchSignIn(root, kind, payload)
       }
     }
   }
 
   function refreshUsage(force, onlyAgent, bypassFloor) {
     var records = reader.reloadUsage(preferences.providers, onlyAgent)
-    var command = Refresh.claim(RefreshState.shared, records, Date.now(), force, !!bypassFloor)
-    if (force || command.length) RefreshState.publish()
+    var command = Refresh.claim(ShellState.shared, records, Date.now(), force, !!bypassFloor)
+    if (force || command.length) ShellState.publishRefresh()
     if (!command.length) return
     beforeRefresh = records
     ownsRefresh = true
@@ -480,15 +463,27 @@ BarWidget {
     refreshProcess.running = true
   }
 
+  function becomeHost() {
+    pollTimer.start()
+    scheduleResetWake()
+  }
+
+  function noteTick(now) {
+    graceUntil = Refresh.wakeUntil(lastTick, now, graceUntil, ShellState.shared.completed)
+    lastTick = now
+  }
+
+  function rereadUsage() {
+    reader.reloadUsage(preferences.providers, "")
+  }
+
   Timer {
-    // Files are watched; this only checks whether limits are due (older than 300 s).
+    id: pollTimer
     interval: 30000
-    running: true
+    running: false
     repeat: true
     onTriggered: {
-      const now = Date.now()
-      root.graceUntil = Refresh.wakeUntil(root.lastTick, now, root.graceUntil, RefreshState.shared.completed)
-      root.lastTick = now
+      ShellState.tick(Date.now())
       root.refreshUsage(false, "")
     }
   }
@@ -501,8 +496,8 @@ BarWidget {
       if (running || !root.ownsRefresh) return
       root.ownsRefresh = false
       var records = reader.reloadUsage(root.preferences.providers, "")
-      Refresh.release(RefreshState.shared, command, root.beforeRefresh, records, Date.now())
-      RefreshState.publish()
+      Refresh.release(ShellState.shared, command, root.beforeRefresh, records, Date.now())
+      ShellState.publishRefresh()
     }
   }
 
@@ -510,8 +505,9 @@ BarWidget {
     id: signInProcess
     running: false
     stdinEnabled: true
-    stdout: SplitParser { onRead: line => root.dispatchSignIn("line", { text: line }) }
-    onExited: root.dispatchSignIn("exited", {
+    stdout: SplitParser { onRead: line => ShellState.dispatchSignIn(root, "line", { text: line }) }
+    onExited: ShellState.dispatchSignIn(root, "exited", {
+      interruptedError: root.interruptedError,
       fallbackError: translations.t("signin.unfinished", "Sign-in did not finish. Try again.")
     })
   }
@@ -519,11 +515,10 @@ BarWidget {
   Process {
     id: saveProcess
     onRunningChanged: {
-      if (!running) {
-        root.saveQueue = root.saveQueue.slice(1)
-        if (root.saveQueue.length) root.flushSaveQueue()
-        else for (const widget of RefreshState.widgets) widget.syncFromSettings()
-      }
+      if (running || !ShellState.isHost(root)) return
+      root.saveQueue = root.saveQueue.slice(1)
+      if (root.saveQueue.length) root.flushSaveQueue()
+      else for (const widget of ShellState.widgets()) widget.syncFromSettings()
     }
   }
 }

@@ -66,10 +66,11 @@ test('HoverCard omits permanent click-hint tutorial and renders summaryText befo
 })
 
 test('BarWidget wiring lint: browser commands come from sign-in effects', () => {
-  assert.match(barWidget, /"openUrl"/)
-  assert.match(barWidget, /"focusBrowser"/)
-  assert.match(barWidget, /Util\.execArgv\(effect\.cmd\)/)
-  assert.match(barWidget, /RefreshState\.publishSignIn\(/)
+  const shell = readFileSync(new URL('../../ShellState.js', import.meta.url), 'utf8')
+  assert.match(shell, /effect\.type === "openUrl" \|\| effect\.type === "focusBrowser"\) from\.runCommand\(effect\.cmd\)/)
+  assert.match(barWidget, /function runCommand\(cmd\)\s*\{\s*Util\.execArgv\(cmd\)/)
+  assert.match(barWidget, /onSignInAction: .*ShellState\.dispatchSignIn\(root, kind, payload\)/)
+  assert.doesNotMatch(barWidget, /signIn(Host|Session)/)
   assert.match(barWidget, /Refresh\.clearAgent\(/)
   assert.match(barWidget, /postSignInRefreshTimer/)
   assert.match(barWidget, /resetWakeTimer/)
@@ -80,4 +81,29 @@ test('BarWidget wiring lint: browser commands come from sign-in effects', () => 
 
 test('SettingsPopup has an opening-page label', () => {
   assert.equal(english['signin.openingPage'], 'Opening sign-in page…')
+})
+
+test('BarWidget wiring lint: sign-in exit reports a translated interruption', () => {
+  assert.equal(english['signin.interrupted'], 'Sign-in was interrupted. Try again.')
+  assert.match(barWidget, /property string interruptedError: translations\.t\("signin\.interrupted",/)
+  assert.match(barWidget, /onExited: ShellState\.dispatchSignIn\(root, "exited", \{[^}]*interruptedError: root\.interruptedError\b/)
+})
+
+test('BarWidget wiring lint: only the current host handles a save stop', () => {
+  assert.match(barWidget, /id: saveProcess\s+onRunningChanged:\s*\{\s*if \(running \|\| !ShellState\.isHost\(root\)\) return/)
+})
+
+test('BarWidget wiring lint: ShellState owns widget lifetime and polling', () => {
+  assert.doesNotMatch(barWidget, /Refresh(State|\.detach)/)
+  assert.match(barWidget, /Component\.onCompleted: ShellState\.register\(root\)/)
+  assert.match(barWidget, /Component\.onDestruction: ShellState\.detach\(root, Date\.now\(\), \{[^}]*interruptedError: root\.interruptedError\b/)
+  assert.doesNotMatch(barWidget, /dispatchSignIn\((root, )?"cancel"/)
+  assert.match(barWidget, /function scheduleResetWake\(\)\s*\{[^}]*!ShellState\.isHost\(root\)/)
+  assert.match(barWidget, /function rereadUsage\(\)\s*\{\s*reader\.reloadUsage\(preferences\.providers, ""\)\s*\}/)
+  assert.match(barWidget, /interval: 30000\s+running: false/)
+  const host = barWidget.match(/function becomeHost\(\)\s*\{([^}]*)\}/)?.[1] ?? ''
+  assert.match(host, /pollTimer\.start\(\)/)
+  assert.match(host, /scheduleResetWake\(\)/)
+  assert.match(barWidget, /function noteTick\(now\)\s*\{[^}]*graceUntil = Refresh\.wakeUntil\(lastTick, now, graceUntil, ShellState\.shared\.completed\)/)
+  assert.match(barWidget, /ShellState\.tick\(Date\.now\(\)\)\s+root\.refreshUsage\(false, ""\)/)
 })

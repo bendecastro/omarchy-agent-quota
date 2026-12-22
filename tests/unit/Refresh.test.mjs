@@ -118,51 +118,6 @@ test('only successful floor skips report fresh, including partial batches', () =
   }
 })
 
-test('only destroying the refresh owner releases the batch and notifies surviving monitors', () => {
-  const state = vm.createContext({})
-  vm.runInContext(readFileSync(new URL('../../RefreshState.js', import.meta.url), 'utf8').replace('.pragma library', ''), state)
-  const owner = { ownsRefresh: true, saveQueue: [], beforeRefresh: missing }
-  const other = { ownsRefresh: false, saveQueue: [] }
-  const survivor = { showRefresh(feedback, running) { this.feedback = feedback; this.running = running } }
-  state.widgets.push(owner, other, survivor)
-  const command = refresh.claim(state.shared, missing, now, false)
-  const destroy = root => {
-    const next = refresh.detach(state.widgets, root, state.shared, command, now)
-    state.widgets = next.widgets
-    if (next.released) {
-      Object.assign(state.shared, next.released)
-      state.publish()
-    }
-  }
-  destroy(other)
-  assert.equal(state.shared.running, true)
-  destroy(owner)
-  assert.equal(state.shared.running, false)
-  assert.equal(survivor.running, false)
-  assert.equal(survivor.feedback.codex, 'failed')
-  assert.equal(state.shared.history.codex.failures, 1)
-  assert.equal(refresh.claim(state.shared, missing, now + 179999, true).length, 0)
-  assert.equal(refresh.claim(state.shared, missing, now + 299999, false).length, 0)
-  const retry = refresh.claim(state.shared, missing, now + 300000, false)
-  assert.ok(retry.includes('codex'))
-  refresh.release(state.shared, retry, missing, missing, now + 300000)
-  assert.equal(state.shared.history.codex.failures, 2)
-  assert.equal(refresh.claim(state.shared, missing, now + 300000 + 599999, false).length, 0)
-  assert.ok(refresh.claim(state.shared, missing, now + 300000 + 600000, false).includes('codex'))
-})
-
-test('only a pending save with a surviving monitor needs a new writer', () => {
-  const first = {}, second = {}
-  for (const survivors of [[], [first], [first, second]]) {
-    for (const saveQueue of [[], [{ key: 'providers' }]]) {
-      const root = { saveQueue, ownsRefresh: false }
-      const next = refresh.detach([root, ...survivors], root)
-      assert.deepEqual(next.widgets, survivors)
-      assert.equal(next.writer, saveQueue.length ? survivors[0] : undefined)
-    }
-  }
-})
-
 test('wake grace starts only after a gap over two minutes and ends on completion or after three minutes', () => {
   assert.equal(refresh.wakeUntil(now - 120000, now, 0), 0)
   const until = refresh.wakeUntil(now - 120001, now, 0)

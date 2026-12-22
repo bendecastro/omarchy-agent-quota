@@ -69,6 +69,7 @@
   "signin.reopenSignIn": "Open the sign-in page again",
   "signin.tryAgain": "Try again",
   "signin.unfinished": "Sign-in did not finish. Try again.",
+  "signin.interrupted": "Sign-in was interrupted. Try again.",
   "credits.available": "⟳%1 available",
   "credits.expiresIn": " · expires in ",
   "hover.resetsIn": "Resets in ",

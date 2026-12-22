@@ -35,7 +35,7 @@ Held by: pi 01a29c99 since 2026-12-22 07:31 UTC
   Review: changes requested by bc-drain-reviewer 2026-12-22 (spec, round 1: S8/S9 interrupted mark unpinned)
   Review: approved by bc-drain-reviewer 2026-12-22 (spec, round 2)
   Gate: pass node --test tests/unit/ShellState.test.mjs tests/unit/Refresh.test.mjs tests/unit/SignIn.test.mjs tests/unit/SettingsPopup.test.mjs at 34a9f52 2026-12-22
-- [ ] Wire BarWidget.qml to ShellState.js and retire RefreshState.js and Refresh.detach. Blocked by: Create the ShellState.js coordinator with unit tests (not yet wired). User stories covered: 1, 2, 3, 4, 5.
+- [x] Wire BarWidget.qml to ShellState.js and retire RefreshState.js and Refresh.detach. Blocked by: Create the ShellState.js coordinator with unit tests (not yet wired). User stories covered: 1, 2, 3, 4, 5.
   - `BarWidget.qml`:
     - Import `ShellState.js` instead of `RefreshState.js` and implement the widget port.
     - Poll `Timer` gets an id and `running: false`, started by `becomeHost()`; its handler calls `ShellState.tick(now)` and then `refreshUsage(false, "")`; `noteTick` carries today's `:489-491` update; `rereadUsage()` is `reader.reloadUsage(preferences.providers, "")` only (no claim, no publish).
@@ -55,6 +55,10 @@ Held by: pi 01a29c99 since 2026-12-22 07:31 UTC
   - The driver's `scripts/gate` and `scripts/panel-look` pass on the integrated tree.
 
   `scripts/bar-look` (real bar load, including `.import` in a library script) and a real multi-monitor unplug during sign-in, including the departed process group's exit, are deferred to live verification after an authorized push and recorded in `## Outcome`. Out of scope: QML sandbox staging, `SignIn.js` changes, poll/backoff/reset timings, cancelling a pending post-sign-in refresh on a new start.
+  Review: approved by bc-drain-reviewer 2026-12-22 (standards, round 1)
+  Review: changes requested by bc-drain-reviewer 2026-12-22 (spec, round 1: becomeHost poll start, noteTick grace and interruptedError wiring unpinned)
+  Review: approved by bc-drain-reviewer 2026-12-22 (spec, round 2)
+  Gate: pass node --test tests/unit/*.test.mjs (196/196) and scripts/qml-test at 0d62202 2026-12-22
 
 ## Schedule: no slow steps
 
