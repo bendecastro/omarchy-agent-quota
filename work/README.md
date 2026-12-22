@@ -28,7 +28,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [032-read-records-once-for-all-monitors](1-ready/032-read-records-once-for-all-monitors/plan.md) | ready | — | — | Every bar re-reads and parses the same five records on each poll, so three monitors do the work three times in the same moment. | 0/4 |
+| 1 | [032-read-records-once-for-all-monitors](2-active/032-read-records-once-for-all-monitors/plan.md) | active | — | — | Every bar re-reads and parses the same five records on each poll, so three monitors do the work three times in the same moment. | 0/4 |
 | 2 | [028-vertical-bar-support](1-drafts/028-vertical-bar-support/plan.md) | draft | — | — | The bar widget always lays its pills out as a horizontal `Row` (`BarWidget.qml:278`) and never reads `root.vertical` or `root.fixedEdge`, so on a left or right… | 0/1 |
 
 - [Ideas](0-ideas.md): 15, last reviewed 2026-12-15
