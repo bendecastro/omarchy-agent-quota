@@ -12,6 +12,7 @@ Planned by: antigravity · gemini-neon:high
 Weight: Removes 3 duplicated file manifests, a duplicate OffscreenPanel.qml, dead PanelCursor displayOptions, and the final two QML regex slicers → one scripts/lib/qml-sandbox.sh helper, one OffscreenPanel.qml, and real-file RecordsReader testing in tests/qml/shell.qml.
 State model: none, sandbox staging and Settings.editSettingsCommand are stateless; RecordsReader offscreen test exercises existing FileView reload behaviour on temporary files
 Plan review: research subagent (Plan Re-Reviewer Stateless), approved (round 2)
+Held by: antigravity driver since 2026-12-22 04:31 UTC
 
 ## Steps
 
