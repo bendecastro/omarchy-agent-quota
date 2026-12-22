@@ -28,7 +28,6 @@ Window {
         { label: "Weekly", percent: opts.weeklyUsed, resetsAt: after(opts.weeklyMinutes) }
       ]
     }, now)
-    if (opts.failed) snap.failed = true
     const prefs = Settings.read({
       providers: [provider],
       autoProviders: opts.autoMode ? [provider] : [],
@@ -36,10 +35,19 @@ Window {
       numberMode: opts.numberMode || "auto",
       countdownMode: opts.countdownMode || "auto"
     })
-    snap.pillLayout = Visibility.layout(snap, Object.assign({}, prefs, { autoMode: !!opts.autoMode }), now)
-    snap.shownOnBar = snap.pillLayout.shown
-    snap.prefs = prefs
-    return snap
+    const refreshHistory = {}
+    if (opts.failed) {
+      refreshHistory[Usage.agentId(provider)] = { failed: true, fetchedAt: snap.limitsFetchedAt, failures: 2 }
+    }
+    const published = Visibility.publish(
+      provider,
+      snap,
+      prefs,
+      { refreshHistory: refreshHistory, agentId: Usage.agentId },
+      now
+    )
+    published.prefs = prefs
+    return published
   }
 
   readonly property var rows: [
@@ -57,10 +65,15 @@ Window {
         authHelpText: "Grok's saved sign-in expired. Start Grok to refresh it."
       }, now)
       const prefs = Settings.read({ providers: ["grok"], autoProviders: [] })
-      snap.pillLayout = Visibility.layout(snap, Object.assign({}, prefs, { autoMode: false }), now)
-      snap.shownOnBar = snap.pillLayout.shown
-      snap.prefs = prefs
-      return snap
+      const published = Visibility.publish(
+        "grok",
+        snap,
+        prefs,
+        { refreshHistory: {}, agentId: Usage.agentId },
+        now
+      )
+      published.prefs = prefs
+      return published
     })() },
     { name: "Auto stale (Gemini Auto)", provider: "gemini", snap: makeSnap("gemini", { autoMode: true, ageMinutes: 90, sessionUsed: 0.42, sessionMinutes: 180, weeklyUsed: 0.35, weeklyMinutes: 5760 }) }
   ]

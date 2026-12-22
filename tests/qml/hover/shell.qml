@@ -35,8 +35,13 @@ FloatingWindow {
         {label: "Weekly", percent: usage[2], resetsAt: after(usage[3])}
       ]
     }, now)
-    snap.pillLayout = Visibility.layout(snap, { autoMode: name !== "pinned", sessionMode: "full", numberMode: "auto", countdownMode: "auto" }, now)
-    return snap
+    return Visibility.publish(
+      "codex",
+      snap,
+      { autoMode: name !== "pinned", sessionMode: "full", numberMode: "auto", countdownMode: "auto" },
+      { refreshHistory: {}, agentId: Usage.agentId },
+      now
+    )
   }
 
   HoverCard {

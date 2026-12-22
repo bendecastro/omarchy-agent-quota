@@ -3,9 +3,8 @@
 var shared = { history: {}, running: false, feedback: {} }
 var signIn = { state: null }
 var paceHistory = {}
-// Per provider: did the last fresh reading in this shell run need its Auto pill?
-var lastFreshAutoNeeded = {}
-var lastFreshSnapshot = {}
+// Opaque per-provider publication memory owned by Visibility.js.
+var visibilityMemory = {}
 
 // Plain library objects do not notify QML bindings. Push each transition to
 // the existing widgets rather than polling or starting another update.

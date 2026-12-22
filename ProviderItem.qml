@@ -20,7 +20,7 @@ BarClickTarget {
   readonly property int iconSize: provider === "gemini" ? 16 : (provider === "muse" ? 14 : (provider === "claude" ? 13 : 12))
   readonly property color normalTextColor: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property color urgentTextColor: root.bar ? root.bar.urgent : Commons.Color.urgent
-  readonly property color labelColor: usage.setup || usage.reauth || usage.error || usage.stale ? urgentTextColor : normalTextColor
+  readonly property color labelColor: pillLayout.labelRole === 'urgent' ? urgentTextColor : normalTextColor
   readonly property string labelFontFamily: root.bar ? root.bar.fontFamily : Style.font.family
 
   required property var usage

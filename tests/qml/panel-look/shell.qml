@@ -46,16 +46,23 @@ SettingsPopup {
         { label: "Weekly", percent: opts.weeklyUsed !== undefined ? opts.weeklyUsed : 0.35, resetsAt: after(opts.weeklyMinutes || 4 * 1440) }
       ]
     }, now)
-    if (opts.failed) snap.failed = true
     if (opts.authHelpText) snap.authHelpText = opts.authHelpText
-    snap.pillLayout = Visibility.layout(snap, {
-      autoMode: !!opts.autoMode,
-      sessionMode: "full",
-      numberMode: "auto",
-      countdownMode: "auto"
-    }, now)
-    snap.shownOnBar = snap.pillLayout.shown
-    return snap
+    const refreshHistory = {}
+    if (opts.failed) {
+      refreshHistory[Usage.agentId(provider)] = { failed: true, fetchedAt: snap.limitsFetchedAt, failures: 2 }
+    }
+    return Visibility.publish(
+      provider,
+      snap,
+      {
+        autoMode: !!opts.autoMode,
+        sessionMode: "full",
+        numberMode: "auto",
+        countdownMode: "auto"
+      },
+      { refreshHistory: refreshHistory, agentId: Usage.agentId },
+      now
+    )
   }
 
   function applyScenario(name) {
@@ -163,16 +170,14 @@ SettingsPopup {
         autoProviders: ["claude", "grok", "muse"]
       })
       const now = Date.now()
-      const grokSnap = Usage.snapshot("grok", {
+      const setupSettings = { autoMode: true, sessionMode: "full", numberMode: "auto", countdownMode: "auto" }
+      const pubState = { refreshHistory: {}, agentId: Usage.agentId }
+      const grokSnap = Visibility.publish("grok", Usage.snapshot("grok", {
         schemaVersion: 1, ready: true, limitsFetchedAt: now, limits: [],
         usageStatusText: "Sign-in expired",
         authHelpText: "Grok's saved sign-in expired. Start Grok to refresh it."
-      }, now)
-      grokSnap.pillLayout = Visibility.layout(grokSnap, { autoMode: true, sessionMode: "full", numberMode: "auto", countdownMode: "auto" }, now)
-      grokSnap.shownOnBar = grokSnap.pillLayout.shown
-      const museSnap = Usage.snapshot("muse", null, now)
-      museSnap.pillLayout = Visibility.layout(museSnap, { autoMode: true, sessionMode: "full", numberMode: "auto", countdownMode: "auto" }, now)
-      museSnap.shownOnBar = museSnap.pillLayout.shown
+      }, now), setupSettings, pubState, now)
+      const museSnap = Visibility.publish("muse", Usage.snapshot("muse", null, now), setupSettings, pubState, now)
       providerSnapshots = {
         claude: makeSnap("claude", {
           autoMode: true, plan: "Max", ageMinutes: 3,

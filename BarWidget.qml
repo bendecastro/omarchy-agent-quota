@@ -38,7 +38,18 @@ BarWidget {
   property var beforeRefresh: ({})
   readonly property int visibleProviderCount: countShown(providerSnapshots)
   property var saveQueue: []
-  readonly property var providerSnapshots: overviewSnapshots(preferences, reader.snapshots)
+  readonly property var providerSnapshots: {
+    const now = Date.now()
+    const records = {}
+    for (const provider of preferences.providers)
+      records[provider] = reader.snapshots[provider] || Usage.snapshot(provider, null, now)
+    return Visibility.publishAll(preferences, records, {
+      refreshHistory: refreshHistory,
+      graceUntil: graceUntil,
+      memory: RefreshState.visibilityMemory,
+      agentId: Usage.agentId
+    }, now)
+  }
 
   RecordsReader {
     id: reader
@@ -106,40 +117,6 @@ BarWidget {
       hoverShowTimer.stop()
       hoverHideTimer.restart()
     }
-  }
-
-  function pillSnapshot(provider, settings, records) {
-    const now = Date.now()
-    const reading = records[provider] || Usage.snapshot(provider, null, now)
-    const last = refreshHistory[Usage.agentId(provider)]
-    const autoMode = settings.autoProviders.includes(provider)
-    const layoutSettings = Object.assign({}, settings, { autoMode })
-    if (!RefreshState.lastFreshSnapshot) RefreshState.lastFreshSnapshot = {}
-    if (!reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
-      RefreshState.lastFreshSnapshot[provider] = reading
-    }
-    const cachedFresh = RefreshState.lastFreshSnapshot[provider]
-    const effective = Visibility.holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
-    const sameFetch = !!last?.failed && last.fetchedAt === effective.limitsFetchedAt
-    const failed = sameFetch && !effective.error && !effective.stale && !effective.setup && !effective.idle
-    const failures = sameFetch ? (last.failures ?? 2) : 0
-    const usage = failed ? Object.assign({}, effective, { failed: true }) : effective
-    const layout = Visibility.layout(usage, layoutSettings, now, graceUntil,
-      RefreshState.lastFreshAutoNeeded[provider], failures)
-    if (effective === reading) {
-      Visibility.rememberFresh(RefreshState.lastFreshAutoNeeded, provider, usage, layout)
-    }
-    const published = layout.question && usage.failed
-      ? Object.assign({}, usage, { sessionPace: null, weeklyPace: null })
-      : usage
-    return Object.assign({}, published, { pillLayout: layout, shownOnBar: layout.shown })
-  }
-
-  function overviewSnapshots(settings, records) {
-    const snapshots = {}
-    for (const provider of settings.providers)
-      snapshots[provider] = pillSnapshot(provider, settings, records)
-    return snapshots
   }
 
   function countShown(snapshots) {
@@ -225,8 +202,7 @@ BarWidget {
       if (provider) {
         const agent = Usage.agentId(provider)
         Refresh.clearAgent(RefreshState.shared, agent)
-        delete RefreshState.lastFreshSnapshot[provider]
-        delete RefreshState.lastFreshAutoNeeded[provider]
+        Visibility.clearProvider(RefreshState.visibilityMemory, provider)
         RefreshState.publish()
         reader.reloadUsage(preferences.providers, agent)
         postSignInRefresh = { provider, agent, at: Date.now() }
@@ -369,7 +345,22 @@ BarWidget {
           required property string modelData
           bar: root.bar
           provider: modelData
-          usage: root.providerSnapshots[modelData] || root.pillSnapshot(modelData, root.preferences, reader.snapshots)
+          usage: {
+            if (root.providerSnapshots[modelData]) return root.providerSnapshots[modelData]
+            const now = Date.now()
+            return Visibility.publish(
+              modelData,
+              reader.snapshots[modelData] || Usage.snapshot(modelData, null, now),
+              root.preferences,
+              {
+                refreshHistory: root.refreshHistory,
+                graceUntil: root.graceUntil,
+                memory: RefreshState.visibilityMemory,
+                agentId: Usage.agentId
+              },
+              now
+            )
+          }
           opacity: root.refreshFeedback[agentId] === "running"
             || (root.signInState.stage === "running" && root.signInState.provider === modelData) ? 0.65 : 1
           baseFontSize: root.baseFontSize

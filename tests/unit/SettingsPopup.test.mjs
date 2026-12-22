@@ -11,7 +11,6 @@ vm.runInContext(readFileSync(new URL('../../Pace.js', import.meta.url), 'utf8'),
 const hover = readFileSync(new URL('../../HoverCard.qml', import.meta.url), 'utf8')
 const barWidget = readFileSync(new URL('../../BarWidget.qml', import.meta.url), 'utf8')
 const updateLabel = readFileSync(new URL('../../UpdateLabel.qml', import.meta.url), 'utf8')
-const providerItem = readFileSync(new URL('../../ProviderItem.qml', import.meta.url), 'utf8')
 
 test('Overview and hover omit numeric pace and hourly rates', () => {
   assert.doesNotMatch(hover + source, /deltaPercent|affordablePerHour|fairSharePerHour|%\/h/)
@@ -224,17 +223,6 @@ test('UpdateLabel hides age on stale cards with windows but keeps age on fresh f
   assert.equal(evalBlocker({ stale: false, failed: true, windows: [{ left: 50 }] }), false)
   assert.equal(evalBlocker({ stale: true, failed: true, windows: [{ left: 50 }] }), true)
   assert.equal(evalBlocker({ stale: true, failed: false, windows: [] }), false)
-})
-
-test('ProviderItem colours reauth pills urgent like setup, error, and stale', () => {
-  const match = providerItem.match(/readonly property color labelColor:\s*(.+)$/m)
-  assert.ok(match, 'missing ProviderItem labelColor binding')
-  const evalColor = usage => vm.runInNewContext(match[1], { usage, urgentTextColor: 'RED', normalTextColor: 'FG' })
-  assert.equal(evalColor({ setup: true }), 'RED')
-  assert.equal(evalColor({ reauth: true }), 'RED')
-  assert.equal(evalColor({ error: true }), 'RED')
-  assert.equal(evalColor({ stale: true }), 'RED')
-  assert.equal(evalColor({ setup: false, reauth: false, error: false, stale: false }), 'FG')
 })
 
 test('SettingsPopup shows busy state until sign-in page, code, or paste prompt arrives', () => {
