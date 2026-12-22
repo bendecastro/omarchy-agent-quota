@@ -19,3 +19,4 @@ Last reviewed: 2026-12-15 (4 ideas)
 - Bring back Gemini's Claude/GPT quota lines if that quota grows (hidden 2026-12-22; remove the `claude/gpt` filter in `Usage.js`).
 - A quota fetch can start a full history scan: `Refresh.js:71` asks for `--limits-only`, but Omarchy reuses its last scan for only 900 seconds; the plugin's share was not measured (`docs/research/2026-12-22-performance-review/report.html`, latent risks).
 - Update-age timers keep running after Overview closes (`UpdateLabel.qml:37-43`): 5 label updates every 10 seconds, too small to rank (`docs/research/2026-12-22-performance-review/report.html`, latent risks).
+- Closed cards still recompute once per poll after a first opening (18 `Card.present` calls per poll on 3 monitors); at the largest size a poll still takes 45 ms (median) against 16 ms (`030-publish-once-per-poll`, measured 2026-12-22).

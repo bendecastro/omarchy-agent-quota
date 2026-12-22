@@ -15,7 +15,6 @@ State model: none, the collected snapshots live only inside one synchronous `rel
 Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
 Built by: claude-code · claude-opus-5-6:low
 Reviewed by: claude-code · claude-opus-5-6:high
-Held by: claude-code 63f85044 since 2026-12-22 15:20 +00:00
 
 ## Steps
 
@@ -24,7 +23,9 @@ Held by: claude-code 63f85044 since 2026-12-22 15:20 +00:00
 - [x] Publish once per re-read. Blocked by: Record the baseline. User stories covered: 1, 2, 4. Write the failing check in the offscreen QML harness first. Done when re-reading all five providers changes the reader's published snapshots exactly once (the check fails with five on the old code); `scripts/perf-look` counts per poll 1 `publishAll` and 5 `publish` on 1 monitor, 3 and 15 on 3 monitors; the existing re-read, history and session-toggle checks still pass; and `docs/guardrails/README.md` lists the check and its limit in the same commit. Out of scope: sharing reads between monitors, pausing closed cards, the session-window setting change, timing limits in the gate.
   Review: approved by reviewer (tier-1) 2026-12-22
   Gate: pass targeted checks (`node --test tests/unit/`, `scripts/qml-test`, `scripts/perf-look --wait 0`) at 2547bdd plus the reviewed diff 2026-12-22
-- [ ] Record whether the target is met. Blocked by: Publish once per re-read. User stories covered: 3. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's result for the poll at both sizes is in `## Outcome`, met or missed. Without a quiet period, leave this step open and say so; the change stays landed. If it is missed, add one ideas line naming what remains (closed cards still recompute once per poll) and close the item with the measurement. Out of scope: further fixes.
+- [x] Record whether the target is met. Blocked by: Publish once per re-read. User stories covered: 3. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's result for the poll at both sizes is in `## Outcome`, met or missed. Without a quiet period, leave this step open and say so; the change stays landed. If it is missed, add one ideas line naming what remains (closed cards still recompute once per poll) and close the item with the measurement. Out of scope: further fixes.
+  Gate: pass `scripts/perf-look 2547bdd 8c2304a` (5 quiet runs per size and commit) at 8c2304a 2026-12-22
+  Gate: pass scripts/gate at 8c2304a 2026-12-22
 
 ## Schedule
 | Slow step | Runs | Why that many | Batched | During the wait |
@@ -43,4 +44,14 @@ Held by: claude-code 63f85044 since 2026-12-22 15:20 +00:00
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (local-only drain `2026-12-22-run5`) in `17f68dc`: a re-read collects its snapshots and publishes once. Per poll, `publish` calls went from 25 to 5 on 1 monitor and 75 to 15 on 3; `Card.present` from 30 to 6 and 90 to 18. `scripts/qml-test` fails if one re-read publishes more than once.
+
+Target of 16 ms per poll, `2547bdd` (before) against `8c2304a` (after, which also holds `031-build-settings-tab-on-first-open`), 100 polls each:
+
+| Size | Before: median, max | After: median, max | Result |
+| --- | --- | --- | --- |
+| 1 monitor, 6 KB records | 9.7 ms, 18.6 ms | 4.3 ms, 14.5 ms | met |
+| 3 monitors, 60 KB records | 65.0 ms, 103.0 ms | 44.9 ms, 84.9 ms | missed |
+
+What remains at the largest size: 15 parses of 60 KB records, which `032-read-records-once-for-all-monitors` cuts to 5, and closed cards that still recompute once per poll (ideas file).
+Spent: 31m active, 8.3M tokens, cost unknown (estimated; pi 0 sessions, claude-code 5 sessions without cost, codex 0 sessions; other tools not counted)

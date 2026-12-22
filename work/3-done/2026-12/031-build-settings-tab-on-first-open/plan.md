@@ -15,7 +15,6 @@ State model: none, the tab is either not built or built, changes once per popup,
 Plan review: independent reviewer and re-reviewer (claude-opus-5-6), approved 2026-12-22
 Built by: claude-code · claude-opus-5-6:medium
 Reviewed by: claude-code · claude-opus-5-6:high
-Held by: claude-code 63f85044 since 2026-12-22 15:20 +00:00
 
 ## Steps
 
@@ -24,7 +23,9 @@ Held by: claude-code 63f85044 since 2026-12-22 15:20 +00:00
 - [x] Build Settings on first use. Blocked by: Record the baseline. User stories covered: 1, 2, 3, 5. Write the failing check in the offscreen QML harness first. Done when opening Overview creates no Settings control (the check fails on the old code); the first switch to Settings by click, by Tab key and by opening the popup straight on Settings gives the same rows, focus and keyboard order as today; switching back and forth builds it once; `scripts/panel-look` shows Overview and Settings unchanged; `scripts/perf-look` reports the lower button count; and `docs/guardrails/README.md` lists the check in the same commit. Out of scope: building the popup in the background, changes to the button list, any visual change.
   Review: approved by reviewer (tier-1) 2026-12-22
   Gate: pass targeted checks (`node --test tests/unit/`, `scripts/qml-test`, `scripts/perf-look --wait 0`, `scripts/panel-look` pictures) at 17f68dc plus the reviewed diff 2026-12-22
-- [ ] Record whether the target is met. Blocked by: Build Settings on first use. User stories covered: 4. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's results for the first Overview opening and the first switch to Settings, at both sizes, are in `## Outcome`. Without a quiet period, leave this step open and say so; the change stays landed. If the first opening is missed, add `Replanning: first opening still misses 100 ms, plan the background build the owner chose as the fallback — decides: agent` instead of closing the item. Out of scope: building the fallback in this step.
+- [x] Record whether the target is met. Blocked by: Build Settings on first use. User stories covered: 4. Compare the commit before the change with the new one using `scripts/perf-look`. Done when a quiet run's results for the first Overview opening and the first switch to Settings, at both sizes, are in `## Outcome`. Without a quiet period, leave this step open and say so; the change stays landed. If the first opening is missed, add `Replanning: first opening still misses 100 ms, plan the background build the owner chose as the fallback — decides: agent` instead of closing the item. Out of scope: building the fallback in this step.
+  Gate: pass `scripts/perf-look 2547bdd 8c2304a` (5 quiet runs per size and commit) at 8c2304a 2026-12-22
+  Gate: pass scripts/gate at 8c2304a 2026-12-22
 
 ## Schedule
 | Slow step | Runs | Why that many | Batched | During the wait |
@@ -45,4 +46,15 @@ Held by: claude-code 63f85044 since 2026-12-22 15:20 +00:00
 
 ## Outcome
 
-Pending.
+Landed locally on `main` (local-only drain `2026-12-22-run5`) in `8c2304a`: the Settings tab is built when it is first shown, then kept. The first Overview opening builds 18 buttons instead of 51. `scripts/qml-test` fails if Overview builds a Settings control or the tab is built twice.
+
+Target of 100 ms for the first Overview opening, `2547bdd` (before) against `8c2304a` (after), 5 openings each:
+
+| Size | Before: median, max | After: median, max | Result |
+| --- | --- | --- | --- |
+| 1 monitor, 6 KB records | 71.9 ms, 97.4 ms | 27.4 ms, 42.8 ms | met |
+| 3 monitors, 60 KB records | 59.5 ms, 109.5 ms | 44.0 ms, 52.1 ms | met |
+
+The first switch to Settings now takes the cost: median 11.0 to 39.7 ms and 13.7 to 39.8 ms, max 64.8 ms. The background build is not needed.
+Offscreen checks do not cover the real layer-shell surface; the live bar check is `scripts/bar-look`.
+Spent: 31m active, 8.3M tokens, cost unknown (estimated; pi 0 sessions, claude-code 5 sessions without cost, codex 0 sessions; other tools not counted)

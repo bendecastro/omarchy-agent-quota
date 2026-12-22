@@ -28,12 +28,10 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [030-publish-once-per-poll](2-active/030-publish-once-per-poll/plan.md) | active | — | 032-read-records-once-for-all-monitors | Each 30-second poll publishes all five providers five times, so at the largest agreed size it holds up the bar for 55–66 ms against a target of 16 ms. | 2/3 |
-| 2 | [031-build-settings-tab-on-first-open](2-active/031-build-settings-tab-on-first-open/plan.md) | active | — | — | The first Overview opening after login also builds the hidden Settings tab. | 2/3 |
-| 3 | [032-read-records-once-for-all-monitors](1-ready/032-read-records-once-for-all-monitors/plan.md) | ready | [030-publish-once-per-poll](2-active/030-publish-once-per-poll/plan.md) | — | Every bar re-reads and parses the same five records on each poll, so three monitors do the work three times in the same moment. | 0/4 |
-| 4 | [028-vertical-bar-support](1-drafts/028-vertical-bar-support/plan.md) | draft | — | — | The bar widget always lays its pills out as a horizontal `Row` (`BarWidget.qml:278`) and never reads `root.vertical` or `root.fixedEdge`, so on a left or right… | 0/1 |
+| 1 | [032-read-records-once-for-all-monitors](1-ready/032-read-records-once-for-all-monitors/plan.md) | ready | — | — | Every bar re-reads and parses the same five records on each poll, so three monitors do the work three times in the same moment. | 0/4 |
+| 2 | [028-vertical-bar-support](1-drafts/028-vertical-bar-support/plan.md) | draft | — | — | The bar widget always lays its pills out as a horizontal `Row` (`BarWidget.qml:278`) and never reads `root.vertical` or `root.fixedEdge`, so on a left or right… | 0/1 |
 
-- [Ideas](0-ideas.md): 14, last reviewed 2026-12-15
-- [Done](3-done/): 28
+- [Ideas](0-ideas.md): 15, last reviewed 2026-12-15
+- [Done](3-done/): 30
 - [Dropped](4-dropped/): 0
 <!-- work-index:end -->
