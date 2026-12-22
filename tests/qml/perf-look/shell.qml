@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Commons
 import "Perf.js" as Perf
 import "ShellState.js" as ShellState
 
@@ -22,8 +23,8 @@ ShellRoot {
   }
 
   component StandInBar: QtObject {
-    property color foreground: "#cdd6f4"
-    property color urgent: "#f38ba8"
+    property color foreground: Color.foreground
+    property color urgent: Color.urgent
     property string fontFamily: "monospace"
     property int barSize: 26
     property string position: "top"

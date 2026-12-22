@@ -1,5 +1,5 @@
 # Shared sandbox staging for offscreen Quickshell scripts.
-# Sourced by scripts/qml-test, scripts/panel-look, and scripts/hover-look.
+# Sourced by scripts/qml-test, scripts/panel-look, scripts/hover-look, and scripts/perf-look.
 
 stage_qml_sandbox() {
   local shell=/usr/share/omarchy/shell
