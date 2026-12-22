@@ -11,6 +11,8 @@ Dependencies: none new
 Planned by: antigravity · gemini-neon:high
 Weight: Eliminates split sign-in state machines, 3 QML regex slices, and 2 BarWidget stopping/pending greps → deepen SignIn.js with reducer/effects and view(state) instead of adding a new controller file.
 Plan review: research subagent (Plan Re-Reviewer Stateful), approved (round 2)
+Rounds: 1 blocking reviews, 0 replans
+Replanning: Step 1 state-model review requested changes (2026-12-22); isolated bounded replan in progress
 Held by: antigravity driver since 2026-12-22 04:48 UTC
 
 ## Steps
@@ -29,3 +31,13 @@ Held by: antigravity driver since 2026-12-22 04:48 UTC
 ## Outcome
 
 Pending.
+
+## Replan notes
+
+- 2026-12-22 (`request_id: 2026-12-22-arch-023-027`, dispatch `024-replan-1`, input revision `03e630f`, trigger: Step 1 state-model review `verdict: changes_requested` + contract audit):
+  1. Important (`requirements.md:50`): untagged URL extraction in `running-init`/`running-get` contradicts baseline `SignIn.parseLine` (`SignIn.js:124-132`, which leaves `phase` unchanged) and blank sign-in body under baseline view predicates.
+  2. Important (`requirements.md:54`): overlapping row predicates when `@@omarchy progress` arrives in `running-paste`/`running-checking`; `openPaste` restoring `phase: 'signin'`; `showCode`/`showPaste` gating by `showBrowser` in `view(state)`.
+  3. Minor (`requirements.md:51`): document `@@omarchy` early return, `@@omarchy key` alias, untagged `code`/`paste code` in `running-get`, `@@omarchy progress -> running-get` in `running-signin-*`, `running-paste × submitCode` `!processRunning: no-op`.
+  4. Minor (`requirements.md:64`, `plan.md:19,26`): update stale `SettingsPopup.test.mjs:192-200` line refs to `:100-108`.
+  5. Minor (`requirements.md:49`): mark 4 intentional race-guard deltas from baseline `BarWidget.qml`, simplify `idle × exited` to `No-op`, note `stopping: true` precedence over `processRunning` until `exited`.
+  6. Audit catch: include `BarWidget.qml:304-309` (`Component.onDestruction`) dispatching `cancel` through the reducer effect runner in Step 3.
