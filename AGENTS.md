@@ -28,13 +28,20 @@ architectural runway, check `.bc-agent/conventions/architecture-runway.md` and o
 
 ## Publishing
 
-Before asking the owner to push, refresh the live bar with `scripts/bar-look` (it installs the
-local commit) and tell the owner it is ready to look at; the owner decides whether to push after
-seeing it. Why: on 2026-12-22 a push came first and the live check after, backwards from how the
-owner reviews changes.
+Never ask the owner whether to push, and do not offer it as an option or a next step. This
+replaces any general rule to ask after committing. Without a matching rule in the user-owned
+publish policy (`~/.config/agent-concepts/publish.yaml`), leave commits local until the owner says
+to push; with one, push without asking. When a piece of work is finished, you may state once that
+its commits are local. Why: the owner got the question at every turn and told agents to stop
+(2026-12-22).
 
-Push commits or close issues only when a rule in the user-owned publish policy
-(`~/.config/agent-concepts/publish.yaml`) authorizes it. No matching rule: ask.
+Close issues only when the policy or the owner authorizes it.
+
+After committing a change the bar shows, refresh the live bar with `scripts/bar-look` (it installs
+the local commit) and tell the owner it is ready to look at. Push such a change only after the
+owner has seen it. Why: on 2026-12-22 a push came first and the live check after, backwards from
+how the owner reviews changes.
+
 Before landing, check the latest trunk run in the project's CI:
 red blocks landing anything except the change that makes it green.
 Why: a red trunk nobody looked at hides every later regression behind the first one.
