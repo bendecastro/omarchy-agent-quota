@@ -13,12 +13,12 @@ Quiet AI quota bar for Claude, Codex, Gemini, Grok and Muse. On Auto, nothing on
 
 Auto mode keeps your bar quiet unless something needs attention:
 
-- **Hidden:** Your latest reading is fresh and nothing needs doing now. When every provider is hidden, a single brain icon remains so you can still open the Overview.
-- **Pill with gauges:** A provider appears when action is due: quota is empty, you are spending far faster than your weekly pace, your weekly quota is under 10% left, you are spending faster than a 5-hour window allows, a 5-hour window ends within the hour with quota to spend while your week is behind, or you are hoarding: weekly quota left is at least 1.5 times the time left.
-- **Numbers and countdowns:** Percentages and reset timers join in for the same causes, except when you are only spending a little faster than a 5-hour window allows, and for hoarding only when the weekly reset is under 24 hours away.
-- **`?`:** The reading is stale, invalid, or two consecutive refreshes failed (one failure shows immediately if a window is empty or past the staleness limit; hover and Overview show the failure right away). Hover for the reason (including any sign-in prompt from Omarchy’s collector), or middle-click to refresh.
+- **Hidden:** All good. If every provider is hidden, a small brain icon stays so you can still open the Overview.
+- **Gauges:** You’re going too fast and risk hitting a limit, or too slow and risk wasting quota.
+- **Numbers and countdowns:** When it gets urgent, you also see how much quota is left and how long until it resets.
+- **`?`:** The reading can’t be trusted right now. Hover to see why, or middle-click to refresh.
 
-Each five-bar gauge is anchored at the center: **purple growing up** shows surplus quota to spend before reset (plain at Slacking, a small weekly surplus), **green in the middle** means on pace, and **peach or red growing down** means spending too fast. All colors follow your active Omarchy theme.
+Gauges grow from the center: **purple up** means quota to spare, **green** means on pace, **peach or red down** means slow down. Colors follow your Omarchy theme.
 
 Hover any pill for reset times and banked reset credits, click for the full Overview (including hidden Auto providers), middle-click to refresh, or right-click for Settings. See the [settings reference](docs/settings.md) and [Auto visibility rules](docs/decisions/0002-auto-visibility.md) for details.
 
