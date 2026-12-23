@@ -199,7 +199,7 @@ test('banked resets always carry their expiry and split Fable resets from the re
   const resetCredits = { available: 2, nextExpiresAt: after(24 * 20) }
   const credits = read({ resetCredits }).resetCredits
   assert.equal(credits.count, 2)
-  assert.equal(credits.expiryText, '20d')
+  assert.equal(credits.expiryText, '20d0h')
   assert.equal(credits.expiryColor, '')
   assert.equal(read({ resetCredits }).fableResetCredits, null)
   assert.equal(read({ resetCredits: { available: 0 } }).resetCredits, null)
@@ -215,12 +215,34 @@ test('banked resets always carry their expiry and split Fable resets from the re
   }
   const split = read({ resetCredits: kinds }, 'claude')
   assert.equal(split.resetCredits.count, 2)
-  assert.equal(split.resetCredits.expiryText, '5d')
+  assert.equal(split.resetCredits.expiryText, '5d0h')
   assert.equal(split.fableResetCredits.count, 1)
-  assert.equal(split.fableResetCredits.expiryText, '1d')
+  assert.equal(split.fableResetCredits.expiryText, '1d6h')
   const onlyFable = read({ resetCredits: { ...kinds, available: 1, kinds: [kinds.kinds[2]] } }, 'claude')
   assert.equal(onlyFable.resetCredits, null)
   assert.equal(onlyFable.fableResetCredits.count, 1)
+})
+
+test('banked reset expiry never overstates the time left, to the hour from a day and to the minute below it', () => {
+  const minutesIn = text => {
+    const [, d = 0, h = 0, m = 0] = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m?)?$/.exec(text)
+    return d * 1440 + h * 60 + Number(m)
+  }
+  for (let left = 1; left <= 30 * 1440; left++) {
+    const credits = read({ resetCredits: { available: 1, nextExpiresAt: after(left / 60) } }).resetCredits
+    assert.equal(minutesIn(credits.expiryText), left < 1440 ? left : left - left % 60, `${left} minutes: ${credits.expiryText}`)
+  }
+})
+
+test('the bar drops the hours of a banked reset expiry from three days up and matches the cards below that', () => {
+  for (let left = 1; left <= 30 * 1440; left++) {
+    const credits = read({ resetCredits: { available: 1, nextExpiresAt: after(left / 60) } }).resetCredits
+    const expected = left >= 3 * 1440 ? credits.expiryText.replace(/\d+h$/, '') : credits.expiryText
+    assert.equal(credits.barExpiryText, expected, `${left} minutes`)
+  }
+  const bar = hours => read({ resetCredits: { available: 1, nextExpiresAt: after(hours) } }).resetCredits.barExpiryText
+  assert.deepEqual([127, 72, 71, 23.5, .2].map(bar), ['5d', '3d', '2d23h', '23h30', '12m'])
+  assert.equal(read({ resetCredits: { available: 1 } }).resetCredits.barExpiryText, '')
 })
 
 test('Codex model titles never replace account windows or pace', () => {

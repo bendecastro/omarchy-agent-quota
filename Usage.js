@@ -88,11 +88,13 @@ const creditLifetime = 30 * day
 function creditSummary(kinds, now) {
   const count = kinds.reduce((sum, kind) => sum + (Number.isInteger(kind.available) && kind.available > 0 ? kind.available : 0), 0)
   if (!count) return null
-  const summary = { count, expiryText: '', expiryColor: '' }
+  const summary = { count, expiryText: '', barExpiryText: '', expiryColor: '' }
   const expiries = kinds.map(kind => Date.parse(kind.nextExpiresAt) - now).filter(expiry => expiry > 0)
   if (!expiries.length) return summary
   const expiry = Math.min(...expiries)
-  summary.expiryText = expiry >= day ? `${Math.floor(expiry / day)}d` : `${Math.max(1, Math.floor(expiry / hour))}h`
+  summary.expiryText = countdown(expiry)
+  // The bar shows days alone from three days up; the hours are not needed there yet (owner, 2026-12-23).
+  summary.barExpiryText = expiry >= 3 * day ? `${Math.floor(expiry / day)}d` : summary.expiryText
   summary.expiryColor = remainingColor(100 * expiry / creditLifetime)
   return summary
 }
@@ -224,9 +226,10 @@ function readRecord(provider, record, now, history, monitorSession) {
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
  *   resetColor (always plain), nudge (boolean), blockedByWeekly (boolean).
  * - sessionPace, weeklyPace: worst step per kind, null or {balanceStep: -2..2, color}; extraLines: Array<{text, exhausted}>.
- * - resetCredits, fableResetCredits: null or {count, expiryText, expiryColor}; resetCredits holds full and free
- *   resets, fableResetCredits Fable-only ones. expiryText is empty without a known expiry; expiryColor is
- *   warning under six days and urgent under three.
+ * - resetCredits, fableResetCredits: null or {count, expiryText, barExpiryText, expiryColor}; resetCredits holds
+ *   full and free resets, fableResetCredits Fable-only ones. Both texts are empty without a known expiry;
+ *   barExpiryText is expiryText without the hours from three days up. expiryColor is warning under six days and
+ *   urgent under three.
  * - fable: null or {label, left, color, resetText, resetAtText}, the Fable week, kept out of windows so it never
  *   drives pace, Auto or the bar.
  */

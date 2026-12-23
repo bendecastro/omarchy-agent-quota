@@ -192,7 +192,7 @@ BarClickTarget {
       }
 
       Row {
-        visible: root.pillLayout.credits.expiry && root.usage.resetCredits !== null && root.usage.resetCredits.expiryText !== ""
+        visible: root.pillLayout.credits.expiry && root.usage.resetCredits !== null && root.usage.resetCredits.barExpiryText !== ""
         spacing: 0
 
         Text {
@@ -206,7 +206,7 @@ BarClickTarget {
 
         Text {
           textFormat: Text.PlainText
-          text: root.usage.resetCredits ? root.usage.resetCredits.expiryText : ""
+          text: root.usage.resetCredits ? root.usage.resetCredits.barExpiryText : ""
           color: Pace.color(root.usage.resetCredits?.expiryColor, Commons.Color, root.labelColor)
           font.family: root.labelFontFamily
           font.pixelSize: root.baseFontSize

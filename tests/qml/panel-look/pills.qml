@@ -23,6 +23,7 @@ Window {
       ready: true,
       tierLabel: opts.plan || "Plus",
       limitsFetchedAt: now - (opts.ageMinutes !== undefined ? opts.ageMinutes : 3) * 60000,
+      resetCredits: opts.creditsExpiryMinutes ? { available: 2, nextExpiresAt: after(opts.creditsExpiryMinutes) } : null,
       limits: [
         { label: "5-hour", percent: opts.sessionUsed, resetsAt: after(opts.sessionMinutes) },
         { label: "Weekly", percent: opts.weeklyUsed, resetsAt: after(opts.weeklyMinutes) }
@@ -56,6 +57,10 @@ Window {
     { name: "5h Cooked + Weekly Hoarding (Codex Auto)", provider: "codex", snap: makeSnap("codex", { autoMode: true, sessionUsed: 1.0, sessionMinutes: 180, weeklyUsed: 0.10, weeklyMinutes: 5760 }) },
     { name: "5h last-hour nudge (Gemini Auto)", provider: "gemini", snap: makeSnap("gemini", { autoMode: true, sessionUsed: 0.42, sessionMinutes: 35, weeklyUsed: 0.35, weeklyMinutes: 5760 }) },
     { name: "Pinned healthy Full + On (Claude On)", provider: "claude", snap: makeSnap("claude", { autoMode: false, sessionUsed: 0.30, sessionMinutes: 210, weeklyUsed: 0.40, weeklyMinutes: 5760, numberMode: "on", countdownMode: "on" }) },
+    { name: "Banked resets, 5d7h left (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, creditsExpiryMinutes: 7627, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
+    { name: "Banked resets, 2d4h left (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, creditsExpiryMinutes: 3127, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
+    { name: "Banked resets, 23h40 left (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, creditsExpiryMinutes: 1420.5, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
+    { name: "Banked resets, 12m left (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, creditsExpiryMinutes: 12.5, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
     { name: "Pinned failed (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, failed: true, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.30, weeklyMinutes: 5760 }) },
     { name: "Pinned reauth (Grok On)", provider: "grok", snap: (() => {
       const now = Date.now()

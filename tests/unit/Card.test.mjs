@@ -103,7 +103,7 @@ test('Fable sits under Weekly with its percentage only, sharing the weekly reset
 })
 
 test('banked and Fable resets get window-like rows with the badge as value and expiry under it', () => {
-  const credits = (expiryColor, expiryText = '20d') => ({ count: 2, expiryText, expiryColor })
+  const credits = (expiryColor, expiryText = '20d0h') => ({ count: 2, expiryText, expiryColor })
   const rows = (snap, overview = false) => presentRows({ windows: [fableWeek], ...snap }, overview).slice(1)
 
   assert.deepEqual(rows({}), [])
@@ -112,29 +112,29 @@ test('banked and Fable resets get window-like rows with the badge as value and e
     assert.equal(calm.label, 'Banked resets')
     assert.equal(calm.leftText, '\u{F1679} 2')
     assert.equal(calm.resetPrefix, 'Expires in ')
-    assert.equal(calm.resetText, '20d')
+    assert.equal(calm.resetText, '20d0h')
     assert.equal(calm.resetColorRole, '')
     assert.equal(calm.labelBold, false)
     assert.equal(calm.percentBold, false)
     assert.equal(calm.paceGaugeOpacity, 0)
     assert.equal(calm.paceLabelOpacity, 0)
   }
-  const [warning] = rows({ resetCredits: credits('warning', '5d') })
+  const [warning] = rows({ resetCredits: credits('warning', '5d7h') })
   assert.equal(warning.resetColorRole, 'warning')
   assert.equal(warning.labelBold, false)
-  const [urgent] = rows({ resetCredits: credits('urgent', '2d') })
+  const [urgent] = rows({ resetCredits: credits('urgent', '2d4h') })
   assert.equal(urgent.labelBold, true)
   assert.equal(urgent.percentBold, true)
   const [weeklyOut] = presentRows({ windows: [{ ...fableWeek, left: 0, color: 'urgent' }], resetCredits: credits('') }, false).slice(1)
   assert.equal(weeklyOut.labelBold, true)
 
-  const both = rows({ resetCredits: credits(''), fableResetCredits: credits('urgent', '1d') })
+  const both = rows({ resetCredits: credits(''), fableResetCredits: credits('urgent', '1d6h') })
   assert.deepEqual(both.map(row => row.label), ['Banked resets', 'Fable resets'])
   assert.equal(both[1].labelBold, false)
   assert.equal(both[1].resetColorRole, 'urgent')
   assert.deepEqual(rows({ fableResetCredits: credits('') }).map(row => row.label), ['Fable resets'])
 
-  const [stale] = rows({ stale: true, resetCredits: credits('urgent', '2d') })
+  const [stale] = rows({ stale: true, resetCredits: credits('urgent', '2d4h') })
   assert.equal(stale.dimmed, true)
   assert.equal(stale.labelBold, false)
 })
