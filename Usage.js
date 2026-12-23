@@ -93,9 +93,9 @@ function creditSummary(kinds, now) {
   if (!expiries.length) return summary
   const expiry = Math.min(...expiries)
   summary.expiryText = countdown(expiry)
-  // The bar shows days alone from three days up; the hours are not needed there yet (owner, 2026-12-23).
-  summary.barExpiryText = expiry >= 3 * day ? `${Math.floor(expiry / day)}d` : summary.expiryText
   summary.expiryColor = remainingColor(100 * expiry / creditLifetime)
+  // The bar shows days alone until the expiry is urgent, whatever that threshold is (owner, 2026-12-23).
+  summary.barExpiryText = summary.expiryColor !== 'urgent' && expiry >= day ? `${Math.floor(expiry / day)}d` : summary.expiryText
   return summary
 }
 
@@ -228,7 +228,7 @@ function readRecord(provider, record, now, history, monitorSession) {
  * - sessionPace, weeklyPace: worst step per kind, null or {balanceStep: -2..2, color}; extraLines: Array<{text, exhausted}>.
  * - resetCredits, fableResetCredits: null or {count, expiryText, barExpiryText, expiryColor}; resetCredits holds
  *   full and free resets, fableResetCredits Fable-only ones. Both texts are empty without a known expiry;
- *   barExpiryText is expiryText without the hours from three days up. expiryColor is warning under six days and
+ *   barExpiryText is expiryText without the hours until expiryColor is urgent. expiryColor is warning under six days and
  *   urgent under three.
  * - fable: null or {label, left, color, resetText, resetAtText}, the Fable week, kept out of windows so it never
  *   drives pace, Auto or the bar.

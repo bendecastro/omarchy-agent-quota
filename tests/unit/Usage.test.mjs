@@ -234,10 +234,10 @@ test('banked reset expiry never overstates the time left, to the hour from a day
   }
 })
 
-test('the bar drops the hours of a banked reset expiry from three days up and matches the cards below that', () => {
+test('the bar drops the hours of a banked reset expiry until it is urgent, then matches the cards', () => {
   for (let left = 1; left <= 30 * 1440; left++) {
     const credits = read({ resetCredits: { available: 1, nextExpiresAt: after(left / 60) } }).resetCredits
-    const expected = left >= 3 * 1440 ? credits.expiryText.replace(/\d+h$/, '') : credits.expiryText
+    const expected = credits.expiryColor === 'urgent' ? credits.expiryText : credits.expiryText.replace(/\d+h$/, '')
     assert.equal(credits.barExpiryText, expected, `${left} minutes`)
   }
   const bar = hours => read({ resetCredits: { available: 1, nextExpiresAt: after(hours) } }).resetCredits.barExpiryText
