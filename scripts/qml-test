@@ -44,7 +44,8 @@ printf -v now '%(%s)T000' -1
 EOF
 chmod +x "$tmp/omarchy-agent-usage-update"
 # Keep shell singletons and the Quickshell instance away from the desktop.
-timeout 6 env -i OMARCHY_PATH="${shell%/shell}" LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
+# Passes in a few seconds; the rest is room for a machine busy with other work (load 36 on 2026-12-23).
+timeout 30 env -i OMARCHY_PATH="${shell%/shell}" LANG=C.UTF-8 HOME="$tmp" XDG_RUNTIME_DIR="$tmp" PATH="$tmp" \
   USAGE_DIR="$tmp/usage/" \
   EXPECTED_GREEN="#40a02b" EXPECTED_MAGENTA="#ea76cb" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
