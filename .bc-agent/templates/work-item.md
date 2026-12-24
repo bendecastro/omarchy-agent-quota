@@ -15,7 +15,9 @@ Dependencies: <required before moving to 1-ready/: none new, may add <name> (<wh
 Waiting on owner: <optional: the question that parks this item; delete the line when there is none, and never keep it in 1-ready/>
 Replanning: <optional: why the plan is being redone — decides: owner or agent; never kept in 1-ready/; delete the line when there is none>
 Rounds: <optional: <n> blocking reviews, <m> replans; added at the first blocking review, counts never reset; delete the line until then>
+Plan driver: <optional: the run that launched the planner, or self when none did; written by the planner; delete the line when not known>
 Planned by: <optional: <harness> · <model>:<effort>, e.g. pi · anthropic/claude-opus-5-5:low; delete the line until planned>
+Build driver: <optional: the run that launched the builder, or self when none did; written when a step lands; delete the line until then>
 Built by: <optional: <harness> · <model>:<effort>; written when a step lands; delete the line until then>
 Reviewed by: <optional: <harness> · <model>:<effort>; written at review; delete the line until then>
 

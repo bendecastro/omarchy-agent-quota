@@ -66,9 +66,14 @@ above the first item that waits on it; ties go oldest first.
 item in 1-ready/ (or legacy 1-planned/) that has no `Planned:` line: it has not been through
 bc-draft-to-ready, so it must be planned before it moves to 2-active/. It also warns
 about a malformed `Held by: <tool> <session> since <YYYY-MM-DD HH:MM> <UTC or +HH:MM>`
-line, and about any `Held by:` line in a done or dropped item. A `Built by:` or
-`Reviewed by:` line in an open item without one model in the form
-`[<harness> · ]<model>[:<effort>]` is an error (closed items are history and are not checked). A ready item with no `Dependencies:` line is an error when its `Planned:`
+line, and about any `Held by:` line in a done or dropped item. In open items and this
+month's done and dropped items, `Plan driver:`, `Planned by:`, `Build driver:`, `Built by:`
+and `Reviewed by:` before the first `## ` heading must each name one run in the form
+`[<harness> · ]<model>[:<effort>]`. Only a driver may instead say `self`, with its
+corresponding `Planned by:` or `Built by:` line present. Malformed lines are errors.
+For non-map items planned on or after ATTRIBUTION_REQUIRED_FROM, `--check` warns
+about missing planning lines when ready and any missing attribution in this month's
+done items. A ready item with no `Dependencies:` line is an error when its `Planned:`
 date is on or after DEPENDENCIES_REQUIRED_FROM (the date this check shipped), and
 a warning otherwise. When one kind of warning applies to more than three items, `--check`
 prints one line for that kind instead: the count, what is wrong, the item names and the fix
@@ -102,6 +107,7 @@ DEFAULT_STAGES = ("now", "next", "later", "unscheduled")
 DEFAULT_KIND_ORDER = ("security", "bug", "build", "tests", "architecture", "performance", "*", "docs", "chore", "polish")
 DEFAULT_TOP_KINDS = ("security", "bug", "build", "architecture")
 DEPENDENCIES_REQUIRED_FROM = "2026-11-28"
+ATTRIBUTION_REQUIRED_FROM = "2026-12-24"
 START = "<!-- work-index:start -->"
 END = "<!-- work-index:end -->"
 COMMAND = "python3 .bc-agent/scripts/work_index.py"
@@ -121,18 +127,21 @@ IDEAS_REVIEW_DAYS = 30
 IDEAS_REVIEW_MAX_DAYS = 90
 IDEAS_REMINDER_DAYS = 7
 IDEAS_REMINDER_RECORD = ".ideas-review-reminder"
+ATTRIBUTION = {"plan_driver": "Plan driver", "planned_by": "Planned by",
+               "build_driver": "Build driver", "built_by": "Built by", "reviewed_by": "Reviewed by"}
 HEADER_LINES = {"why": "Why", "done_when": "Done when", "stage": "Stage", "blocked_by": "Blocked by",
                 "kind": "Kind", "needs_owner": "Needs owner", "changes_ui": "Changes UI",
                 "source": "Source", "planned": "Planned", "ready_for_agent": "Ready for agent",
                 "waiting_on_owner": "Waiting on owner", "replanning": "Replanning", "rounds": "Rounds",
-                "held_by": "Held by", "built_by": "Built by", "planned_by": "Planned by",
-                "reviewed_by": "Reviewed by"}
+                "held_by": "Held by", **ATTRIBUTION}
 REPLANNING = re.compile(r"^(\S.*?)[ \t]+—[ \t]+decides:[ \t]*(owner|agent)$")
 ROUNDS = re.compile(r"^(\d+) blocking reviews?(?:, (\d+) replans?)?"
                     r"(?:\s*\.)?(?:\s*(?:\([^)]*\)|\[[^\]]*\])\.?)?$")
 HELD_BY = re.compile(r"^(\S+) (\S+) since (\d{4}-\d{2}-\d{2} \d{2}:\d{2} (?:UTC|[+-]\d{2}:\d{2}))$")
+DRIVER_PAIRS = {"Plan driver": "Planned by", "Build driver": "Built by"}
+ATTRIBUTION_LINE = re.compile(rf"^({'|'.join(ATTRIBUTION.values())}):[ \t]*(.*)$", re.M)
 AGENT_TOKEN = r"[^\s,:·()\[\]{}<>]+"
-AGENT_ATTRIBUTION = re.compile(rf"(?:{AGENT_TOKEN} · )?{AGENT_TOKEN}(?::{AGENT_TOKEN})?")
+AGENT_ATTRIBUTION = re.compile(rf"(?:{AGENT_TOKEN} · )?(?!self(?:$|:)){AGENT_TOKEN}(?::{AGENT_TOKEN})?")
 STEP = re.compile(r"^- \[([ xX])\] ?(.*)$")
 REVIEW = re.compile(r"^(approved|changes requested) by (\S.*?)(?: at ([0-9a-f]{7,40})\.\.([0-9a-f]{7,40}))? (\d{4}-\d{2}-\d{2})$")
 GATE = re.compile(r"^(pass|fail) (\S.*?) at ([0-9a-f]{7,40})(?: \(tree ([0-9a-f]{7,40})\))? (\d{4}-\d{2}-\d{2})$")
@@ -1241,17 +1250,23 @@ def item_header_findings(work: Path) -> tuple[list[Finding], list[tuple[str, str
             if not (work / rel).is_file():
                 continue
             text = read_text(work / rel)
-            for match in re.finditer(r"^(Built by|Reviewed by|Rounds):[ \t]*(.*)$", text, re.M):
-                label, value = match.groups()
-                value = value.strip()
-                if label == "Rounds":
-                    if not ROUNDS.fullmatch(value):
-                        form = "write `Rounds: <n> blocking reviews, <m> replans`"
-                        warnings.append(Finding(("items have a malformed Rounds: line", form), item_name(rel), rel,
-                                                f"has a malformed Rounds: line; {form}"))
-                elif not AGENT_ATTRIBUTION.fullmatch(value):
-                    errors.append((rel, f"malformed {label}: line; write `{label}: [<harness> · ]<model>[:<effort>]` "
-                                        "with one model and no annotations"))
+            for value in re.findall(r"^Rounds:(.*)$", text, re.M):
+                if not ROUNDS.fullmatch(value.strip()):
+                    form = "write `Rounds: <n> blocking reviews, <m> replans`"
+                    warnings.append(Finding(("items have a malformed Rounds: line", form), item_name(rel), rel,
+                                            f"has a malformed Rounds: line; {form}"))
+            header, _ = split_item_header(text)
+            lines = ATTRIBUTION_LINE.findall(header)
+            first = dict(reversed(lines))  # Pair against the first value, as in JSON.
+            for label, raw in lines:
+                value = raw.strip()
+                pair = DRIVER_PAIRS.get(label)
+                if AGENT_ATTRIBUTION.fullmatch(value) or (pair and value == "self" and first.get(pair, "").strip()):
+                    continue
+                form = f"`{label}: [<harness> · ]<model>[:<effort>]` with one model and no annotations"
+                if pair:
+                    form += f" or `{label}: self` with a nonempty `{pair}:` line"
+                errors.append((rel, f"malformed {label}: line; write {form}"))
     return warnings, errors
 
 
@@ -1276,13 +1291,13 @@ def item_data(work: Path, folder: str, name: str, closeout: bool) -> dict:
         raise WorkIndexError(f"{rel}: missing")
     text = read_text(work / rel)
     title = re.search(r"^# (.+)$", text, re.M)
+    header_block, _ = split_item_header(text)
     header = {}
     for key, label in HEADER_LINES.items():
         if key == "ready_for_agent" and uses_new_layout(work) and folder != "1-planned":
             continue
-        match = re.search(rf"^{label}:[ \t]*(.*)$", text, re.M)
+        match = re.search(rf"^{label}:[ \t]*(.*)$", header_block if key in ATTRIBUTION else text, re.M)
         header[key] = match.group(1).strip() if match and match.group(1).strip() else None
-    header_block, _ = split_item_header(text)
     custom = {}
     if title:
         for label, value in re.findall(r"^([^\s:#>*-][^:\n]*):([^\n]*)$", header_block[title.end():], re.M):
@@ -2181,28 +2196,53 @@ def unplanned_items(work: Path) -> list[Finding]:
     return missing
 
 
-def missing_dependencies(work: Path) -> tuple[list[str], list[Finding]]:
-    """Ready items without a `Dependencies:` line: (errors for items planned on or after
-    DEPENDENCIES_REQUIRED_FROM, warnings for older or undated ones)."""
-    errors, warnings = [], []
-    for folder in OPEN_FOLDERS:
+def ready_or_current_done(work: Path, include_done: bool):
+    done = f"3-done/{date.today():%Y-%m}"
+    folders = (*OPEN_FOLDERS, done) if include_done else OPEN_FOLDERS
+    for folder in folders:
         for name in entries(work, folder):
             rel = f"{folder}/{name}/plan.md" if (work / folder / name).is_dir() else f"{folder}/{name}"
             if not (work / rel).is_file():
                 continue
             text = read_text(work / rel)
             ready = folder == "1-ready" or (uses_legacy_readiness(work, folder) and LEGACY_READY.search(text))
-            if not ready or re.search(r"^Dependencies:", text, re.M):
-                continue
-            planned = re.search(r"^Planned:.*?(\d{4}-\d{2}-\d{2})", text, re.M)
-            fix = ("write `Dependencies: none new`, `Dependencies: may add <name> (<why>) (owner's answer, <date>)`, "
-                   "or the owner's refusal")
-            message = f"is ready for an agent but has no Dependencies: line; {fix}"
-            if planned and planned.group(1) >= DEPENDENCIES_REQUIRED_FROM:
-                errors.append(f"{rel} {message}")
-            else:
-                warnings.append(Finding(("items are ready for an agent but have no Dependencies: line", fix),
-                                        item_name(rel), rel, message))
+            if ready or folder == done:
+                planned = re.search(r"^Planned:.*?(\d{4}-\d{2}-\d{2})", text, re.M)
+                yield rel, text, planned.group(1) if planned else "", folder == done
+
+
+def missing_attribution(work: Path) -> list[Finding]:
+    warnings = []
+    fix = "add missing lines only from a record; otherwise leave them out"
+    for rel, text, planned, done in ready_or_current_done(work, include_done=True):
+        kind = re.search(r"^Kind:[ \t]*(.+)$", text, re.M)
+        if planned < ATTRIBUTION_REQUIRED_FROM or (kind and kind.group(1).strip().lower() == "map"):
+            continue
+        header, _ = split_item_header(text)
+        present = dict(ATTRIBUTION_LINE.findall(header))
+        required = ATTRIBUTION.values() if done else ("Plan driver", "Planned by")
+        missing = ", ".join(label + ":" for label in required if label not in present)
+        if missing:
+            warnings.append(Finding(("items have missing attribution", fix), f"{item_name(rel)} [{missing}]",
+                                    rel, f"has missing attribution: {missing}; {fix}"))
+    return warnings
+
+
+def missing_dependencies(work: Path) -> tuple[list[str], list[Finding]]:
+    """Ready items without a `Dependencies:` line: (errors for items planned on or after
+    DEPENDENCIES_REQUIRED_FROM, warnings for older or undated ones)."""
+    errors, warnings = [], []
+    for rel, text, planned, _ in ready_or_current_done(work, include_done=False):
+        if re.search(r"^Dependencies:", text, re.M):
+            continue
+        fix = ("write `Dependencies: none new`, `Dependencies: may add <name> (<why>) (owner's answer, <date>)`, "
+               "or the owner's refusal")
+        message = f"is ready for an agent but has no Dependencies: line; {fix}"
+        if planned >= DEPENDENCIES_REQUIRED_FROM:
+            errors.append(f"{rel} {message}")
+        else:
+            warnings.append(Finding(("items are ready for an agent but have no Dependencies: line", fix),
+                                    item_name(rel), rel, message))
     return errors, warnings
 
 
@@ -2729,7 +2769,7 @@ def main(argv: list[str]) -> int:
             else:
                 evidence_errors, evidence_warnings = closeout_evidence(work, policy, config_bytes) if policy else ([], [])
             header_warnings, header_errors = item_header_findings(work)
-            print_warnings(unplanned_items(work) + held_by_warnings(work) + step_record_warnings(steps_by_path, policy is not None)
+            print_warnings(unplanned_items(work) + missing_attribution(work) + held_by_warnings(work) + step_record_warnings(steps_by_path, policy is not None)
                            + spent_warnings(work) + header_warnings + dependency_warnings + evidence_warnings, "--verbose" in argv)
             if questions:
                 for warning in closed_item_question_warnings(work, *questions):
