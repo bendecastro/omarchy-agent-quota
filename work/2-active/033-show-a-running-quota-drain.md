@@ -34,4 +34,4 @@ Owner, 2026-12-27: "make sure you follow the feel of the widget and don't start 
 
 ## Outcome
 
-Built 2026-12-27 in `b9c7e96` and `4cfda61`: a water drop, filled while running and a dim outline while offered. Full gate passed on `4cfda61`; the live bar shows the running Codex drain. Not pushed until the owner has looked at it.
+Built 2026-12-27 in `b9c7e96`, `4cfda61`, `16e6934` and `8382256`: a flame after the logo, filled while a drain runs and a dim outline while one is offered. The owner looked at the first version (a water drop) in the live bar, picked the flame from ten drawn options and asked for it larger, so it is drawn at the logo's height. Full gate passed on `8382256`; the live bar shows the running Codex drain.
