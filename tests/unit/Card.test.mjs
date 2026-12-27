@@ -681,7 +681,7 @@ test('Drain follows banked resets, with the same mark and just the reset detail 
   const until = new Date(now + 86400000).toISOString()
   const future = new Date(now + 17 * 3600000).toISOString()
   const actual = [], expected = []
-  for (const [state, label, glyph, opacity] of [['running', 'Drain', '\u{F058C}', 1], ['offered', 'Drain offer', '\u{F0E0A}', 0.65]]) {
+  for (const [state, label, glyph, opacity] of [['running', 'Drain', '\u{F0238}', 1], ['offered', 'Drain offer', '\u{EAF2}', 0.65]]) {
     for (const [reset, hover, overview] of [[future, 'Resets in 17h · 00:00', '17h'],
       [new Date(now).toISOString(), 'Reset due', 'due'], [null, 'Reset time unknown', '']]) {
       const { codex: drain } = usage.drainsFromText(JSON.stringify({ codex: { state, until, reset } }), now)

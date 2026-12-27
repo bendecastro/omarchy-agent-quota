@@ -73,6 +73,6 @@ An external tool can write `${XDG_STATE_HOME:-~/.local/state}/agent-quota/drains
 {"codex":{"state":"running","until":"2026-12-28T09:00:00.000Z","reset":"2026-12-28T00:00:00.000Z"}}
 ```
 
-`running` shows a filled drop, `offered` a dim outline. Both reveal Auto, never Off.
+`running` shows a filled flame, `offered` a dim outline. Both reveal Auto, never Off.
 Use ISO timestamps with a time zone. `reset` is the expected reset or `null` if unknown.
-The entry disappears at `until`. Remove it sooner to clear the drop.
+The entry disappears at `until`. Remove it sooner to clear the flame.

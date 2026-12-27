@@ -17,9 +17,9 @@ function resetCreditsBadge(count) {
   return '\u{F1679} ' + count
 }
 
-// Nerd Font md-water and md-water_outline.
+// Nerd Font md-fire and cod-flame, its outline.
 function drainBadge(drain) {
-  return drain.state === 'running' ? { glyph: '\u{F058C}', opacity: 1 } : { glyph: '\u{F0E0A}', opacity: 0.65 }
+  return drain.state === 'running' ? { glyph: '\u{F0238}', opacity: 1 } : { glyph: '\u{EAF2}', opacity: 0.65 }
 }
 
 function setupAction(snap) {
