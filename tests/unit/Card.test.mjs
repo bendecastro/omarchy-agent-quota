@@ -12,11 +12,11 @@ vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8')
 const english = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
 const t = key => english[key]
 
-test('Card.js exports only iconPath, iconSize, setupAction, resetCreditsBadge, drainBadge, present, and updateLine', () => {
-  for (const retired of ['statusSummary', 'paceForWindow', 'isDriver', 'isBlocked', 'isCalmPercent', 'primaryWindow', 'why', 'blocker', 'resetCreditsText']) {
+test('Card.js exports only iconPath, iconSize, setupAction, drainBadge, present, and updateLine', () => {
+  for (const retired of ['statusSummary', 'paceForWindow', 'isDriver', 'isBlocked', 'isCalmPercent', 'primaryWindow', 'why', 'blocker', 'resetCreditsText', 'resetCreditsBadge']) {
     assert.equal(card[retired], undefined, `retired shim ${retired} should not be exported`)
   }
-  for (const kept of ['iconPath', 'iconSize', 'setupAction', 'resetCreditsBadge', 'drainBadge', 'present', 'updateLine']) {
+  for (const kept of ['iconPath', 'iconSize', 'setupAction', 'drainBadge', 'present', 'updateLine']) {
     assert.equal(typeof card[kept], 'function', `expected ${kept} to be exported`)
   }
 })
@@ -52,10 +52,6 @@ test('card logos fit the provider header at their optical sizes', () => {
   for (const [provider, size] of Object.entries({ codex: 14, claude: 14, gemini: 17, grok: 14, muse: 16 })) {
     assert.equal(card.iconSize(provider), size)
   }
-})
-
-test('reset credits use the piggy bank symbol beside the count on the bar and cards', () => {
-  assert.equal(card.resetCreditsBadge(3), '\u{F1679} 3')
 })
 
 const fableWeek = { kind: 'weekly', index: 0, label: 'Weekly', left: 60, color: '', resetText: '6d17h', resetAtText: 'Tue, 29 Dec, 03:00', pace: { balanceStep: 1, color: '' } }
@@ -110,7 +106,7 @@ test('banked and Fable resets get window-like rows with the badge as value and e
   for (const overview of [false, true]) {
     const [calm] = rows({ resetCredits: credits('') }, overview)
     assert.equal(calm.label, 'Banked resets')
-    assert.equal(calm.leftText, '\u{F1679} 2')
+    assert.deepEqual([calm.leftIcon, calm.leftText], ['\u{F1679}', '2'])
     assert.equal(calm.resetPrefix, 'Expires in ')
     assert.equal(calm.resetText, '20d0h')
     assert.equal(calm.resetColorRole, '')
@@ -360,7 +356,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   const hoverBlocked = card.present(blockedSnap, { isAuto: true, overview: false, age: '', t, paceLabel: pace.label })
   assert.equal(hoverBlocked.degraded, false)
   assert.equal(hoverBlocked.summaryText, '')
-  assert.equal(hoverBlocked.rows[2].leftText, '\u{F1679} 2')
+  assert.deepEqual([hoverBlocked.rows[2].leftIcon, hoverBlocked.rows[2].leftText], ['\u{F1679}', '2'])
   assert.equal(hoverBlocked.rows[2].labelBold, true)
   assert.equal(hoverBlocked.windows[0].paceLabel, 'Grounded')
   assert.equal(hoverBlocked.windows[0].blocked, true)
@@ -690,8 +686,8 @@ test('Drain follows banked resets, with the same mark and just the reset detail 
         const { rows } = card.present(snap, { t, overview: compact })
         const row = rows.at(-1)
         const detail = compact ? row.resetText : row.resetPrefix + row.resetText + (row.resetAtText ? ' · ' + row.resetAtText : '')
-        actual.push([rows.length, row.label, row.leftText, row.percentColorRole, row.percentOpacity, detail])
-        expected.push([2, label, glyph, role, opacity, compact ? overview : hover])
+        actual.push([rows.length, row.label, row.leftIcon, row.leftText, row.percentColorRole, row.percentOpacity, detail])
+        expected.push([2, label, glyph, '', role, opacity, compact ? overview : hover])
       }
     }
   }

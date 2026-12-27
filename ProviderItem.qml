@@ -157,7 +157,7 @@ BarClickTarget {
       color: Pace.color(badge ? badge.colorRole : "", Commons.Color, root.normalTextColor, root.gaugePalette)
       opacity: badge ? badge.opacity : 1
       font.family: root.labelFontFamily
-      font.pixelSize: root.baseFontSize + (badge ? badge.grow : 0)
+      font.pixelSize: root.baseFontSize + (badge ? badge.barGrow : 0)
       renderType: Text.NativeRendering
     }
 
@@ -197,7 +197,26 @@ BarClickTarget {
 
       Text {
         textFormat: Text.PlainText
-        text: root.usage.resetCredits ? (" " + Card.resetCreditsBadge(root.usage.resetCredits.count)) : ""
+        text: " "
+        font.family: root.labelFontFamily
+        font.pixelSize: root.baseFontSize
+      }
+
+      Text {
+        y: Math.ceil((parent.height - height) / 2)
+        textFormat: Text.PlainText
+        text: Card.CREDITS_ICON
+        color: root.labelColor
+        font.family: root.labelFontFamily
+        font.pixelSize: root.baseFontSize + Card.ICON_GROW
+        renderType: Text.NativeRendering
+      }
+
+      Text {
+        y: Math.ceil((parent.height - height) / 2)
+        textFormat: Text.PlainText
+        leftPadding: 4
+        text: root.usage.resetCredits ? root.usage.resetCredits.count : ""
         color: root.labelColor
         font.family: root.labelFontFamily
         font.pixelSize: root.baseFontSize
@@ -205,6 +224,7 @@ BarClickTarget {
       }
 
       Row {
+        y: Math.ceil((parent.height - height) / 2)
         visible: root.pillLayout.credits.expiry && root.usage.resetCredits !== null && root.usage.resetCredits.barExpiryText !== ""
         spacing: 0
 

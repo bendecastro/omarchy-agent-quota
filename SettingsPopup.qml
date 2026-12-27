@@ -759,13 +759,25 @@ KeyboardPanel {
                 spacing: Style.space(6)
 
                 Text {
+                  visible: text !== ""
+                  anchors.verticalCenter: parent.verticalCenter
+                  textFormat: Text.PlainText
+                  text: winRow.modelData.leftIcon || ""
+                  color: Pace.color(winRow.modelData.percentColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
+                  opacity: winRow.modelData.percentOpacity
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.body + Card.ICON_GROW
+                }
+
+                Text {
+                  visible: text !== ""
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: winRow.modelData.leftText
                   color: Pace.color(winRow.modelData.percentColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
                   opacity: winRow.modelData.percentOpacity
                   font.family: Style.font.family
-                  font.pixelSize: Style.font.body + (winRow.modelData.leftGrow || 0)
+                  font.pixelSize: Style.font.body
                   font.bold: winRow.modelData.percentBold
                 }
 

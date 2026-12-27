@@ -125,13 +125,25 @@ PopupCard {
             spacing: Style.space(6)
 
             Text {
+              visible: text !== ""
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: winCard.modelData.leftIcon || ""
+              color: Pace.color(winCard.modelData.percentColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
+              opacity: winCard.modelData.percentOpacity
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body + Card.ICON_GROW
+            }
+
+            Text {
+              visible: text !== ""
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: winCard.modelData.leftText
               color: Pace.color(winCard.modelData.percentColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
               opacity: winCard.modelData.percentOpacity
               font.family: Style.font.family
-              font.pixelSize: Style.font.body + (winCard.modelData.leftGrow || 0)
+              font.pixelSize: Style.font.body
               font.bold: winCard.modelData.percentBold
             }
 

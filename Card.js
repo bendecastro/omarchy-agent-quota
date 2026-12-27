@@ -12,16 +12,16 @@ function iconSize(provider) {
   return provider === 'gemini' ? 17 : provider === 'muse' ? 16 : 14
 }
 
-// Nerd Font md-piggy_bank_outline: reads as "saved up" beside the count, on the bar and the cards.
-function resetCreditsBadge(count) {
-  return '\u{F1679} ' + count
-}
+// The font squeezes icons into a text cell, so they are drawn ICON_GROW px above the text size.
+const ICON_GROW = 4
 
-// Nerd Font md-fire and cod-flame, its outline. The font squeezes icons into a text cell, so both are
-// drawn DRAIN_GROW px above the text size: as tall as the logo on the bar, readable on the cards.
-const DRAIN_GROW = 4
+// Nerd Font md-piggy_bank_outline: reads as "saved up" beside the count, on the bar and the cards.
+const CREDITS_ICON = '\u{F1679}'
+
+// Nerd Font md-fire and cod-flame, its outline. md-fire is drawn smaller in its cell, so on the bar it
+// needs barGrow to match the logo and the outline.
 function drainBadge(drain) {
-  return drain.state === 'running' ? { glyph: '\u{F0238}', colorRole: 'drain', opacity: 1, grow: DRAIN_GROW } : { glyph: '\u{EAF2}', colorRole: '', opacity: 0.65, grow: DRAIN_GROW }
+  return drain.state === 'running' ? { glyph: '\u{F0238}', colorRole: 'drain', opacity: 1, barGrow: 7 } : { glyph: '\u{EAF2}', colorRole: '', opacity: 0.65, barGrow: ICON_GROW }
 }
 
 function setupAction(snap) {
@@ -210,7 +210,8 @@ function present(snapshot, options) {
       kind: 'credits',
       label,
       left: credits.count,
-      leftText: resetCreditsBadge(credits.count),
+      leftIcon: CREDITS_ICON,
+      leftText: String(credits.count),
       percentColorRole: '',
       percentOpacity: 1.0,
       percentBold: bold,
@@ -237,8 +238,8 @@ function present(snapshot, options) {
     rows.push(Object.assign({}, placeholder, {
       kind: 'drain',
       label: drain.state === 'running' ? t('drain.label', 'Drain') : t('drain.offer', 'Drain offer'),
-      leftText: badge.glyph,
-      leftGrow: badge.grow,
+      leftIcon: badge.glyph,
+      leftText: '',
       percentColorRole: badge.colorRole,
       percentOpacity: badge.opacity,
       percentBold: false,
