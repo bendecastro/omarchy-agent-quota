@@ -231,8 +231,7 @@ function present(snapshot, options) {
   const drain = snapshot?.drain
   if (drain) {
     const badge = drainBadge(drain)
-    const due = overview ? t('drain.due', 'due') : t('drain.resetDue', 'Reset due')
-    const unknown = overview ? '' : t('drain.unknown', 'Reset time unknown')
+    const unknown = overview ? '' : t('drain.unknown', 'time unknown')
     rows.push(Object.assign({}, placeholder, {
       kind: 'drain',
       label: drain.state === 'running' ? t('drain.label', 'Drain') : t('drain.offer', 'Drain offer'),
@@ -242,8 +241,8 @@ function present(snapshot, options) {
       percentBold: false,
       labelOpacity: 1,
       labelBold: false,
-      resetPrefix: drain.resetText ? t('hover.resetsIn', 'Resets in ') : '',
-      resetText: drain.resetText || (drain.reset === null ? unknown : due),
+      resetPrefix: drain.resetText ? t('hover.resetsIn', 'Resets in ') : t('drain.reset', 'Reset '),
+      resetText: drain.resetText || (drain.reset === null ? unknown : t('drain.due', 'due')),
       resetAtText: drain.resetAtText,
       resetColorRole: '',
       resetOpacity: overview ? 0.7 : 0.65,
