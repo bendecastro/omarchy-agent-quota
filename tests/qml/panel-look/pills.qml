@@ -40,11 +40,12 @@ Window {
     if (opts.failed) {
       refreshHistory[Usage.agentId(provider)] = { failed: true, fetchedAt: snap.limitsFetchedAt, failures: 2 }
     }
+    const drains = opts.drain ? { [provider]: { state: opts.drain, until: now + 60000 } } : {}
     const published = Visibility.publish(
       provider,
       snap,
       prefs,
-      { refreshHistory: refreshHistory, agentId: Usage.agentId },
+      { drains, refreshHistory: refreshHistory, agentId: Usage.agentId },
       now
     )
     published.prefs = prefs
@@ -61,6 +62,8 @@ Window {
     { name: "Banked resets, 2d4h left (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, creditsExpiryMinutes: 3127, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
     { name: "Banked resets, 23h40 left (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, creditsExpiryMinutes: 1420.5, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
     { name: "Banked resets, 12m left (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, creditsExpiryMinutes: 12.5, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
+    { name: "Drain (Codex Auto)", provider: "codex", snap: makeSnap("codex", { autoMode: true, drain: "running", sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
+    { name: "Drain offer (Gemini Auto)", provider: "gemini", snap: makeSnap("gemini", { autoMode: true, drain: "offered", ageMinutes: 90, sessionUsed: 0.42, sessionMinutes: 180, weeklyUsed: 0.35, weeklyMinutes: 5760 }) },
     { name: "Pinned failed (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, failed: true, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.30, weeklyMinutes: 5760 }) },
     { name: "Pinned reauth (Grok On)", provider: "grok", snap: (() => {
       const now = Date.now()

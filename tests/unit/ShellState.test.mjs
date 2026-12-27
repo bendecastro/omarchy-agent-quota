@@ -885,3 +885,14 @@ test('shared readings: a missing or invalid record is parsed once and gives ever
     }
   }
 })
+
+test('all bars follow drain changes from the reading bar, including a bar added mid-offer', () => {
+  const { s, bars, add } = monitors(2)
+  const offer = { codex: { state: 'offered', until: now + 60000, reset: null } }
+  s.shareDrains(bars[0], offer)
+  add()
+  const states = () => bars.map(bar => bar.published().codex.drain?.state ?? null)
+  const before = states()
+  s.shareDrains(bars[0], {})
+  assert.deepEqual([before, states()], [['offered', 'offered', 'offered'], [null, null, null]])
+})

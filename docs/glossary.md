@@ -8,6 +8,7 @@ detail. Use these terms in code, issues and docs.
 - **5-hour window**: the provider's short rolling usage window; settings call it "5-hour window" (Full, Gauge, Off).
 - **Weekly window**: the provider's 7-day quota window.
 - **Quota left**: the percentage of a window's quota still available.
+- **Drain**: deliberate use of spare weekly quota before an early reset. A drain offer awaits an answer.
 - **Pace**: how quickly quota is being spent relative to time passing, judged at the latest reading.
 - **Balance step**: pace from −2 to +2, driving the gauge, colour and label (see [ADR 0001](decisions/0001-pace-as-balance.md)).
 - **Pace label**: the word for a balance step: Tokenmaxxing (-2), Vibecoding (-1), On pace (0), Slacking (+1), Hoarding (+2).

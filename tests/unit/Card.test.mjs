@@ -12,11 +12,11 @@ vm.runInContext(readFileSync(new URL('../../Usage.js', import.meta.url), 'utf8')
 const english = JSON.parse(readFileSync(new URL('../../i18n/en.json', import.meta.url), 'utf8'))
 const t = key => english[key]
 
-test('Card.js exports only iconPath, iconSize, setupAction, resetCreditsBadge, present, and updateLine', () => {
+test('Card.js exports only iconPath, iconSize, setupAction, resetCreditsBadge, drainBadge, present, and updateLine', () => {
   for (const retired of ['statusSummary', 'paceForWindow', 'isDriver', 'isBlocked', 'isCalmPercent', 'primaryWindow', 'why', 'blocker', 'resetCreditsText']) {
     assert.equal(card[retired], undefined, `retired shim ${retired} should not be exported`)
   }
-  for (const kept of ['iconPath', 'iconSize', 'setupAction', 'resetCreditsBadge', 'present', 'updateLine']) {
+  for (const kept of ['iconPath', 'iconSize', 'setupAction', 'resetCreditsBadge', 'drainBadge', 'present', 'updateLine']) {
     assert.equal(typeof card[kept], 'function', `expected ${kept} to be exported`)
   }
 })
@@ -674,4 +674,26 @@ test('provider logos use installed marks and only available light variants', () 
       assert.equal(card.iconPath(id, light, ''), '')
     }
   }
+})
+
+test('Drain follows banked resets, with the same mark and just the reset detail for each surface', () => {
+  const now = new Date(2026, 11, 27, 7).getTime()
+  const until = new Date(now + 86400000).toISOString()
+  const future = new Date(now + 17 * 3600000).toISOString()
+  const actual = [], expected = []
+  for (const [state, label, glyph, opacity] of [['running', 'Drain', '\u{F058C}', 1], ['offered', 'Drain offer', '\u{F0E0A}', 0.65]]) {
+    for (const [reset, hover, overview] of [[future, 'Resets in 17h · 00:00', '17h'],
+      [new Date(now).toISOString(), 'Reset due', 'due'], [null, 'Reset time unknown', '']]) {
+      const { codex: drain } = usage.drainsFromText(JSON.stringify({ codex: { state, until, reset } }), now)
+      const snap = { drain, resetCredits: { count: 2 } }
+      for (const compact of [false, true]) {
+        const { rows } = card.present(snap, { t, overview: compact })
+        const row = rows.at(-1)
+        const detail = compact ? row.resetText : row.resetPrefix + row.resetText + (row.resetAtText ? ' · ' + row.resetAtText : '')
+        actual.push([rows.length, row.label, row.leftText, row.percentOpacity, detail])
+        expected.push([2, label, glyph, opacity, compact ? overview : hover])
+      }
+    }
+  }
+  assert.deepEqual(actual, expected)
 })

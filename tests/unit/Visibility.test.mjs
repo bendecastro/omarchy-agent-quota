@@ -719,3 +719,21 @@ test('banked resets show on the bar from warning expiry or a weekly window at 0%
   const question = Visibility.layout(snap(credits('urgent'), 60, { stale: true }), settings, now)
   assert.equal(question.credits.shown, false)
 })
+
+test('a live drain reveals only enabled pills, preserving details, question marks and calm stale memory', () => {
+  const calm = { provider: 'codex', limitsFetchedAt: now, windows: [{ kind: 'weekly', left: 50, resetsInMs: 3600000 }] }
+  const prefs = { ...settings, providers: ['codex'] }
+  for (const state of ['running', 'offered']) {
+    const drain = { state, until: now + 1, reset: null }
+    const shared = { memory: {}, drains: { codex: drain, gemini: drain } }
+    for (const reading of [calm, { ...calm, stale: true }, { ...calm, error: true }, { ...calm, setup: true },
+      { ...calm, windows: [{ ...calm.windows[0], left: 0 }] }]) {
+      const records = { codex: reading }
+      const plain = Visibility.publishAll(prefs, records, { memory: shared.memory }, now).codex
+      const expected = { ...plain, drain, shownOnBar: true, pillLayout: { ...plain.pillLayout, shown: true } }
+      const live = Visibility.publishAll(prefs, records, shared, now)
+      const expired = Visibility.publishAll(prefs, records, shared, now + 1)
+      assert.deepEqual(JSON.parse(JSON.stringify([live, expired])), JSON.parse(JSON.stringify([{ codex: expected }, { codex: plain }])))
+    }
+  }
+})

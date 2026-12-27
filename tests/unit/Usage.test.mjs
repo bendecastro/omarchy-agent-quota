@@ -577,3 +577,17 @@ test("Gemini's Claude/GPT quota stays off the cards and tooltip; other model lin
   const spark = read({ limits: [weekly, { label: 'Spark Weekly', title: 'Spark Weekly', percent: 1, resetsAt: after(24) }] })
   assert.equal(spark.extraLines.length, 1)
 })
+
+test('drains keep only supported providers with valid, live entries, independently', () => {
+  const live = { state: 'running', until: after(1), reset: null }
+  const parse = text => Object.keys(usage.drainsFromText(text, now))
+  const inputs = ['', '{', '{}', 'null', '[]', '1', 'true', '"codex"', JSON.stringify({ unknown: live, agy: live })]
+  const bad = [null, [], 1, true, 'running', {}, { ...live, state: 'run' }]
+  for (const field of ['until', 'reset', 'state']) {
+    for (const value of [undefined, '', false, 1, {}, [after(1)], '2026', '2026-02-30T00:00:00Z', 'invalid'])
+      bad.push({ ...live, [field]: value })
+  }
+  for (const until of [null, after(-1), after(0)]) bad.push({ ...live, until })
+  const mixed = bad.map(codex => JSON.stringify({ codex, gemini: live }))
+  assert.deepEqual([...inputs, ...mixed].map(parse), [...inputs.map(() => []), ...mixed.map(() => ['gemini'])])
+})

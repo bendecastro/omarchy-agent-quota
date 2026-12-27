@@ -21,6 +21,7 @@ SettingsPopup {
   property int index: 0
   readonly property var cases: [
     "overview",
+    "overview-drain",
     "overview-stale",
     "overview-weekly-cooked",
     "overview-setup",
@@ -52,6 +53,9 @@ SettingsPopup {
     if (opts.failed) {
       refreshHistory[Usage.agentId(provider)] = { failed: true, fetchedAt: snap.limitsFetchedAt, failures: 2 }
     }
+    const drains = opts.drain ? Usage.drainsFromText(JSON.stringify({ [provider]: {
+      state: opts.drain, until: after(1440), reset: after(opts.drain === "running" ? 1020 : -1)
+    } }), now) : {}
     return Visibility.publish(
       provider,
       snap,
@@ -61,7 +65,7 @@ SettingsPopup {
         numberMode: "auto",
         countdownMode: "auto"
       },
-      { refreshHistory: refreshHistory, agentId: Usage.agentId },
+      { drains, refreshHistory: refreshHistory, agentId: Usage.agentId },
       now
     )
   }
@@ -77,7 +81,7 @@ SettingsPopup {
         code: "", url: "", needsPaste: false, pasteHint: "", checkingCode: false, error: ""
       })
     }
-    if (name === "overview" || name === "overview-focus") {
+    if (name === "overview" || name === "overview-drain" || name === "overview-focus") {
       activeTab = "overview"
       preferences = Settings.read({
         providers: ["codex", "claude", "gemini"],
@@ -85,12 +89,14 @@ SettingsPopup {
       })
       providerSnapshots = {
         codex: makeSnap("codex", {
+          drain: name === "overview-drain" ? "running" : "",
           autoMode: true, plan: "Plus", ageMinutes: 3,
           sessionUsed: 0.42, sessionMinutes: 35,
           weeklyUsed: 0.35, weeklyMinutes: 4 * 1440
         }),
         claude: makeSnap("claude", {
           autoMode: false, plan: "Max", ageMinutes: 3,
+          drain: name === "overview-drain" ? "offered" : "",
           credits: 2, creditsExpiryMinutes: 720,
           sessionUsed: 0.18, sessionMinutes: 195,
           weeklyUsed: 0.12, weeklyMinutes: 5 * 1440

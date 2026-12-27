@@ -149,6 +149,19 @@ BarClickTarget {
     }
 
     Text {
+      readonly property var badge: root.usage.drain ? Card.drainBadge(root.usage.drain) : null
+      visible: !!badge
+      y: (content.height - height) / 2
+      textFormat: Text.PlainText
+      text: badge ? badge.glyph : ""
+      color: root.normalTextColor
+      opacity: badge ? badge.opacity : 1
+      font.family: root.labelFontFamily
+      font.pixelSize: root.baseFontSize
+      renderType: Text.NativeRendering
+    }
+
+    Text {
       visible: root.pillLayout.question || root.usage.windows.length === 0
       y: (content.height - height) / 2
       textFormat: Text.PlainText

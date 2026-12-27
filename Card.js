@@ -17,6 +17,11 @@ function resetCreditsBadge(count) {
   return '\u{F1679} ' + count
 }
 
+// Nerd Font md-water and md-water_outline.
+function drainBadge(drain) {
+  return drain.state === 'running' ? { glyph: '\u{F058C}', opacity: 1 } : { glyph: '\u{F0E0A}', opacity: 0.65 }
+}
+
 function setupAction(snap) {
   if (!snap || snap.error) return ''
   if (snap.reauth) return 'reauth'
@@ -222,6 +227,29 @@ function present(snapshot, options) {
   const fableBanked = snapshot && !snapshot.error ? snapshot.fableResetCredits : null
   if (banked) rows.push(creditRow(banked, t('credits.label', 'Banked resets'), true))
   if (fableBanked) rows.push(creditRow(fableBanked, t('credits.fableLabel', 'Fable resets'), false))
+
+  const drain = snapshot?.drain
+  if (drain) {
+    const badge = drainBadge(drain)
+    const due = overview ? t('drain.due', 'due') : t('drain.resetDue', 'Reset due')
+    const unknown = overview ? '' : t('drain.unknown', 'Reset time unknown')
+    rows.push(Object.assign({}, placeholder, {
+      kind: 'drain',
+      label: drain.state === 'running' ? t('drain.label', 'Drain') : t('drain.offer', 'Drain offer'),
+      leftText: badge.glyph,
+      percentColorRole: '',
+      percentOpacity: badge.opacity,
+      percentBold: false,
+      labelOpacity: 1,
+      labelBold: false,
+      resetPrefix: drain.resetText ? t('hover.resetsIn', 'Resets in ') : '',
+      resetText: drain.resetText || (drain.reset === null ? unknown : due),
+      resetAtText: drain.resetAtText,
+      resetColorRole: '',
+      resetOpacity: overview ? 0.7 : 0.65,
+      dimmed: false,
+    }))
+  }
 
   return { degraded, setupAction: action, summaryText, windows, rows, extraLines }
 }

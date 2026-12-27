@@ -55,6 +55,8 @@ Run `scripts/panel-look [--theme-dir <dir>]` on Omarchy to capture Overview, Set
 It prints a fresh `${XDG_CACHE_HOME:-~/.cache}/quota-panel.XXXXXXXX` folder with `overview.png`,
 `overview-stale.png`, `overview-weekly-cooked.png`, `overview-setup.png`, `overview-signin.png`, `overview-empty.png`, `overview-focus.png`, `settings.png`, `settings-focus.png`, and `pills.png`.
 
+Check the filled and dim outline drops in `pills.png`, `drain.png`, `drain-offer.png` and `overview-drain.png`; the last row aligns with Banked resets.
+
 Changes touching pace, freshness, visibility or card hierarchy must verify cross-window pairs in `tests/unit/Lifecycle.test.mjs` and inspect the affected offscreen capture matrix (`scripts/hover-look` and `scripts/panel-look`).
 
 Run `node --test tests/unit/Design.test.mjs` (also in the gate's unit stage).

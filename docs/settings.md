@@ -64,3 +64,15 @@ omarchy bar set bc.agent-quota showResetCredits false --json
 omarchy bar set bc.agent-quota providers '["claude","codex"]' --json
 omarchy bar set bc.agent-quota fontSize 12 --json
 ```
+
+## Quota drain
+
+An external tool can write `${XDG_STATE_HOME:-~/.local/state}/agent-quota/drains.json`, keyed by provider ID:
+
+```json
+{"codex":{"state":"running","until":"2026-12-28T09:00:00.000Z","reset":"2026-12-28T00:00:00.000Z"}}
+```
+
+`running` shows a filled drop, `offered` a dim outline. Both reveal Auto, never Off.
+Use ISO timestamps with a time zone. `reset` is the expected reset or `null` if unknown.
+The entry disappears at `until`. Remove it sooner to clear the drop.

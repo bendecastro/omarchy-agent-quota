@@ -9,7 +9,7 @@ FloatingWindow {
   visible: true
   Item { id: target }
   property int index: 0
-  readonly property var cases: ["shortcut", "credits", "credits-later", "credits-out", "stale", "stale-cooked", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "weekly-low", "session-cooked-hoarding", "pinned"]
+  readonly property var cases: ["shortcut", "credits", "drain", "drain-offer", "credits-later", "credits-out", "stale", "stale-cooked", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "weekly-low", "session-cooked-hoarding", "pinned"]
   // Session and weekly percent used and minutes to reset that give each case its reason.
   readonly property var usedAndReset: ({
     nudge: [0.42, 35, 0.35, 5760], hoarding: [0.1, 180, 0.05, 5760], mild: [0.45, 180, 0.35, 5760],
@@ -39,11 +39,14 @@ FloatingWindow {
         {label: "Weekly", percent: usage[2], resetsAt: after(usage[3])}
       ].concat(name === "credits-later" ? [{label: "Fable Weekly", title: "Fable Weekly", percent: 0.26, resetsAt: after(usage[3])}] : [])
     }, now)
+    const drains = name.startsWith("drain") ? Usage.drainsFromText(JSON.stringify({ codex: {
+      state: name === "drain" ? "running" : "offered", until: after(1440), reset: name === "drain" ? after(1020) : null
+    } }), now) : {}
     return Visibility.publish(
       "codex",
       snap,
       { autoMode: name !== "pinned", sessionMode: "full", numberMode: "auto", countdownMode: "auto" },
-      { refreshHistory: {}, agentId: Usage.agentId },
+      { drains, refreshHistory: {}, agentId: Usage.agentId },
       now
     )
   }

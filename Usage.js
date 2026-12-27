@@ -300,3 +300,29 @@ function snapshotFromText(provider, text, now, history, monitorSession) {
   }
   return snapshot(provider, record, now, history, monitorSession)
 }
+
+function drainsFromText(text, now) {
+  const drains = {}
+  let entries
+  try { entries = JSON.parse(text) } catch (error) { return drains }
+  function timestamp(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)) return NaN
+    const date = new Date(value.slice(0, 10) + 'T00:00:00Z')
+    return date.getUTCDate() === Number(value.slice(8, 10)) ? Date.parse(value) : NaN
+  }
+  for (const provider of Object.keys(providerNames)) {
+    const entry = entries?.[provider]
+    if (!entry || !['running', 'offered'].includes(entry.state)) continue
+    const until = timestamp(entry.until)
+    if (!(until > now)) continue
+    const reset = entry.reset === null ? null : timestamp(entry.reset)
+    if (Number.isNaN(reset)) continue
+    const remaining = reset - now
+    drains[provider] = {
+      state: entry.state, until, reset,
+      resetText: remaining > 0 ? countdown(remaining).replace(/h00$/, 'h') : '',
+      resetAtText: remaining > 0 ? resetAt(new Date(reset), remaining) : '',
+    }
+  }
+  return drains
+}

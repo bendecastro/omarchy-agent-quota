@@ -7,6 +7,7 @@ var paceHistory = {}
 var visibilityMemory = {}
 // The latest reading of every supported provider, shown by all bars.
 var readings = {}
+var drains = {}
 
 let live = []
 let session = SignIn.createSession()
@@ -23,6 +24,7 @@ function register(widget) {
   widget.syncFromSettings()
   live.push(widget)
   widget.readings = readings
+  widget.drains = drains
   widget.showSignIn(session.state)
   if (shared.running) widget.showRefresh(shared.feedback, true)
   if (isHost(widget)) widget.becomeHost()
@@ -76,6 +78,12 @@ function shareReadings(from, next) {
   if (!isHost(from)) return
   readings = next
   for (const widget of live) widget.readings = readings
+}
+
+function shareDrains(from, next) {
+  if (!isHost(from) || (!Object.keys(next).length && !Object.keys(drains).length)) return
+  drains = next
+  for (const widget of live) widget.drains = drains
 }
 
 function dispatchSignIn(from, kind, payload) {

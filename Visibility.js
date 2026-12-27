@@ -146,6 +146,11 @@ function publish(provider, reading, settings, state, now) {
   const failures = sameFetch ? (last.failures ?? 2) : 0
   const usage = Object.assign({}, effective, { failed })
   const pillLayout = layout(usage, layoutSettings, now, graceUntil, memory.autoNeeded[provider], failures)
+  const drain = pubState.drains?.[provider]
+  if (drain && drain.until > now) {
+    usage.drain = drain
+    pillLayout.shown = true
+  }
   if (effective === reading) {
     rememberFresh(memory.autoNeeded, provider, usage, pillLayout)
   }

@@ -19,7 +19,8 @@ BarWidget {
 
   readonly property real horizontalMargin: Math.max(0, Number(root.setting("horizontalMargin", 7.5)) || 7.5)
   readonly property real baseFontSize: Math.max(8, Number(root.setting("fontSize", 11)) || 11)
-  readonly property string usageDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/agents/usage/"
+  readonly property string stateHome: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
+  readonly property string usageDir: stateHome + "/omarchy/agents/usage/"
 
   property var preferences: Settings.read()
 
@@ -35,6 +36,7 @@ BarWidget {
   property double graceUntil: 0
   property var refreshHistory: ShellState.shared.history
   property var readings: ShellState.readings
+  property var drains: ShellState.drains
   property var beforeRefresh: ({})
   readonly property int visibleProviderCount: countShown(providerSnapshots)
   property var saveQueue: []
@@ -44,6 +46,7 @@ BarWidget {
     for (const provider of preferences.providers)
       records[provider] = readings[provider] || Usage.snapshot(provider, null, now)
     return Visibility.publishAll(preferences, records, {
+      drains: root.drains,
       refreshHistory: refreshHistory,
       graceUntil: graceUntil,
       memory: ShellState.visibilityMemory,
@@ -59,6 +62,18 @@ BarWidget {
     monitorSession: Visibility.monitorsSession(root.preferences)
     usageDir: root.usageDir
   }
+
+  FileView {
+    id: drainFile
+    path: reader.active ? root.stateHome + "/agent-quota/drains.json" : ""
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: ShellState.shareDrains(root, Usage.drainsFromText(text(), Date.now()))
+    onLoadFailed: ShellState.shareDrains(root, {})
+  }
+  // Also catch creation and atomic replacement when the file watch missed them.
+  onLastTickChanged: if (reader.active) drainFile.reload()
 
   ThemeColors {
     id: themeColors
@@ -298,6 +313,7 @@ BarWidget {
               root.readings[modelData] || Usage.snapshot(modelData, null, now),
               root.preferences,
               {
+                drains: root.drains,
                 refreshHistory: root.refreshHistory,
                 graceUntil: root.graceUntil,
                 memory: ShellState.visibilityMemory,
