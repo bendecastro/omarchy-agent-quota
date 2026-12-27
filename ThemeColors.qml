@@ -7,7 +7,7 @@ QtObject {
   id: root
 
   property string colorsPath: Commons.Color.currentThemePath + "/colors.toml"
-  property var palette: ({ green: "", magenta: "" })
+  property var palette: ({ green: "", magenta: "", orange: "" })
 
   readonly property string themeKey: [
     Commons.Color.background,
@@ -29,6 +29,6 @@ QtObject {
     printErrors: false
     onFileChanged: reload()
     onLoaded: root.palette = Pace.parsePalette(text())
-    onLoadFailed: root.palette = ({ green: "", magenta: "" })
+    onLoadFailed: root.palette = ({ green: "", magenta: "", orange: "" })
   }
 }

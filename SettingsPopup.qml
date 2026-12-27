@@ -762,7 +762,7 @@ KeyboardPanel {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: winRow.modelData.leftText
-                  color: Pace.color(winRow.modelData.percentColorRole, Commons.Color)
+                  color: Pace.color(winRow.modelData.percentColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
                   opacity: winRow.modelData.percentOpacity
                   font.family: Style.font.family
                   font.pixelSize: Style.font.body

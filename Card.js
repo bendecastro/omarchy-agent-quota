@@ -19,7 +19,7 @@ function resetCreditsBadge(count) {
 
 // Nerd Font md-fire and cod-flame, its outline.
 function drainBadge(drain) {
-  return drain.state === 'running' ? { glyph: '\u{F0238}', opacity: 1 } : { glyph: '\u{EAF2}', opacity: 0.65 }
+  return drain.state === 'running' ? { glyph: '\u{F0238}', colorRole: 'drain', opacity: 1 } : { glyph: '\u{EAF2}', colorRole: '', opacity: 0.65 }
 }
 
 function setupAction(snap) {
@@ -236,7 +236,7 @@ function present(snapshot, options) {
       kind: 'drain',
       label: drain.state === 'running' ? t('drain.label', 'Drain') : t('drain.offer', 'Drain offer'),
       leftText: badge.glyph,
-      percentColorRole: '',
+      percentColorRole: badge.colorRole,
       percentOpacity: badge.opacity,
       percentBold: false,
       labelOpacity: 1,

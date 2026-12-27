@@ -34,7 +34,7 @@ test('quota roles use theme alerts, theme palette or surface fallbacks', () => {
     assert.equal(Pace.color(role, theme, 'pill', palette), expected || 'pill')
   }
   assert.equal(Pace.color('onPace', theme, 'popup', null), 'popup')
-  assert.equal(Pace.color('surplus', theme, 'popup', { green: '', magenta: '' }), '#e68e0d')
+  assert.equal(Pace.color('surplus', theme, 'popup', { green: '', magenta: '', orange: '' }), '#e68e0d')
   assert.equal(Pace.color('surplus', theme, 'popup', { green: '', magenta: '#D35F5F' }), '#e68e0d')
 })
 
@@ -42,12 +42,14 @@ test('parsePalette extracts green/color2 and magenta/color5 from colors.toml', (
   assert.deepEqual({ ...Pace.parsePalette('green = "#40a02b"\nmagenta = \'#ea76cb\' # comment\n') }, {
     green: '#40a02b',
     magenta: '#ea76cb',
+    orange: '',
   })
   assert.deepEqual({ ...Pace.parsePalette('color2 = #8fa67a\ncolor5 = "#8f8fc4"\n') }, {
     green: '#8fa67a',
     magenta: '#8f8fc4',
+    orange: '',
   })
-  assert.deepEqual({ ...Pace.parsePalette('') }, { green: '', magenta: '' })
+  assert.deepEqual({ ...Pace.parsePalette('') }, { green: '', magenta: '', orange: '' })
 })
 
 test('Settings tab omits the Auto promise prose paragraph', () => {
@@ -110,4 +112,10 @@ test('BarWidget wiring lint: ShellState owns widget lifetime and polling', () =>
   assert.match(host, /scheduleResetWake\(\)/)
   assert.match(barWidget, /function noteTick\(now\)\s*\{[^}]*graceUntil = Refresh\.wakeUntil\(lastTick, now, graceUntil, ShellState\.shared\.completed\)/)
   assert.match(barWidget, /ShellState\.tick\(Date\.now\(\)\)\s+root\.refreshUsage\(false, ""\)/)
+})
+
+test('a running drain takes the theme orange, or plain text in a theme without one', () => {
+  const theme = { popups: { text: 'popup' }, warning: 'warning', urgent: 'urgent', accent: 'accent' }
+  assert.equal(Pace.color('drain', theme, 'pill', Pace.parsePalette('orange = "#f29f6d"')), '#f29f6d')
+  assert.equal(Pace.color('drain', theme, 'pill', Pace.parsePalette('')), 'pill')
 })

@@ -128,7 +128,7 @@ PopupCard {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: winCard.modelData.leftText
-              color: Pace.color(winCard.modelData.percentColorRole, Commons.Color)
+              color: Pace.color(winCard.modelData.percentColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
               opacity: winCard.modelData.percentOpacity
               font.family: Style.font.family
               font.pixelSize: Style.font.body

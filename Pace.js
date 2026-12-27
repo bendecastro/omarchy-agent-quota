@@ -28,6 +28,7 @@ function parsePalette(raw) {
   return {
     green: named.green || named.color2 || '',
     magenta: named.magenta || named.color5 || '',
+    orange: named.orange || '',
   }
 }
 
@@ -35,6 +36,7 @@ function color(role, theme, plain = theme.popups.text, palette = null) {
   if (role === 'warning') return theme.warning
   if (role === 'urgent') return theme.urgent
   if (role === 'onPace') return (palette && palette.green) || plain
+  if (role === 'drain') return (palette && palette.orange) || plain
   if (role === 'surplus') {
     if (palette && palette.magenta && !sameColor(palette.magenta, theme.urgent)) return palette.magenta
     return theme.accent || plain
