@@ -28,7 +28,7 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [033-show-a-running-quota-drain](2-active/033-show-a-running-quota-drain.md) | active | — | — | The owner sometimes spends a provider's spare weekly quota on purpose before an early reset (a "quota drain"). | 0/2 |
+| 1 | [033-show-a-running-quota-drain](2-active/033-show-a-running-quota-drain.md) | active | — | — | The owner sometimes spends a provider's spare weekly quota on purpose before an early reset (a "quota drain"). | 2/2 |
 | 2 | [028-vertical-bar-support](1-drafts/028-vertical-bar-support/plan.md) | draft | — | — | The bar widget always lays its pills out as a horizontal `Row` (`BarWidget.qml:278`) and never reads `root.vertical` or `root.fixedEdge`, so on a left or right… | 0/1 |
 
 - [Ideas](0-ideas.md): 18, last reviewed 2026-12-15

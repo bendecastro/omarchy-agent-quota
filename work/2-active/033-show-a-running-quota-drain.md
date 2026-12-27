@@ -8,6 +8,9 @@ Changes UI: drain icon on the pill, one Drain row in the hover card and Overview
 Source: owner interview, 2026-12-27; the writer is Scripts `240-tell-the-quota-widget-about-a-drain`
 Planned: bc-draft-to-ready 2026-12-27
 Dependencies: none new
+Build driver: pi · anthropic/claude-opus-5-6:low
+Built by: pi · openai-codex/gpt-6.3-astra:medium
+Reviewed by: pi · anthropic/claude-opus-5-6:low
 Plan driver: pi · anthropic/claude-opus-5-6:low
 Planned by: pi · anthropic/claude-opus-5-6:low
 Plan review: none: small, optional, easy to undo; the owner looks at the live bar before it is pushed
@@ -26,7 +29,9 @@ Owner, 2026-12-27: "make sure you follow the feel of the widget and don't start 
 
 ## Steps
 
-- [ ] Build it, with unit cases for the parser (every malformed shape in requirement 1, expiry exactly at `until`), Auto reveal, both row states, the three reset lines, and unchanged output without an entry; add running and offered pills to the `scripts/panel-look` contact sheet and a running and an offered capture to `scripts/hover-look`.
-- [ ] In the same change: glossary line for **Drain**, a dated amendment to ADR 0002 for the Auto reveal, one line each in `docs/design/controls.md` and `docs/design/README.md` for the new captures, and a short "Quota drain" section in `docs/settings.md` describing the file.
+- [x] Build it, with unit cases for the parser (every malformed shape in requirement 1, expiry exactly at `until`), Auto reveal, both row states, the three reset lines, and unchanged output without an entry; add running and offered pills to the `scripts/panel-look` contact sheet and a running and an offered capture to `scripts/hover-look`.
+- [x] In the same change: glossary line for **Drain**, a dated amendment to ADR 0002 for the Auto reveal, one line each in `docs/design/controls.md` and `docs/design/README.md` for the new captures, and a short "Quota drain" section in `docs/settings.md` describing the file.
 
 ## Outcome
+
+Built 2026-12-27 in `b9c7e96` and `4cfda61`: a water drop, filled while running and a dim outline while offered. Full gate passed on `4cfda61`; the live bar shows the running Codex drain. Not pushed until the owner has looked at it.
