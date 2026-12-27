@@ -19,9 +19,9 @@ const ICON_GROW = 4
 const CREDITS_ICON = '\u{F1679}'
 
 // Nerd Font md-fire and cod-flame, its outline. md-fire is drawn smaller in its cell, so on the bar it
-// needs barGrow to match the logo and the outline.
+// needs barGrow to match the logo's height.
 function drainBadge(drain) {
-  return drain.state === 'running' ? { glyph: '\u{F0238}', colorRole: 'drain', opacity: 1, barGrow: 7 } : { glyph: '\u{EAF2}', colorRole: '', opacity: 0.65, barGrow: ICON_GROW }
+  return drain.state === 'running' ? { glyph: '\u{F0238}', colorRole: 'drain', opacity: 1, barGrow: 6 } : { glyph: '\u{EAF2}', colorRole: '', opacity: 0.65, barGrow: ICON_GROW }
 }
 
 function setupAction(snap) {
