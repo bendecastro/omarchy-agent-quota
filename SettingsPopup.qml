@@ -765,7 +765,7 @@ KeyboardPanel {
                   color: Pace.color(winRow.modelData.percentColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
                   opacity: winRow.modelData.percentOpacity
                   font.family: Style.font.family
-                  font.pixelSize: Style.font.body
+                  font.pixelSize: Style.font.body + (winRow.modelData.leftGrow || 0)
                   font.bold: winRow.modelData.percentBold
                 }
 

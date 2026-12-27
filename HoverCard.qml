@@ -131,7 +131,7 @@ PopupCard {
               color: Pace.color(winCard.modelData.percentColorRole, Commons.Color, Commons.Color.popups.text, root.palette)
               opacity: winCard.modelData.percentOpacity
               font.family: Style.font.family
-              font.pixelSize: Style.font.body
+              font.pixelSize: Style.font.body + (winCard.modelData.leftGrow || 0)
               font.bold: winCard.modelData.percentBold
             }
 

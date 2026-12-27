@@ -157,8 +157,7 @@ BarClickTarget {
       color: Pace.color(badge ? badge.colorRole : "", Commons.Color, root.normalTextColor, root.gaugePalette)
       opacity: badge ? badge.opacity : 1
       font.family: root.labelFontFamily
-      // The font squeezes icons into a text cell; 4 px more brings the flame up to the logo's height.
-      font.pixelSize: root.baseFontSize + 4
+      font.pixelSize: root.baseFontSize + (badge ? badge.grow : 0)
       renderType: Text.NativeRendering
     }
 

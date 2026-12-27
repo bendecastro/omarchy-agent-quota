@@ -17,9 +17,11 @@ function resetCreditsBadge(count) {
   return '\u{F1679} ' + count
 }
 
-// Nerd Font md-fire and cod-flame, its outline.
+// Nerd Font md-fire and cod-flame, its outline. The font squeezes icons into a text cell, so both are
+// drawn DRAIN_GROW px above the text size: as tall as the logo on the bar, readable on the cards.
+const DRAIN_GROW = 4
 function drainBadge(drain) {
-  return drain.state === 'running' ? { glyph: '\u{F0238}', colorRole: 'drain', opacity: 1 } : { glyph: '\u{EAF2}', colorRole: '', opacity: 0.65 }
+  return drain.state === 'running' ? { glyph: '\u{F0238}', colorRole: 'drain', opacity: 1, grow: DRAIN_GROW } : { glyph: '\u{EAF2}', colorRole: '', opacity: 0.65, grow: DRAIN_GROW }
 }
 
 function setupAction(snap) {
@@ -236,6 +238,7 @@ function present(snapshot, options) {
       kind: 'drain',
       label: drain.state === 'running' ? t('drain.label', 'Drain') : t('drain.offer', 'Drain offer'),
       leftText: badge.glyph,
+      leftGrow: badge.grow,
       percentColorRole: badge.colorRole,
       percentOpacity: badge.opacity,
       percentBold: false,
