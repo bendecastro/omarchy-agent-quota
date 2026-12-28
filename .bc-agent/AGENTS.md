@@ -49,6 +49,7 @@ every skill follows.
 
 - **Carry on with active work first.** When told to carry on without a named item, follow
   **Session handoffs first** in the root `AGENTS.md`, then read every item in `work/2-active/`.
+  Use `bc-handoff`’s read-only `work-entry.md` to check the saved line before rank or an empty report.
   Unfinished active work comes before new items from `work/order.md`.
   Before taking an active item, check its `Held by:` line and recent commits for a live holder.
   If another agent is still working on it, ask that agent rather than take the item. Why: work
