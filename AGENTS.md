@@ -47,3 +47,5 @@ how the owner reviews changes.
 Before landing, check the latest trunk run in the project's CI:
 red blocks landing anything except the change that makes it green.
 Why: a red trunk nobody looked at hides every later regression behind the first one.
+
+Sequence coordination: managed-v1
