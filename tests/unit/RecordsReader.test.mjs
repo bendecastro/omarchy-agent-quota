@@ -114,7 +114,7 @@ test('failed refresh keeps the hover windows on Auto and leaves On gauges unchan
   const codex = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt: now }, now)
   const settings = load('Settings.js').read({ providers: ['codex'] })
   const snapshot = Visibility.publish('codex', codex, settings, { refreshHistory, graceUntil: 0, memory: {}, agentId: Usage.agentId }, now)
-  const view = Card.present(snapshot, { isAuto: true, overview: false, age: '', t: (_, fallback) => fallback, paceLabel: Pace.label })
+  const view = Card.present(snapshot, { providerMode: 'auto', overview: false, age: '', t: (_, fallback) => fallback, paceLabel: Pace.label })
   assert.equal(view.windows.length, 2)
   assert.equal(snapshot.failed, true)
   assert.equal(snapshot.error, false)
@@ -161,7 +161,7 @@ test('Codex primary and secondary sub-day windows keep independent histories and
     const snap = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits, limitsFetchedAt }, now, history)
     snap.failed = true
     snap.pillLayout = Visibility.layout(snap, { autoMode: true }, now)
-    const view = Card.present(snap, { isAuto: true, overview: false, age: '1m', t: () => 'Retry', paceLabel: Pace.label })
+    const view = Card.present(snap, { providerMode: 'auto', overview: false, age: '1m', t: () => 'Retry', paceLabel: Pace.label })
     assert.equal(view.summaryText, '5-hour: Retry')
   }
   assert.deepEqual(Object.values(history).map(series => series.entries.length), [2, 2])
@@ -200,7 +200,7 @@ test('either Codex window can drive the gauge without changing the other row', (
     snap.pillLayout = Visibility.layout(snap, { autoMode: true, sessionMode: 'full', numberMode: 'auto' }, now)
     assert.equal(snap.sessionPace.balanceStep, -2)
     assert.ok(snap.pillLayout.showSessionPace)
-    const view = Card.present(snap, { isAuto: true, overview: false, age: '', t: (_, fallback) => fallback, paceLabel: Pace.label })
+    const view = Card.present(snap, { providerMode: 'auto', overview: false, age: '', t: (_, fallback) => fallback, paceLabel: Pace.label })
     for (const [i, { window, showNumber }] of snap.pillLayout.sessions.entries()) {
       const urgent = window.left === 10
       assert.equal(showNumber, urgent)

@@ -7,7 +7,7 @@ Item {
   id: root
   required property string provider
   required property var snapshot
-  required property bool isAuto
+  required property string providerMode
   required property bool overview
   required property var translate
 
@@ -41,12 +41,13 @@ Item {
     }
 
     Text {
-      visible: root.isAuto
+      visible: root.providerMode === "auto" || root.providerMode === "quiet"
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
-      text: root.snapshot && root.snapshot.shownOnBar === false
-        ? root.translate("overview.autoHidden", "Auto · hidden")
-        : root.translate("overview.auto", "Auto")
+      readonly property bool hidden: root.snapshot && root.snapshot.shownOnBar === false
+      text: root.providerMode === "quiet"
+        ? (hidden ? root.translate("overview.quietHidden", "Quiet · hidden") : root.translate("mode.quiet", "Quiet"))
+        : (hidden ? root.translate("overview.autoHidden", "Auto · hidden") : root.translate("overview.auto", "Auto"))
       color: Commons.Color.popups.text
       opacity: 0.55
       font.family: Style.font.family

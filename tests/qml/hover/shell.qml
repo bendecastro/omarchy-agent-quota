@@ -9,13 +9,14 @@ FloatingWindow {
   visible: true
   Item { id: target }
   property int index: 0
-  readonly property var cases: ["shortcut", "credits", "drain", "drain-offer", "credits-later", "credits-out", "stale", "stale-cooked", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "weekly-low", "session-cooked-hoarding", "pinned"]
+  readonly property var cases: ["shortcut", "credits", "drain", "drain-offer", "credits-later", "credits-out", "stale", "stale-cooked", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "weekly-low", "session-cooked-hoarding", "pinned", "quiet"]
   // Session and weekly percent used and minutes to reset that give each case its reason.
   readonly property var usedAndReset: ({
     nudge: [0.42, 35, 0.35, 5760], hoarding: [0.1, 180, 0.05, 5760], mild: [0.45, 180, 0.35, 5760],
     severe: [0.6, 180, 0.35, 5760], cooked: [1, 180, 0.35, 5760], "weekly-cooked": [0.17, 212, 1, 442],
     "weekly-low": [0.17, 212, 0.95, 720], "session-cooked-hoarding": [1, 180, 0.1, 5760],
     "stale-cooked": [0.17, 212, 1, 442],
+    quiet: [0.2, 180, 0.3, 720],
     pinned: [0.6, 180, 0.35, 5760], "credits-out": [0.17, 212, 1, 720]
   })
   readonly property string scenario: cases[index]
@@ -45,7 +46,7 @@ FloatingWindow {
     return Visibility.publish(
       "codex",
       snap,
-      { autoMode: name !== "pinned", sessionMode: "full", numberMode: "auto", countdownMode: "auto" },
+      { quietProviders: name === "quiet" ? ["codex"] : [], autoMode: name !== "pinned", sessionMode: "full", numberMode: "auto", countdownMode: "auto" },
       { drains, refreshHistory: {}, agentId: Usage.agentId },
       now
     )
@@ -57,7 +58,7 @@ FloatingWindow {
     bar: null
     open: true
     provider: "codex"
-    isAuto: host.scenario !== "pinned"
+    providerMode: host.scenario === "pinned" ? "on" : host.scenario === "quiet" ? "quiet" : "auto"
     strings: host
     shortcutChord: host.scenario === "shortcut" ? "Super + Shift + Q" : ""
     snapshot: host.sample(host.scenario)

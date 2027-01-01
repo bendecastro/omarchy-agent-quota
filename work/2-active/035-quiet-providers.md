@@ -43,7 +43,7 @@ Plan review: none: cheap to undo, and every diff is reviewed before the next ite
 ## Steps
 
 - [x] Rules in `Visibility.js`, test first: each row above, the hour's exact edge, a reset between readings, several bars reading the same snapshot, a provider switched to Quiet while already red, and the Muse rule.
-- [ ] Mode in `Settings.js`, the file, the panel and keyboard navigation (`tests/qml`); card tag; add Quiet red, Quiet purple and the four-choice Settings tab to `scripts/hover-look` / `scripts/panel-look`.
-- [ ] Docs in the same change: `docs/settings.md`, `README.md`, `docs/glossary.md`, `docs/PRD.md`, `docs/design/controls.md`, a dated amendment to ADR 0002.
+- [x] Mode in `Settings.js`, the file, the panel and keyboard navigation (`tests/qml`); card tag; add Quiet red, Quiet purple and the four-choice Settings tab to `scripts/hover-look` / `scripts/panel-look`.
+- [x] Docs in the same change: `docs/settings.md`, `README.md`, `docs/glossary.md`, `docs/PRD.md`, `docs/design/controls.md`, a dated amendment to ADR 0002.
 
 ## Outcome

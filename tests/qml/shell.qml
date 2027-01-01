@@ -379,6 +379,10 @@ SettingsPopup {
     events.keyClickChar("l", 0, 0)
     expect("codex", "auto")
     events.keyClickChar("l", 0, 0)
+    expect("codex", "quiet")
+    events.keyClick(Qt.Key_Enter, 0, 0)
+    if (Settings.providerMode(preferences, "codex") !== "quiet") throw new Error("Quiet not selected")
+    events.keyClickChar("l", 0, 0)
     expect("codex", "off")
   }
 

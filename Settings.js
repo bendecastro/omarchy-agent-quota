@@ -12,6 +12,7 @@ const options = {
 const providerModes = {
   on: { hint: "always on the bar" },
   auto: { list: "autoProviders", hint: "appears when there is something to act on" },
+  quiet: { list: "quietProviders", hint: "appears only when you are running out, or about to waste a lot in the week's last day" },
   off: { hint: "not shown anywhere" }
 }
 
@@ -29,7 +30,7 @@ function read(settings) {
   settings = settings || {}
   const providers = providerList(settings.providers, supportedProviders, supportedProviders)
   const autoProviders = settings.autoProviders == null ? providers.slice() : providerList(settings.autoProviders, providers, [])
-  const result = { providers, autoProviders }
+  const result = { providers, autoProviders, quietProviders: [] }
   for (const { key, values, min, fallback } of Object.values(options)) {
     let value = settings[key]
     if (!values) {

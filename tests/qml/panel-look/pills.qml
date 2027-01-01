@@ -36,6 +36,7 @@ Window {
       numberMode: opts.numberMode || "auto",
       countdownMode: opts.countdownMode || "auto"
     })
+    if (opts.quiet) prefs.quietProviders = [provider]
     const refreshHistory = {}
     if (opts.failed) {
       refreshHistory[Usage.agentId(provider)] = { failed: true, fetchedAt: snap.limitsFetchedAt, failures: 2 }
@@ -45,7 +46,7 @@ Window {
       provider,
       snap,
       prefs,
-      { drains, refreshHistory: refreshHistory, agentId: Usage.agentId },
+      { drains, refreshHistory, agentId: Usage.agentId, memory: { lastDrop: { [provider]: snap.limitsFetchedAt } } },
       now
     )
     published.prefs = prefs
@@ -53,6 +54,8 @@ Window {
   }
 
   readonly property var rows: [
+    { name: "Quiet red (Codex)", provider: "codex", snap: makeSnap("codex", { quiet: true, sessionUsed: 0.9, sessionMinutes: 180, weeklyUsed: 0.4, weeklyMinutes: 5760 }) },
+    { name: "Quiet purple (Gemini)", provider: "gemini", snap: makeSnap("gemini", { quiet: true, sessionUsed: 0.2, sessionMinutes: 180, weeklyUsed: 0.3, weeklyMinutes: 720 }) },
     { name: "Weekly Cooked (Claude Auto)", provider: "claude", snap: makeSnap("claude", { autoMode: true, sessionUsed: 0.17, sessionMinutes: 212, weeklyUsed: 1.0, weeklyMinutes: 442 }) },
     { name: "Weekly 5% + 5h On pace (Claude Auto)", provider: "claude", snap: makeSnap("claude", { autoMode: true, sessionUsed: 0.30, sessionMinutes: 210, weeklyUsed: 0.95, weeklyMinutes: 720 }) },
     { name: "5h Cooked + Weekly Hoarding (Codex Auto)", provider: "codex", snap: makeSnap("codex", { autoMode: true, sessionUsed: 1.0, sessionMinutes: 180, weeklyUsed: 0.10, weeklyMinutes: 5760 }) },

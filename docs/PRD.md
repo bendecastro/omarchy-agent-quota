@@ -32,12 +32,12 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
 - Auto mode: a provider appears only when action is due (exhausted quota, a severe deficit in
   any window, weekly quota under 10% left, a 5-hour Vibecoding deficit, a 5-hour surplus in its
   last hour while the week is behind, weekly Hoarding, a stale reading, a second consecutive
-  failed refresh or an immediate failure on a Cooked/stale/error reading, or an idle active
-  subscription except Muse).
+  failed refresh or an immediate failure on a Cooked/stale/error reading). Idle alone never reveals a provider.
   Percentages and countdowns appear for the same causes except 5-hour Vibecoding, weekly Hoarding
   only with its reset under 24 hours away. Rules in [ADR 0002](decisions/0002-auto-visibility.md).
   Stale and confirmed failed readings show a warning-colour
   question mark instead of balances; hover explains the stale or failed reading.
+- Quiet mode: keep refreshing and listing the provider in Overview, but only show red gauges after recent use, weekly Hoarding in the final day and live drains. See [settings](settings.md#providers).
 - Hover card with details; click opens an Overview, right-click opens Settings.
 - Shows a setup indicator (On mode) for a provider with no cached data yet, and marks stale or
   unavailable data instead of showing old numbers as current. A failed refresh keeps the last
@@ -70,7 +70,7 @@ Limits are fetched through Omarchy when older than 5 minutes; there is no poll s
 
 - Words over numbers; humour is welcome if it stays readable. No exact pace figures on hover.
 - Colour means pace, not amount left: red and peach for deficit, green on pace, plain Slacking, mauve for Hoarding and the 5-hour nudge.
-- Labels say exactly what they do; option rows run On, Auto, Off from left to right.
+- Labels say exactly what they do; provider rows run On, Auto, Quiet, Off from left to right.
 - Design details: [build history](research/2026-12-15-build-history/README.md#design-facts-for-the-design-inventory).
 
 ## Non-goals

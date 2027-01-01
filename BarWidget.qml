@@ -418,7 +418,7 @@ BarWidget {
         refreshFeedback: root.refreshFeedback
         provider: root.hoveredProvider
         snapshot: root.providerSnapshots[root.hoveredProvider] || null
-        isAuto: root.preferences.autoProviders.indexOf(root.hoveredProvider) !== -1
+        providerMode: Settings.providerMode(root.preferences, root.hoveredProvider)
         palette: themeColors.palette
         onContainsMouseChanged: {
           if (containsMouse) hoverHideTimer.stop()

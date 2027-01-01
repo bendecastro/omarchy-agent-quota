@@ -14,7 +14,7 @@ PopupCard {
   property string provider: ""
   property var refreshFeedback: ({})
   property var snapshot: null
-  property bool isAuto: false
+  property string providerMode: "on"
   property var palette: null
 
   signal refreshRequested()
@@ -24,7 +24,7 @@ PopupCard {
   readonly property var card: {
     const s = root.strings
     return Card.present(root.snapshot, {
-      isAuto: root.isAuto,
+      providerMode: root.providerMode,
       overview: false,
       age: updated.age,
       t: (key, fallback) => s ? s.t(key) : fallback,
@@ -63,7 +63,7 @@ PopupCard {
       width: parent.width
       provider: root.provider
       snapshot: root.snapshot
-      isAuto: root.isAuto
+      providerMode: root.providerMode
       overview: false
       translate: root.t
     }

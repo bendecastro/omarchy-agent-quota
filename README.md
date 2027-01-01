@@ -20,7 +20,9 @@ Auto mode keeps your bar quiet unless something needs attention:
 
 Gauges grow from the center: **purple up** means quota to spare, **green** means on pace, **peach or red down** means slow down. Colors follow your Omarchy theme.
 
-Hover any pill for reset times and banked reset credits, click for the full Overview (including hidden Auto providers), middle-click to refresh, or right-click for Settings. **Edit settings file** opens `~/.config/agent-quota/settings.conf`. Changes apply on every monitor when you save. See the [settings reference](docs/settings.md) and [Auto visibility rules](docs/decisions/0002-auto-visibility.md) for details.
+For a provider you rarely use, choose **Quiet** in Settings. You’ll see a red gauge when you’re running out and still using it, a purple gauge if you risk wasting a lot in the week’s last day, or a flame for a live drain.
+
+Hover any pill for reset times and banked reset credits, click for the full Overview (including hidden Auto and Quiet providers), middle-click to refresh, or right-click for Settings. **Edit settings file** opens `~/.config/agent-quota/settings.conf`. Changes apply on every monitor when you save. See the [settings reference](docs/settings.md) and [Auto visibility rules](docs/decisions/0002-auto-visibility.md) for details.
 
 ## Requirements
 
