@@ -13,6 +13,7 @@ QtObject {
   readonly property int recordCount: 5
   readonly property string usageDir: Quickshell.env("HOME") + "/.local/state/omarchy/agents/usage/"
   readonly property FileView museRecord: FileView { path: root.usageDir + "muse.json"; blockAllReads: true }
+  readonly property FileView claudeRecord: FileView { path: root.usageDir + "claude.json"; blockAllReads: true }
   readonly property FileView config: FileView {
     path: Quickshell.env("HOME") + "/.config/agent-quota/settings.conf"
     blockAllReads: true
@@ -144,6 +145,13 @@ QtObject {
     check(widgets.every(w => w.providerSnapshots.claude.weeklyPace.balanceStep === 2), "expected Hoarding before save")
     config.setText(config.text() + "unused-quota = off\n")
     yield* soon(() => widgets.every(w => w.providerSnapshots.claude.weeklyPace.balanceStep === 0), "pace save missed a bar")
+    config.setText(config.text() + "unused-quota = on\n")
+    yield* soon(() => widgets.every(w => w.providerSnapshots.claude.weeklyPace.balanceStep === 2), "surplus did not return")
+    const today = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][new Date().getDay()]
+    config.setText(config.text() + "days-off = " + today + "\n")
+    yield* soon(() => widgets.every(w => w.providerSnapshots.claude.weeklyPace.balanceStep === 0), "days-off save missed a bar")
+    config.setText(config.text() + "days-off = none\nunused-quota = off\n")
+    yield* soon(() => widgets.every(w => w.preferences.daysOff.length === 0 && !w.preferences.unusedQuota), "pace settings not restored")
     const changedAt = Date.now() - 1000
     yield* expectParsesOnceSettled(1, "a changed record", () => {
       museRecord.setText(museRecord.text().replace(/"limitsFetchedAt":\d+/, '"limitsFetchedAt":' + changedAt))
@@ -170,6 +178,24 @@ QtObject {
     check(widgets[0].providerSnapshots.codex.limitsFetchedAt > before, "the refreshed record does not show")
     check(ShellState.shared.feedback.codex === "updated", "the refresh ended as " + ShellState.shared.feedback.codex)
     expectSameReadings(widgets, "refresh ended")
+
+    // A paused login keeps its last look after the bar that read it leaves, and still follows a save.
+    config.setText(config.text() + "renew-claude = off\n")
+    yield* soon(() => widgets.every(w => w.preferences.renewClaude === false), "renewal still on")
+    const signedIn = claudeRecord.text()
+    claudeRecord.setText(JSON.stringify(Object.assign(JSON.parse(signedIn), { limits: [], usageStatusText: "Limits paused" })))
+    const heldStep = step => widgets.every(w => {
+      const claude = w.providerSnapshots.claude
+      return claude.paused && claude.weeklyPace?.balanceStep === step
+    })
+    yield* soon(() => heldStep(0), "a paused login lost its last look")
+    widgets.shift().destroy()
+    yield* soon(() => ShellState.host() === widgets[0], "no host after the reading bar left")
+    config.setText(config.text() + "unused-quota = on\n")
+    yield* soon(() => heldStep(2), "the last look died with the bar that read it")
+    claudeRecord.setText(signedIn)
+    config.setText(config.text() + "renew-claude = on\nunused-quota = off\n")
+    yield* soon(() => widgets.every(w => w.preferences.renewClaude && !w.providerSnapshots.claude.paused), "the login did not recover")
 
     while (widgets.length) widgets.pop().destroy()
     yield* until(() => !ShellState.host())

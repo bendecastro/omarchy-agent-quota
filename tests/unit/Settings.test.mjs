@@ -211,7 +211,8 @@ test('file-only pace choices round-trip every valid week and reject entire inval
     assert.deepEqual(structuredClone(Settings.parse(Settings.format(expected)).preferences), expected)
   }
   assert.deepEqual([...Settings.parse('days-off = SAT sun sat').preferences.daysOff], [6, 0])
-  for (const line of ['days-off = sat nope', 'days-off = ' + names.join(' '), 'days-off =', 'unused-quota = no']) {
+  assert.deepEqual([...Settings.parse('days-off = sat, sun,').preferences.daysOff], [6, 0])
+  for (const line of ['days-off = ,', 'days-off = sat nope', 'days-off = ' + names.join(' '), 'days-off =', 'unused-quota = no']) {
     const parsed = Settings.parse(line)
     assert.equal(parsed.issue?.text, line)
     assert.deepEqual(structuredClone(parsed.preferences), defaults)

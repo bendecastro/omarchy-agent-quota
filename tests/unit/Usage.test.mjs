@@ -635,6 +635,25 @@ test('even office use tracks working time for every reset day, including weekend
   }
 })
 
+test('a days-off edit keeps recent use and drops the old alarm threshold', () => {
+  const at = new Date(2027, 1, 3, 12).getTime() // a Wednesday
+  const poll = (history, percent, minutes, left, settings) => usage.snapshot('codex', { ...record, limitsFetchedAt: at + minutes * 60000,
+    limits: [{ ...weekly, percent, resetsAt: new Date(at + left * hour).toISOString() }] }, at + minutes * 60000, history, settings).weeklyPace.balanceStep
+  const sprint = {}
+  poll(sprint, .87, 0, 3, {})
+  assert.equal(poll(sprint, .97, 15, 3, {}), -2)
+  assert.notEqual(poll({}, .97, 15, 3, { daysOff: [6, 0] }), -2, 'only recent use can raise this alarm')
+  assert.equal(poll(sprint, .97, 15, 3, { daysOff: [6, 0] }), -2)
+
+  // With a past day off, the same use alarms sooner. Removing it must not hold the alarm in the band where it only stays.
+  const daysOff = [1]
+  const fresh = percent => poll({}, percent, 0, 84, {})
+  const almost = Array.from({ length: 100 }, (_, i) => i / 100).find(percent => fresh(percent) === -2) - .01
+  const edited = {}
+  assert.equal(poll(edited, almost, 0, 84, { daysOff }), -2)
+  assert.equal(poll(edited, almost, 0, 84, {}), fresh(almost))
+})
+
 test('working time counts actual local hours across short and long Sundays', () => {
   const previous = process.env.TZ
   try {

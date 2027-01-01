@@ -60,7 +60,7 @@ function decode(option, rawValue) {
   if (option.key === "daysOff") {
     if (rawValue === "none") return []
     const days = []
-    for (const word of rawValue.split(/[,\s]+/)) {
+    for (const word of rawValue.replace(/[,\s]+$/, "").split(/[,\s]+/)) {
       const day = weekdays.findIndex(name => name === word || name.slice(0, 3) === word)
       if (day < 0) return undefined
       if (!days.includes(day)) days.push(day)

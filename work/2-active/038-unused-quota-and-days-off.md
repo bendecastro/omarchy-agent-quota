@@ -14,6 +14,10 @@ Planned by: pi · anthropic/claude-opus-5-6:high
 Build driver: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: the pace change was simulated before planning, the diff is reviewed before it lands, and the owner looks at the live bar before a push
+Review: OK with notes, fixed
+Reviewed by: pi · anthropic/claude-opus-5-6:medium
+Gate: pending
+Rounds: 0 blocking reviews, 0 replans
 
 ## Evidence
 
@@ -44,3 +48,9 @@ Not built: working hours within a day, different days per provider, learning the
 - [x] Surplus rule and last day, test first (`Usage.js`, `Visibility.js`, `Refresh.js`): requirements 2, 4 and 5 on On, Auto and Quiet.
 - [x] QML passes the settings through; `scripts/qml-test` covers a save that changes pace on the bar.
 - [x] Docs in the same commits: `docs/settings.md`, `docs/glossary.md`, dated amendments to ADR 0001 (working time, unused quota) and ADR 0002 (last day), one short mention in `README.md`.
+
+## Outcome
+
+Built 2027-01-01 in `aef8f16`; the review notes were fixed in the commit that adds this section. Checked with the real code: 95,964 simulated readings gave identical snapshots and layouts with default settings, and the even Monday to Friday week fell from 640 to 55 Tokenmaxxing hours and from 313 to 46 Hoarding hours of 3023, none of them on a day off. Accepted as is:
+- When only days off remain before the reset, use on those days warns only at low quota, at 0% or within two hours of running out (`docs/settings.md`). Going back to clock time there would bring back the false reds.
+- If a reading goes stale while Hoarding and the setting then mutes the surplus, Auto can keep its `?` until the next fresh reading.

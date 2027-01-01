@@ -34,7 +34,7 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
   last hour while the week is behind, weekly Hoarding, a stale reading, a second consecutive
   failed refresh or an immediate failure on a Cooked/stale/error reading). Idle alone never reveals a provider.
   Percentages and countdowns appear for the same causes except 5-hour Vibecoding, weekly Hoarding
-  only with its reset under 24 hours away. Rules in [ADR 0002](decisions/0002-auto-visibility.md).
+  only with under 24 working hours before its reset. Rules in [ADR 0002](decisions/0002-auto-visibility.md).
   Stale and confirmed failed readings show a warning-colour
   question mark instead of balances; hover explains the stale or failed reading.
 - Quiet mode: keep refreshing and listing the provider in Overview, but only show red gauges after recent use, weekly Hoarding in the final day and live drains. See [settings](settings.md#providers).

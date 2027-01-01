@@ -45,8 +45,11 @@ Slacking, Hoarding or a 5-hour nudge. Low quota, deficits and banked resets stil
 `days-off` defaults to `none`. Use full English day names or their first three
 letters, separated by spaces or commas. An unknown day or all seven days makes
 the entire line invalid. Weekly pace skips those local days. On a day off,
-unused quota reminders stop until the next working day. For a Monday midnight reset with weekends off, Friday is the last working day. Percentages, countdowns,
-5-hour pace and the two-hour run-out warning still use actual time.
+unused quota reminders stop until the next working day. For a Monday midnight reset
+with weekends off, Friday is the last working day. If only days off remain before the
+reset, weekly pace no longer warns early: you see low quota, an empty window or quota
+about to run out within two hours. Percentages, countdowns, 5-hour pace and that
+two-hour warning still use actual time.
 
 ## Login renewal
 
