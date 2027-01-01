@@ -29,7 +29,7 @@ Write project-specific notes outside the markers; the script keeps them.
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [035-quiet-providers](2-active/035-quiet-providers.md) | active | — | 036-renew-lapsed-logins | The owner barely uses Grok and Muse and does not want reminders about them, while others may use them most. | 3/3 |
-| 2 | [036-renew-lapsed-logins](2-active/036-renew-lapsed-logins.md) | active | [035-quiet-providers](2-active/035-quiet-providers.md) | — | Their saved logins lapse after about 8 and 6 hours and only their own apps renew them. | 2/3 |
+| 2 | [036-renew-lapsed-logins](2-active/036-renew-lapsed-logins.md) | active | [035-quiet-providers](2-active/035-quiet-providers.md) | — | Their saved logins lapse after about 8 and 6 hours and only their own apps renew them. | 3/3 |
 | 3 | [028-vertical-bar-support](1-drafts/028-vertical-bar-support/plan.md) | draft | — | — | The bar widget always lays its pills out as a horizontal `Row` (`BarWidget.qml:278`) and never reads `root.vertical` or `root.fixedEdge`, so on a left or right… | 0/1 |
 
 - [Ideas](0-ideas.md): 18, last reviewed 2026-12-15

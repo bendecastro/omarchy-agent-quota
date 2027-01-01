@@ -24,6 +24,8 @@ For a provider you rarely use, choose **Quiet** in Settings. You’ll see a red 
 
 Hover any pill for reset times and banked reset credits, click for the full Overview (including hidden Auto and Quiet providers), middle-click to refresh, or right-click for Settings. **Edit settings file** opens `~/.config/agent-quota/settings.conf`. Changes apply on every monitor when you save. See the [settings reference](docs/settings.md) and [Auto visibility rules](docs/decisions/0002-auto-visibility.md) for details.
 
+By default, Agent Quota runs Claude Code and Grok to renew lapsed logins. Claude sends one tiny Haiku prompt, which uses a little quota. To opt out, set `renew-claude = off` or `renew-grok = off` in the [settings file](docs/settings.md#login-renewal).
+
 ## Requirements
 
 - Omarchy 4.6 or newer with its built-in agent usage collector (`$XDG_STATE_HOME/omarchy/agents/usage/`). No extra binaries, background daemons, or separate sign-ins are needed.
