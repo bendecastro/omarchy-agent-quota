@@ -16,7 +16,7 @@ Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: the pace change was simulated before planning, the diff is reviewed before it lands, and the owner looks at the live bar before a push
 Review: OK with notes, fixed
 Reviewed by: pi · anthropic/claude-opus-5-6:medium
-Gate: pending
+Gate: `scripts/gate` passed on fe2f731
 Rounds: 0 blocking reviews, 0 replans
 
 ## Evidence
