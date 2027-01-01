@@ -14,9 +14,9 @@ Planned by: pi · anthropic/claude-opus-5-6:high
 Build driver: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before it lands; the owner looks at the live bar before a push
-Review: OK with notes after one fix
+Review: OK with notes after one fix; the later swap to `/usage` was checked by the tests in Outcome, not reviewed again
 Reviewed by: pi · anthropic/claude-opus-5-6:medium
-Gate: `scripts/gate` passed on bc35020
+Gate: `scripts/gate` passed on e7f53dd
 Rounds: 1 blocking reviews, 0 replans
 
 ## Requirements
