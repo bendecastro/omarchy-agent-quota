@@ -1,9 +1,11 @@
 import "Settings.js" as Settings
 import "SignIn.js" as SignIn
+import "Pace.js" as Pace
 import QtQuick
 import QtTest
 import Quickshell
 import Quickshell.Io
+import qs.Commons as Commons
 
 SettingsPopup {
   id: panel
@@ -250,6 +252,19 @@ SettingsPopup {
     }
   }
 
+  // A clear bar draws light text over a dark wallpaper, whatever the theme's bar background.
+  function testPillSurface() {
+    const background = Commons.Color.bar.background
+    Commons.Color.bar.background = "#eff1f5"
+    for (const [foreground, light] of [["#eeeeee", false], ["#222222", true]]) {
+      pill.bar = { foreground }
+      const warning = Pace.color("warning", { warning: "#df8e1d" }, "", null, pill.pillSurface)
+      if ((warning !== "#df8e1d") !== light) throw new Error("warning on " + foreground + " text became " + warning)
+    }
+    pill.bar = null
+    Commons.Color.bar.background = background
+  }
+
   function testSharedHistory() {
     const now = Date.now()
     const limits = [{ label: "Weekly", percent: .5, resetsAt: new Date(now + 3600000).toISOString() }]
@@ -444,10 +459,14 @@ SettingsPopup {
     events.mouseMove(autoButton, 2, 2, 0, Qt.NoButton, 0)
     events.mouseMove(autoButton, 5, 5, 0, Qt.NoButton, 0)
     expect("codex", "auto")
+    const rest = autoButton.mapToItem(null, 5, 5)
     const before = preferences
     preferences = Settings.parse("claude=off\ncodex=auto\ngemini=quiet").preferences
     const moved = cursorButtons.find(b => b.cursorRow === "claude" && b.action === "auto")
-    moved.hovered(true)
+    for (let item = moved; item; item = item.parent) if (item.forceLayout) item.forceLayout()
+    const under = moved.mapFromItem(null, rest.x, rest.y)
+    if (!moved.contains(under)) throw new Error("no other button slid under the resting pointer")
+    events.mouseMove(moved, under.x, under.y, 0, Qt.NoButton, 0)
     expect("codex", "auto")
     preferences = before
     resetCursor()
@@ -486,6 +505,7 @@ SettingsPopup {
       testProviderModes()
       testActionColumn()
       testDetailMode()
+      testPillSurface()
       testPointer()
       testReorder()
       testRowsMatchDrawnControls()

@@ -61,8 +61,8 @@ Limits are fetched through Omarchy when older than 5 minutes; there is no poll s
   The provider apps own credentials and Omarchy collects limits. Outside a pause, suppress stale pace in all modes. Measure age
   from `limitsFetchedAt` using the monitored windows in [ADR 0002](decisions/0002-auto-visibility.md).
   If a refresh fails twice in a row (or once when a window is at 0% or past the staleness limit)
-  while the last reading is still fresh, Auto hides its gauges and shows the
-  last values and their age on hover; Hover and Overview show the failure immediately. On keeps its gauges.
+  while the last reading is still fresh, On and Auto hide their gauges and show the
+  last values and their age on hover; Hover and Overview show the failure immediately.
 - Show only reported windows and credits. Model-specific limits are extra lines, not
   weekly pace inputs. Unsupported record versions show an error.
 - English only for now (`i18n/en.json`).

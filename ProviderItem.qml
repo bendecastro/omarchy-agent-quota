@@ -94,7 +94,9 @@ BarClickTarget {
     }
   }
 
-  readonly property color pillSurface: Qt.tint(Commons.Color.bar.background, pill.color)
+  // Light bar text means a dark surface: a clear bar shows the wallpaper, not the theme's background.
+  readonly property color pillSurface: Commons.Util.luminance(normalTextColor) >= 0.5 ? "black"
+    : Qt.tint(Commons.Color.bar.background, pill.color)
   readonly property var pillLayout: usage.pillLayout
   readonly property var sessionDetails: pillLayout.sessions.filter(win => win.showNumber || win.showCountdown)
 

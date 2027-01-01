@@ -17,7 +17,7 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 
 ## Quota colours
 
-On light surfaces (relative luminance at least 0.5, as for provider marks), `Pace.color` scales the sRGB channels of `warning`, `onPace` and `surplus` together until contrast reaches 4.5:1. The surface is the popup background or the pill fill over the bar background, including hover. Passing colours, dark surfaces, urgent red and drain orange are unchanged.
+On light surfaces (relative luminance at least 0.5, as for provider marks), `Pace.color` scales the sRGB channels of `warning`, `onPace` and `surplus` together until contrast reaches 4.5:1. The surface is the popup background or the pill fill over the bar background, including hover. Light bar text counts as a dark surface, because a clear bar shows the wallpaper instead. Passing colours, dark surfaces, urgent red and drain orange are unchanged.
 
 [Usage.js](../../Usage.js) supplies semantic roles (`warning`, `urgent`, `onPace`, `surplus`); [Card.js](../../Card.js) adds `drain`. [ThemeColors.qml](../../ThemeColors.qml) reads `green` (`color2`), `magenta` (`color5`) and `orange` from the active theme’s `colors.toml` and reloads when `Commons.Color` swaps themes. QML passes `Commons.Color` and `ThemeColors.palette` to [Pace.color](../../Pace.js) to resolve them.
 
