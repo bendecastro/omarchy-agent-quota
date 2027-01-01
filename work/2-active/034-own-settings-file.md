@@ -11,10 +11,11 @@ Planned: bc-draft-to-ready 2027-01-01
 Dependencies: none new
 Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
+Build driver: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before the next item builds on it; the owner looks at the live bar before a push
 Rounds: 2 blocking reviews, 1 replans
-Reviewed by: pi · anthropic/claude-opus-5-6:medium, rechecks openai-codex/gpt-6.3-astra:medium and round-3-reviewer
+Reviewed by: pi · anthropic/claude-opus-5-6:medium
 Gate: `scripts/gate` passed on 4bb8a78 (2027-01-01)
 
 ## Requirements
