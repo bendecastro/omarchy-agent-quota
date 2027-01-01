@@ -252,14 +252,16 @@ SettingsPopup {
     }
   }
 
-  // A clear bar draws light text over a dark wallpaper, whatever the theme's bar background.
+  // Over a dark wallpaper a clear bar turns only barForeground light; foreground stays the light theme's dark text.
   function testPillSurface() {
     const background = Commons.Color.bar.background
     Commons.Color.bar.background = "white"
-    for (const [foreground, light] of [["white", false], ["black", true]]) {
-      pill.bar = { foreground }
+    for (const [barForeground, light] of [["white", false], ["black", true]]) {
+      pill.bar = { foreground: "black", barForeground }
+      if (!Qt.colorEqual(pill.labelColor, barForeground)) throw new Error("pill text ignores the wallpaper")
+      if (Commons.Util.luminance(pill.barSurface) >= 0.5 !== light) throw new Error("logo ignores the wallpaper")
       const warning = Pace.color("warning", Commons.Color, "", null, pill.pillSurface)
-      if ((warning !== Commons.Color.warning) !== light) throw new Error("warning on " + foreground + " text became " + warning)
+      if ((warning !== Commons.Color.warning) !== light) throw new Error("warning on " + barForeground + " text became " + warning)
     }
     pill.bar = null
     Commons.Color.bar.background = background

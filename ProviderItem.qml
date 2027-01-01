@@ -19,7 +19,7 @@ BarClickTarget {
 
   readonly property int horizontalPadding: 6
   readonly property int iconSize: provider === "gemini" ? 16 : (provider === "muse" ? 14 : (provider === "claude" ? 13 : 12))
-  readonly property color normalTextColor: root.bar ? root.bar.foreground : Commons.Color.foreground
+  readonly property color normalTextColor: root.bar ? root.bar.barForeground : Commons.Color.foreground
   readonly property color urgentTextColor: root.bar ? root.bar.urgent : Commons.Color.urgent
   readonly property color labelColor: pillLayout.labelRole === 'urgent' ? urgentTextColor : normalTextColor
   readonly property string labelFontFamily: root.bar ? root.bar.fontFamily : Style.font.family
@@ -95,8 +95,8 @@ BarClickTarget {
   }
 
   // Light bar text means a dark surface: a clear bar shows the wallpaper, not the theme's background.
-  readonly property color pillSurface: Commons.Util.luminance(normalTextColor) >= 0.5 ? "black"
-    : Qt.tint(Commons.Color.bar.background, pill.color)
+  readonly property color barSurface: Commons.Util.luminance(normalTextColor) >= 0.5 ? "black" : Commons.Color.bar.background
+  readonly property color pillSurface: Qt.tint(barSurface, pill.color)
   readonly property var pillLayout: usage.pillLayout
   readonly property var sessionDetails: pillLayout.sessions.filter(win => win.showNumber || win.showCountdown)
 
@@ -148,7 +148,7 @@ BarClickTarget {
     ProviderIcon {
       provider: root.provider
       iconSize: root.iconSize
-      surface: Commons.Color.bar.background
+      surface: root.barSurface
       y: (content.height - height) / 2 + 0.5
     }
 

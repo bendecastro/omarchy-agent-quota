@@ -23,7 +23,7 @@ ShellRoot {
   }
 
   component StandInBar: QtObject {
-    property color foreground: Color.foreground
+    property color barForeground: Color.foreground
     property color urgent: Color.urgent
     property string fontFamily: "monospace"
     property int barSize: 26

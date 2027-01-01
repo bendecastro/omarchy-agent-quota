@@ -394,7 +394,7 @@ BarWidget {
 
         ShapePath {
           fillColor: "transparent"
-          strokeColor: root.bar ? root.bar.foreground : Commons.Color.foreground
+          strokeColor: root.bar ? root.bar.barForeground : Commons.Color.foreground
           strokeWidth: 1.9
           capStyle: ShapePath.RoundCap
           joinStyle: ShapePath.RoundJoin

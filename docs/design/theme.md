@@ -6,7 +6,7 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 
 ## Shell roles
 
-- Bar text: [ProviderItem.qml](../../ProviderItem.qml) uses `bar.foreground` and `bar.urgent`, falling back to `Commons.Color.foreground` and `.urgent`.
+- Bar text: [ProviderItem.qml](../../ProviderItem.qml) uses `bar.barForeground`, which follows the wallpaper on a clear bar, and `bar.urgent`, falling back to `Commons.Color.foreground` and `.urgent`.
 - Status: On and Auto use `Commons.Color.warning` for the stale or failed question mark. Otherwise `labelColor` selects urgent for non-idle setup, stale, error or missing windows; a window's own colour takes precedence for its value.
 - Popup text: `Commons.Color.popups.text` for labels, reduced opacity for secondary details, `Commons.Color.urgent` for Stale.
 - Popup frame and action states: leave background, border, hover and selection to `Ui/PopupCard.qml` and `Ui/Button.qml`.
@@ -17,7 +17,7 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 
 ## Quota colours
 
-On light surfaces (relative luminance at least 0.5, as for provider marks), `Pace.color` scales the sRGB channels of `warning`, `onPace` and `surplus` together until contrast reaches 4.5:1. The surface is the popup background or the pill fill over the bar background, including hover. Light bar text counts as a dark surface, because a clear bar shows the wallpaper instead. Passing colours, dark surfaces, urgent red and drain orange are unchanged.
+On light surfaces (relative luminance at least 0.5, as for provider marks), `Pace.color` scales the sRGB channels of `warning`, `onPace` and `surplus` together until contrast reaches 4.5:1. The surface is the popup background or the pill fill over the bar background, including hover. Light bar text counts as a dark surface, also for the logos, because a clear bar shows the wallpaper instead. Passing colours, dark surfaces, urgent red and drain orange are unchanged.
 
 [Usage.js](../../Usage.js) supplies semantic roles (`warning`, `urgent`, `onPace`, `surplus`); [Card.js](../../Card.js) adds `drain`. [ThemeColors.qml](../../ThemeColors.qml) reads `green` (`color2`), `magenta` (`color5`) and `orange` from the active theme’s `colors.toml` and reloads when `Commons.Color` swaps themes. QML passes `Commons.Color` and `ThemeColors.palette` to [Pace.color](../../Pace.js) to resolve them.
 
