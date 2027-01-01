@@ -13,6 +13,7 @@ Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before the next item builds on it; the owner looks at the live bar before a push
+Rounds: 1 blocking reviews, 0 replans
 
 ## Requirements
 

@@ -393,7 +393,7 @@ BarWidget {
         cursorShape: Qt.PointingHandCursor
         onEntered: if (root.bar) {
           root.bar.showTooltip(fallbackBox, root.preferences.providers.length > 0
-            ? translations.t("hint.allAutoHidden", "All agent quotas hidden by Auto (click for overview)")
+            ? translations.t("hint.allAutoHidden", "All agent quotas hidden (click for overview)")
             : translations.t("hint.allHidden", "All agent quotas hidden (click for settings)"))
         }
         onExited: if (root.bar) root.bar.hideTooltip(fallbackBox)

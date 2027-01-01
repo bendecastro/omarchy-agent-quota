@@ -84,5 +84,5 @@
   "credits.expiresIn": "Expires in ",
   "hover.resetsIn": "Resets in ",
   "hint.allHidden": "All agent quotas hidden (click for settings)",
-  "hint.allAutoHidden": "All agent quotas hidden by Auto (click for overview)"
+  "hint.allAutoHidden": "All agent quotas hidden (click for overview)"
 }

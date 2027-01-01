@@ -771,6 +771,24 @@ test('Quiet shows only trusted due gauges, plus any live drain', () => {
   }
 })
 
+test('only a newer healthy reading with less left in a window both readings have counts as recent use', () => {
+  const lefts = [undefined, 20, 50, 80]
+  const windows = (session, weekly) => [['session', session], ['weekly', weekly]]
+    .filter(([, left]) => left !== undefined).map(([kind, left]) => ({ kind, index: 0, left, resetsInMs: hour }))
+  for (const s0 of lefts) for (const w0 of lefts) for (const s1 of lefts) for (const w1 of lefts)
+  for (const sessionMode of ['full', 'off']) for (const gap of [-1, 0, 1])
+  for (const health of ['fresh', 'stale', 'error', 'failed']) {
+    const state = { memory: {} }
+    const prefs = { ...quiet, sessionMode }
+    const at = now + gap
+    Visibility.publish('codex', { limitsFetchedAt: now, windows: windows(s0, w0) }, prefs, state, now + 1)
+    if (health === 'failed') state.refreshHistory = { codex: { failed: true, fetchedAt: at } }
+    Visibility.publish('codex', { limitsFetchedAt: at, windows: windows(s1, w1), [health]: true }, prefs, state, now + 1)
+    const dropped = s1 < s0 || w1 < w0
+    assert.equal(state.memory.lastDrop.codex, health === 'fresh' && gap > 0 && dropped ? at : undefined)
+  }
+})
+
 test('Quiet remembers actual drops across bars and mode changes for less than an hour from fetch', () => {
   for (const mode of [quiet, { autoProviders: ['codex'] }, {}]) {
     const memory = {}
