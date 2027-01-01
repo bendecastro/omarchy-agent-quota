@@ -942,3 +942,26 @@ test('Friday is the final working day for Auto details, Quiet gauges and Quiet l
     assert.equal(renewals.includes('grok'), hours > 0 && hours < 72, `renewal ${hours}`)
   }
 })
+
+test('a held fresh look follows pace edits and midnight during a pause or reset grace', () => {
+  const friday = new Date(2027, 1, 5, 23, 59).getTime()
+  const reset = new Date(2027, 1, 8).toISOString()
+  for (const paused of [true, false]) {
+    const state = { memory: {} }
+    const record = { schemaVersion: 1, ready: true, limitsFetchedAt: friday, limits: [
+      { label: 'Weekly', percent: .6, resetsAt: reset },
+      { label: '5-hour', percent: .1, resetsAt: new Date(friday + 30000).toISOString() },
+    ] }
+    const fresh = Usage.snapshot('claude', record, friday)
+    Visibility.publish('claude', fresh, settings, state, friday)
+    const hold = (offset, edits) => {
+      const at = friday + offset
+      const prefs = { ...settings, ...edits }
+      const next = paused ? { ...record, usageStatusText: 'Limits paused', limits: [] } : record
+      return Visibility.publish('claude', Usage.snapshot('claude', next, at, {}, prefs), prefs, state, at)
+    }
+    assert.equal(hold(31000, { daysOff: [6, 0] }).weeklyPace.balanceStep, 2)
+    assert.equal(hold(32000, { unusedQuota: false }).weeklyPace.balanceStep, 0)
+    assert.equal(hold(60000, { daysOff: [6, 0] }).weeklyPace.balanceStep, 0)
+  }
+})

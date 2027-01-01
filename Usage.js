@@ -91,7 +91,7 @@ function readingPace(history, key, reset, duration, fetchedAt, used, daysOff) {
   const changed = series.calendar !== calendar
   const latest = entries[entries.length - 1]
   if (latest && fetchedAt <= latest.fetchedAt) {
-    if (!changed) return series.pace
+    if (!changed) return series
     fetchedAt = latest.fetchedAt
     used = latest.used
   } else entries.push({ fetchedAt, used })
@@ -101,14 +101,19 @@ function readingPace(history, key, reset, duration, fetchedAt, used, daysOff) {
   const du = used - entries[0].used
   const flat = entries.length >= 3 && entries.slice(-3).every(entry => entry.used === used)
   const recent = !flat && dt >= hour / 6 && du >= .03 - 1e-12 ? (du - .01) / (dt / duration) : 0
+  series.sample = { used, reset, fetchedAt, duration, recent }
+  series.pace = samplePace(series.sample, daysOff, changed ? 0 : series.pace?.balanceStep)
+  return series
+}
+
+function samplePace({ used, reset, fetchedAt, duration, recent }, daysOff, previous = 0) {
   let fraction
-  if (calendar) {
+  if (duration === 7 * day && daysOff?.length) {
     const start = reset - duration
     const total = workingTime(start, reset, daysOff)
     fraction = total ? workingTime(Math.max(start, fetchedAt), reset, daysOff) / total : 0
   }
-  series.pace = pace(used, reset - fetchedAt, duration, recent, changed ? 0 : series.pace?.balanceStep, fraction)
-  return series.pace
+  return pace(used, reset - fetchedAt, duration, recent, previous, fraction)
 }
 
 // Banked resets last about thirty days for every provider; the expiry colour is the share of that left.
@@ -230,7 +235,9 @@ function readRecord(provider, record, now, history, settings) {
       win.resetText = countdown(remaining)
       win.resetAtText = resetAt(new Date(reset), remaining)
       if (!data.stale) {
-        win.pace = readingPace(history, `${provider}:${kind}:${duration}:${occurrence}`, reset, duration, record.limitsFetchedAt, limit.percent, settings.daysOff)
+        const series = readingPace(history, `${provider}:${kind}:${duration}:${occurrence}`, reset, duration, record.limitsFetchedAt, limit.percent, settings.daysOff)
+        win.pace = series.pace
+        if (weekly) win.sample = series.sample
         const gauge = weekly ? 'weeklyPace' : 'sessionPace'
         if (!data[gauge] || win.pace.balanceStep < data[gauge].balanceStep) data[gauge] = win.pace
       }
@@ -279,10 +286,30 @@ function snapshot(provider, record, now, history = {}, settings = {}) {
   data.setup = data.status === 'setup'
   data.idle = data.status === 'idle'
   data.error = data.status === 'error' || (!data.setup && !data.idle && !data.stale && !data.windows.length)
+  // A pause or reset grace can hold this look past midnight or a settings edit.
+  // Retain only the sanitised reading, never the source record or account fields.
+  const calendar = String(settings.daysOff || [])
+  const result = displayPace(data, now, calendar, now, settings)
+  if (!data.stale && !data.paused && data.windows.length)
+    Object.defineProperty(result, 'heldAt', { value: displayPace.bind(null, data, now, calendar) })
+  return result
+}
+
+function displayPace(reading, sampledAt, calendar, now, settings) {
+  const data = Object.assign({}, reading, { windows: reading.windows.map(win => Object.assign({}, win)) })
+  if (!data.stale && calendar !== String(settings.daysOff || [])) {
+    data.weeklyPace = null
+    for (const win of data.windows) {
+      if (!win.sample) continue
+      win.pace = samplePace(win.sample, settings.daysOff)
+      if (!data.weeklyPace || win.pace.balanceStep < data.weeklyPace.balanceStep) data.weeklyPace = win.pace
+    }
+  }
   const showSurplus = settings.unusedQuota !== false && !settings.daysOff?.includes(new Date(now).getDay())
   for (const win of data.windows) {
+    delete win.sample
     if (data.stale) win.pace = null
-    if (win.kind === 'weekly' && settings.daysOff?.length) win.lastWorkingDay = lastWorkingDay(now, now + win.resetsInMs, settings.daysOff)
+    if (win.kind === 'weekly' && settings.daysOff?.length) win.lastWorkingDay = lastWorkingDay(now, sampledAt + win.resetsInMs, settings.daysOff)
     win.nudge = showSurplus && sessionNudge(win, data)
     win.blockedByWeekly = false
   }

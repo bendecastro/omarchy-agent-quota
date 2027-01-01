@@ -159,7 +159,8 @@ function publish(provider, reading, settings, state, now) {
   }
   const sinceDrop = now - memory.lastDrop[provider]
   const layoutSettings = Object.assign({}, settings, { quietMode: quiet, autoMode: !quiet && autoMode, recentUse: sinceDrop >= 0 && sinceDrop < hour })
-  const cachedFresh = memory.snapshots[provider]
+  let cachedFresh = memory.snapshots[provider]
+  if ((reading.paused || reading.stale) && cachedFresh?.heldAt) cachedFresh = cachedFresh.heldAt(now, settings)
   if (reading.paused) {
     const enabled = provider === 'claude' ? settings.renewClaude !== false : settings.renewGrok !== false
     const renewalFailed = enabled && last?.renewalFailures >= 2 && !(reading.limitsFetchedAt > last.fetchedAt)
