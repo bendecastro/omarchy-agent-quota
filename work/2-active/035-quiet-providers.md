@@ -18,7 +18,7 @@ Plan review: none: cheap to undo, and every diff is reviewed before the next ite
 
 1. **Mode.** `quiet` is a fourth provider mode in the file and the panel, in the order On, Auto, Quiet, Off. Quiet providers are always in the Overview and refresh like the others. File comment: `quiet   appears only when you are running out, or about to waste a lot in the week's last day`. New users still start with everything on Auto.
 2. **Red gauge.** A Quiet pill appears when a monitored window (the 5-hour one only when `5-hour-window` is not off) has the red gauge (`balanceStep` -2, which includes nothing left), and quota was used recently.
-   - "Used recently": the percentage left of any window of that provider dropped, within the same window, in a reading fetched less than an hour ago. A reset is not use.
+   - "Used recently": the percentage left of any window of that provider dropped between two readings, the later fetched less than an hour ago. A reset alone raises it, so it is not use; the reset times are not compared, because services shift them slightly.
    - It hides after an hour without a drop and returns on the next drop while the gauge is still red.
    - After a shell restart nothing is known about recent use, so it stays hidden until the next drop.
 3. **Purple gauge.** It also appears when the weekly window is Hoarding in the last 24 hours before its reset: Auto's existing `hoardingLastDay` rule, shared, not copied. It goes when enough is used or at the reset. No recent use needed.
