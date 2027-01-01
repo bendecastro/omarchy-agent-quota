@@ -28,7 +28,10 @@ Write project-specific notes outside the markers; the script keeps them.
 
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [028-vertical-bar-support](1-drafts/028-vertical-bar-support/plan.md) | draft | — | — | The bar widget always lays its pills out as a horizontal `Row` (`BarWidget.qml:278`) and never reads `root.vertical` or `root.fixedEdge`, so on a left or right… | 0/1 |
+| 1 | [034-own-settings-file](1-ready/034-own-settings-file.md) | ready | — | 035-quiet-providers, 036-renew-lapsed-logins | The plugin's settings sit inside Omarchy's 258-line `shell.json`, where a typing mistake resets the whole shell. | 0/3 |
+| 2 | [035-quiet-providers](1-ready/035-quiet-providers.md) | ready | [034-own-settings-file](1-ready/034-own-settings-file.md) | 036-renew-lapsed-logins | The owner barely uses Grok and Muse and does not want reminders about them, while others may use them most. | 0/3 |
+| 3 | [036-renew-lapsed-logins](1-ready/036-renew-lapsed-logins.md) | ready | [034-own-settings-file](1-ready/034-own-settings-file.md), [035-quiet-providers](1-ready/035-quiet-providers.md) | — | Their saved logins lapse after about 8 and 6 hours and only their own apps renew them. | 0/3 |
+| 4 | [028-vertical-bar-support](1-drafts/028-vertical-bar-support/plan.md) | draft | — | — | The bar widget always lays its pills out as a horizontal `Row` (`BarWidget.qml:278`) and never reads `root.vertical` or `root.fixedEdge`, so on a left or right… | 0/1 |
 
 - [Ideas](0-ideas.md): 18, last reviewed 2026-12-15
 - [Done](3-done/): 32

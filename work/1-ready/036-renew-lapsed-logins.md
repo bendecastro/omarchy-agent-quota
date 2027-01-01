@@ -1,0 +1,56 @@
+# Renew lapsed Claude and Grok logins
+
+Why: Their saved logins lapse after about 8 and 6 hours and only their own apps renew them. Someone who has not used the app since sees `?` although nothing is wrong.
+Done when: A lapsed Claude or Grok login on an enabled provider is renewed by the plugin without the user doing anything, `?` appears only when that fails, and the settings file can turn it off.
+Stage: now
+Blocked by: 034-own-settings-file, 035-quiet-providers
+Kind: feature
+Changes UI: no `?` for a lapsed login unless renewing failed; hover and Overview say what to do
+Source: owner interview, 2027-01-01
+Planned: bc-draft-to-ready 2027-01-01
+Dependencies: none new
+Plan driver: self
+Planned by: pi · anthropic/claude-opus-5-6:high
+Plan review: none: cheap to undo, and every diff is reviewed before it lands; the owner looks at the live bar before a push
+
+## Requirements
+
+1. **Trigger.** Omarchy's record for `claude` or `grok` says `Limits paused` (also when it still carries the last limits). `Sign-in expired` and `Waiting for auth` are real sign-outs: never renew those. The plugin never reads, stores or logs credentials.
+2. **How.** Run the provider's own app, then read the limits again. One constant per provider:
+   - Grok: `grok models` (seen to renew on 2027-01-01).
+   - Claude: one tiny prompt to Haiku, no tools, no MCP servers, no saved session, user hooks off. `claude -p "/usage"` uses no tokens; whether it renews is being tested on 2027-01-01 at 20:10. Keep the command in one place so it can be swapped.
+   Time limit 60 seconds, output discarded, run from a folder without project instructions.
+3. **One at a time.** A renewal is part of that provider's limits update, under the same shell-wide lock, so several monitors never renew twice. Success is judged by the record alone: fresh limits afterwards.
+4. **When.** On the first poll after the record says paused. After a failure: again 5 minutes later, then hourly, until it works or the record changes. A Refresh click, or a shell waking from sleep, tries at once.
+5. **For whom.** On and Auto providers. Quiet ones only in the last 24 hours before the last known weekly reset, or on a Refresh click. Off: never.
+6. **Settings, in the file only** (not in the panel), default on:
+
+   ```
+   # Renew lapsed logins by running the provider's own app: on, off
+   # Claude's sends one tiny prompt, which uses a little quota.
+   renew-claude = on
+   renew-grok   = on
+   ```
+   Files written before this item have no such lines: default on.
+7. **The bar meanwhile.** While a renewal is due or running, On and Auto pills keep the last fresh look while it is within the staleness limit; past that, an Auto pill is hidden. `?` appears on the second failed renewal in a row, as with failed refreshes, and hover says e.g. `Could not renew the login. Start Claude Code.`
+8. **Turned off.** A paused provider on Auto stays hidden, no `?`; the Overview says `Start Claude Code to refresh` or `Start Grok to refresh`.
+9. Codex, Gemini and Muse behave as today.
+
+### State model
+
+| Record | Renewal setting | Attempts failed | Bar (Auto) | Next |
+| --- | --- | --- | --- | --- |
+| paused | on | 0 | last fresh look, or hidden when too old | renew on the next poll |
+| paused | on | 1 | same | renew after 5 minutes |
+| paused | on | 2 or more | `?` with the reason | renew hourly |
+| paused | off | any | hidden | nothing; Refresh only rereads |
+| signed out | any | any | as today | sign in again |
+| fresh | any | reset to 0 | as today | nothing |
+
+## Steps
+
+- [ ] Paused flag in `Usage.js`, renewal choice, timing and command in `Refresh.js`, bar rule in `Visibility.js`, test first: every row above, the Quiet last-day edge, both providers paused at once, forced refresh, a missing app, a timeout.
+- [ ] Wiring in `BarWidget.qml`, settings lines, card texts; a `tests/qml` case with fake `claude` / `grok` / `omarchy-agent-usage-update` on `PATH` and two bars proving one renewal runs.
+- [ ] Docs in the same change: a `README.md` line that the plugin does this, what Claude's costs and how to turn it off; `docs/settings.md`, `docs/glossary.md` (Paused), `docs/PRD.md`, a dated amendment to ADR 0005.
+
+## Outcome
