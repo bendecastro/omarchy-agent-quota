@@ -329,15 +329,17 @@ test('exhaustive cross-window state matrix enforces signal, degraded card, and c
     } else if (health === 'stale') {
       assert.equal(snap.stale, true, label)
       const blocker = h.Card.present(snap, { providerMode: isAuto ? 'auto' : 'on', overview: true, age: '2h', t, paceLabel: h.Pace.label }).summaryText
-      if (wWin.left === 0 && sWin.left > 0) assert.match(blocker, /^Weekly:/, label)
+      assert.match(blocker, /^No fresh reading for 2h\./, label)
     } else {
       // failed-1 / failed-2
       assert.equal(snap.failed, true, label)
       const blocker = h.Card.present(snap, { providerMode: isAuto ? 'auto' : 'on', overview: true, age: '5m', t, paceLabel: h.Pace.label }).summaryText
       assert.doesNotMatch(blocker, /No fresh reading/, label)
       assert.match(blocker, /Could not read usage\./, label)
-      if (wWin.left === 0 && sWin.left > 0) assert.match(blocker, /^Weekly:/, label)
-      if (!isAuto) {
+      assert.match(blocker, /^Could not read usage\./, label)
+      if (!isAuto && (health === 'failed-2' || !sWin.left || !wWin.left)) {
+        assert.equal(snap.pillLayout.question, true, label)
+      } else if (!isAuto) {
         assert.equal(snap.pillLayout.question, false, label)
         assert.equal(snap.pillLayout.showSessionPace, reading.sessionPace !== null, label)
         assert.equal(snap.pillLayout.showWeeklyPace, reading.weeklyPace !== null, label)

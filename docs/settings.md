@@ -24,7 +24,7 @@ Idle providers stay hidden on Auto. On shows a dash instead.
 
 **Quiet** keeps refreshing and stays in Overview. The bar shows the logo and only the gauges due:
 
-- **Red:** a severe deficit or empty window, but only if a fresh reading fetched less than an hour ago showed a drop in quota left in any window of that provider. A reset doesn't count. After a shell restart, the bar waits for another drop. Turning the 5-hour window Off hides its gauge.
+- **Red:** a severe deficit or empty window, but only if a fresh reading fetched less than an hour ago showed a drop in quota left in any window of that provider. Compare matching durations and occurrences in fetch order. Neither a reset nor the reading fetched by login renewal counts. After a shell restart, the bar waits for another drop. Turning the 5-hour window Off hides its gauge.
 - **Purple:** weekly Hoarding with less than 24 hours until reset, even without recent use.
 
 Stale or failed readings hide both gauges. A live drain still shows the logo and flame.
@@ -52,7 +52,7 @@ tells you which app to start. Agent Quota keeps asking Omarchy for limits at lea
 every 15 minutes, which uses no quota, so it notices when you start the app yourself.
 
 While waiting, On and Auto keep the last fresh look for up to 30 minutes from
-fetch with a monitored session window, otherwise an hour. Auto then hides.
+fetch with a monitored session window, otherwise an hour. Auto then hides. On shows `?` without a recent fresh reading, even with renewal disabled.
 After two failed attempts, On and Auto show `?`. Hover or open Overview to see
 which app to start. The first retry is after five minutes, then hourly. Waking
 the shell skips the retry delay.
@@ -76,7 +76,7 @@ Edit the file to set them separately, hide the banked reset badge or adjust size
 
 Use `key = value` without quotes. Spacing and letter case don't matter. `#` starts
 a comment. The last occurrence of a key wins. Missing or invalid values use the
-default. Settings shows the first line it couldn't understand above **Edit settings file**.
+default, except that invalid or empty renewal values mean `off`. Settings shows the first line it couldn't understand above **Edit settings file**.
 The panel keeps comments and unrelated lines, including unknown settings.
 
 On first use, Agent Quota copies your widget settings from Omarchy's `shell.json`

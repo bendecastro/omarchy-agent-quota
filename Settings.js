@@ -81,7 +81,7 @@ function parse(text) {
     } else if (Object.keys(options).includes(name)) {
       const option = options[name]
       value = decode(option, rawValue)
-      preferences[option.key] = value ?? option.fallback
+      preferences[option.key] = value ?? (name.startsWith("renew-") ? false : option.fallback)
       positions[name] = index
     }
     if (value === undefined && !issue) issue = { line: index + 1, text: line.trim() }

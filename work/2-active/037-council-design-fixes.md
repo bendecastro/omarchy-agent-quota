@@ -12,6 +12,7 @@ Dependencies: none new
 Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
 Build driver: pi · anthropic/claude-opus-5-6:high
+Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: two council rounds tested the claims, every diff is reviewed before it lands, and the owner looks at the live bar before a push
 
 ## Requirements
@@ -48,7 +49,7 @@ A live drain still shows its flame in every row. Setup and sign-in stay as they 
 
 ## Steps
 
-- [ ] Logic, test first: a, c, e, f, g, and the table row by row (`Visibility.js`, `Settings.js`, `Card.js`, `Usage.js`, `Refresh.js`).
+- [x] Logic, test first: a, c, e, f, g, and the table row by row (`Visibility.js`, `Settings.js`, `Card.js`, `Usage.js`, `Refresh.js`).
 - [ ] Refresh feedback only for requested refreshes (b), including a click during a background check and three bars sharing one refresh.
 - [ ] Panel: cursor (d), `mixed` (i), row order (j), tooltips (m), with `tests/qml` cases for the first arrow, a vanished setup button, and layout shifting under a resting pointer.
 - [ ] Hover card columns (h) and shortcut line (l); light-theme colours (k) checked by a test over every installed light theme, and dark themes proven unchanged.

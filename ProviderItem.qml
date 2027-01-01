@@ -162,7 +162,7 @@ BarClickTarget {
     }
 
     Text {
-      visible: root.pillLayout.question || (!root.pillLayout.quiet && !root.usage.paused && root.usage.windows.length === 0)
+      visible: root.pillLayout.question || (!root.pillLayout.quiet && !root.usage.paused && !root.usage.stale && root.usage.windows.length === 0)
       y: (content.height - height) / 2
       textFormat: Text.PlainText
       text: root.usage.idle ? "—" : "?"

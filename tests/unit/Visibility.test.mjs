@@ -295,6 +295,13 @@ test('Auto delays the ? pill until a second consecutive failure unless error, Co
     const staleLimit = hasSession ? halfHour : hour
     const label = JSON.stringify({ refreshFailures, remembered, age, zeroLeft, hasSession, state, graceUntil })
     const result = Visibility.layout(snapshot, settings, now, graceUntil, remembered, refreshFailures)
+    const pinned = Visibility.layout(snapshot, { ...settings, autoMode: false }, now, graceUntil, remembered, refreshFailures)
+    assert.equal(pinned.shown, true, label)
+    assert.equal(pinned.question, result.shown && result.question, label)
+    if (state.stale || pinned.question) {
+      assert.equal(pinned.sessions.length + pinned.weekly.length, 0, label)
+      assert.equal(pinned.showWeeklyPace || pinned.showSessionPace, false, label)
+    }
     if (state.error) {
       assert.equal(result.question, true, label)
       assert.equal(result.shown, true, label)
@@ -643,7 +650,7 @@ test('clearProvider drops both cached snapshot and Auto-need memory for one prov
   assert.equal(claudeStillHeld.shownOnBar, false)
 })
 
-test('publishAll strips pace on Auto failed question, keeps pace on On/1st failure, and accepts omitted state/memory', () => {
+test('publishAll strips pace on Auto and On failed questions, keeps pace on 1st failure, and accepts omitted state/memory', () => {
   const fetchedAt = now - 5 * 60000
   const reading = provider => ({
     ...deficit, provider, stale: false, error: false, setup: false, idle: false, reauth: false, limitsFetchedAt: fetchedAt,
@@ -667,11 +674,11 @@ test('publishAll strips pace on Auto failed question, keeps pace on On/1st failu
   assert.equal(published.claude.sessionPace, null)
   assert.equal(published.claude.weeklyPace, null)
   assert.equal(published.claude.pillLayout.labelRole, '')
-  // Codex: On + 2nd failure -> gauges and pace intact.
+  // Codex: On + 2nd failure -> no gauges or pace.
   assert.equal(published.codex.failed, true)
-  assert.equal(published.codex.pillLayout.question, false)
-  assert.deepEqual(published.codex.sessionPace, deficit.sessionPace)
-  assert.deepEqual(published.codex.weeklyPace, deficit.weeklyPace)
+  assert.equal(published.codex.pillLayout.question, true)
+  assert.deepEqual(published.codex.sessionPace, null)
+  assert.deepEqual(published.codex.weeklyPace, null)
   // Gemini (mapped to agy): Auto + 1st non-Cooked failure -> normal layout, pace intact.
   assert.equal(published.gemini.failed, true)
   assert.equal(published.gemini.pillLayout.question, false)
@@ -840,13 +847,40 @@ test('Auto holds a fresh look until stale or two renewal failures; disabled alwa
     }
 })
 
-test('On replaces retained numbers with a question only after the second failed renewal', () => {
+test('On holds only fresh cached numbers on pause, even with renewal disabled', () => {
   const reading = { paused: true, stale: true, windows: [{ kind: 'weekly', left: 0 }] }
-  for (const renewalFailures of [2, 1, 0]) {
-    const state = { refreshHistory: { grok: { renewalFailures } } }
-    const pill = Visibility.publish('grok', reading, { ...settings, autoMode: false }, state, now).pillLayout
+  for (const renewalFailures of [2, 1, 0]) for (const renewGrok of [false, true])
+  for (const age of [undefined, 0, hour - 1, hour]) {
+    const state = { memory: {}, refreshHistory: { grok: { renewalFailures } } }
+    const prefs = { ...settings, autoMode: false, renewGrok }
+    if (age !== undefined) Visibility.publish('grok', { windows: reading.windows, limitsFetchedAt: now - age }, prefs, state, now)
+    const pill = Visibility.publish('grok', reading, prefs, state, now).pillLayout
     assert.equal(pill.shown, true)
-    assert.equal(pill.question, renewalFailures >= 2)
-    if (pill.question) assert.equal(pill.weekly.length, 0)
+    assert.equal(pill.question, !(age < hour) || (renewGrok && renewalFailures >= 2))
+    assert.equal(pill.weekly.length, pill.question ? 0 : 1)
+  }
+})
+
+test('Quiet compares duration and occurrence despite insertion and ignores older or renewal drops', () => {
+  const Refresh = vm.createContext({})
+  vm.runInContext(readFileSync(new URL('../../Refresh.js', import.meta.url), 'utf8'), Refresh)
+  const record = (offset, values) => Usage.snapshot('claude', { schemaVersion: 1, ready: true, limitsFetchedAt: now + offset,
+    limits: values.map(([label, percent]) => ({ label, percent, resetsAt: new Date(now + hour).toISOString() })) }, now + offset)
+  const base = [['5-hour', .1], ['5-hour', .5]]
+  for (const reason of ['insert', 'older', 'renewed', 'running', 'drop']) {
+    const state = { memory: {} }
+    const publish = reading => Visibility.publish('claude', reading, { quietProviders: ['claude'] }, state, now + 5)
+    const first = record(0, base)
+    publish(first)
+    if (reason === 'older') publish(record(-1, [['5-hour', 0]]))
+    const values = reason === 'insert' ? [['30m window', .9], ...base] : reason === 'older' ? base : [base[0], ['5-hour', .6]]
+    const next = record(1, values)
+    if (reason === 'running') state.renewals = ['claude']
+    if (reason === 'renewed') state.refreshHistory = Refresh.finished({}, ['claude'], { claude: first }, { claude: next }, now + 2, ['claude'])
+    publish(next)
+    assert.equal(state.memory.lastDrop.claude, reason === 'drop' ? now + 1 : undefined, reason)
+    state.renewals = []
+    publish(record(3, [base[0], ['5-hour', .7]]))
+    assert.equal(state.memory.lastDrop.claude, now + 3, reason)
   }
 })

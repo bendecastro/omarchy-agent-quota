@@ -219,11 +219,19 @@ SettingsPopup {
         question: false } })
   }
 
+  readonly property ProviderHeader pausedHeader: ProviderHeader {
+    provider: "claude"; providerMode: "on"; overview: true
+    snapshot: null; translate: (key, fallback) => fallback
+  }
   function testSessionSeparators() {
     function visibleText(item) {
       if (!item.visible) return []
       if (typeof item.text === "string") return [item.text]
       return [].concat(...Array.from(item.children, visibleText))
+    }
+    for (const renewal of ["", "due", "failed"]) {
+      pausedHeader.snapshot = { paused: true, stale: true, renewal }
+      if (visibleText(pausedHeader).includes("Stale") !== (renewal === "failed")) throw new Error("wrong paused tag: " + renewal)
     }
     const hidden = { window: { left: 70, resetText: "" }, showNumber: false, showCountdown: false }
     const number = { window: { left: 10, resetText: "" }, showNumber: true, showCountdown: false }

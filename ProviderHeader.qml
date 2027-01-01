@@ -58,6 +58,7 @@ Item {
   Text {
     id: stale
     visible: root.snapshot !== null && (root.snapshot.stale === true || root.snapshot.failed === true)
+      && (!root.snapshot.paused || root.snapshot.renewal === "failed")
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     textFormat: Text.PlainText

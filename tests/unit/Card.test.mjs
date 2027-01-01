@@ -144,7 +144,7 @@ test('healthy windows omit pace-advice lines while stale readings explain refres
   const staleSnap = { windows: [win], stale: true, pillLayout: { reason: 'stale', driver: win } }
   assert.equal(
     card.present(staleSnap, { providerMode: 'auto', overview: false, age: '42m', t, paceLabel: pace.label }).summaryText,
-    'Weekly: No fresh reading for 42m. Last known: 37% left. Refresh to update.',
+    'No fresh reading for 42m. Refresh to update.',
   )
 })
 
@@ -160,7 +160,7 @@ test('failed refresh explains retry once for the first last-known window', () =>
   const windows = [{ label: '5-hour', kind: 'session', index: 0, left: 50 }, { label: 'Weekly', kind: 'weekly', index: 0, left: 50 }]
   const snap = { failed: true, windows }
   const view = card.present(snap, { providerMode: 'on', overview: false, age: '5m', t, paceLabel: pace.label })
-  assert.equal(view.summaryText, '5-hour: Could not read usage. Refresh to retry.')
+  assert.equal(view.summaryText, 'Could not read usage. Refresh to retry.')
 })
 
 test('record errors retain the diagnostic rather than offering retry', () => {
@@ -170,39 +170,39 @@ test('record errors retain the diagnostic rather than offering retry', () => {
   }
 })
 
-test('stale and failed windows prefer collector advice, keeping the last reading when dated', () => {
+test('stale and failed windows prefer collector advice, keeping the age when dated', () => {
   const win = { label: 'Weekly', kind: 'weekly', index: 0, left: 37 }
   for (const failed of [false, true]) {
     for (const age of ['42m', '']) {
       for (const authHelpText of ['Open the provider app.', '']) {
         const snap = { windows: [win], stale: !failed, failed, authHelpText }
-        const dated = 'No fresh reading for 42m. Last known: 37% left. '
+        const dated = 'No fresh reading for 42m. '
         const expected = failed
           ? (authHelpText ? 'Could not read usage. ' + authHelpText : 'Could not read usage. Refresh to retry.')
           : (age ? dated : '') + (authHelpText || 'Refresh to update.')
         assert.equal(
           card.present(snap, { providerMode: 'on', overview: false, age, t, paceLabel: pace.label }).summaryText,
-          'Weekly: ' + expected,
+          expected,
         )
       }
     }
   }
 })
 
-test('summaryText returns empty for healthy readings with windows, primaryWindow diagnosis when degraded, and statusSummary without windows', () => {
+test('summaryText returns empty for healthy readings with windows, provider diagnosis when degraded, and statusSummary without windows', () => {
   const win = { label: 'Weekly', kind: 'weekly', index: 0, left: 37 }
   const session = { label: '5-hour', kind: 'session', index: 0, left: 83 }
   const cookedWeek = { label: 'Weekly', kind: 'weekly', index: 0, left: 0 }
   const summary = (snap, age = '3m') => card.present(snap, { providerMode: 'on', overview: false, age, t, paceLabel: pace.label }).summaryText
   assert.equal(summary({ windows: [win] }, '3m'), '')
   assert.equal(summary({ windows: [win], stale: true }, '42m'),
-    'Weekly: No fresh reading for 42m. Last known: 37% left. Refresh to update.')
+    'No fresh reading for 42m. Refresh to update.')
   assert.equal(summary({ windows: [win], failed: true, authHelpText: 'Open the provider app.' }, '12m'),
-    'Weekly: Could not read usage. Open the provider app.')
+    'Could not read usage. Open the provider app.')
   assert.equal(summary({ windows: [session, cookedWeek], failed: true }, '5m'),
-    'Weekly: Could not read usage. Refresh to retry.')
+    'Could not read usage. Refresh to retry.')
   assert.equal(summary({ windows: [session, cookedWeek], stale: true }, '42m'),
-    'Weekly: No fresh reading for 42m. Last known: 0% left. Refresh to update.')
+    'No fresh reading for 42m. Refresh to update.')
   assert.equal(summary({ windows: [], failed: true }, '12m'), 'Could not read usage. Refresh to retry.')
   assert.equal(summary({ windows: [], stale: true, authHelpText: 'Sign in again.' }, '12m'), 'Sign in again.')
 })
@@ -440,7 +440,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   }
   const hoverStale = card.present(staleCooked, { providerMode: 'on', overview: false, age: '42m', t, paceLabel: pace.label })
   assert.equal(hoverStale.degraded, true)
-  assert.equal(hoverStale.summaryText, 'Weekly: No fresh reading for 42m. Last known: 0% left. Refresh to update.')
+  assert.equal(hoverStale.summaryText, 'No fresh reading for 42m. Refresh to update.')
   assert.equal(hoverStale.windows[0].paceLabelVisible, false)
   assert.equal(hoverStale.windows[1].paceLabel, 'Cooked')
   assert.equal(hoverStale.windows[1].paceColorRole, 'urgent')

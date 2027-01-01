@@ -50,6 +50,7 @@ BarWidget {
     return Visibility.publishAll(preferences, records, {
       drains: root.drains,
       refreshHistory: refreshHistory,
+      renewals: ShellState.shared.running ? ShellState.shared.renewals : [],
       graceUntil: graceUntil,
       memory: ShellState.visibilityMemory,
       agentId: Usage.agentId
@@ -329,6 +330,7 @@ BarWidget {
               {
                 drains: root.drains,
                 refreshHistory: root.refreshHistory,
+                renewals: ShellState.shared.running ? ShellState.shared.renewals : [],
                 graceUntil: root.graceUntil,
                 memory: ShellState.visibilityMemory,
                 agentId: Usage.agentId

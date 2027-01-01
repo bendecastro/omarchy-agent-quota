@@ -27,7 +27,7 @@
   "setting.numberMode": "Percentages",
   "setting.countdownMode": "Reset countdowns",
   "mode.on": "On",
-  "why.stale": "No fresh reading for %1. Last known: %2 left.",
+  "why.stale": "No fresh reading for %1.",
   "why.renewFailed": "Login renewal failed. Start %1.",
   "why.paused": "Start %1 to refresh",
   "why.renewing": "Renewing login",

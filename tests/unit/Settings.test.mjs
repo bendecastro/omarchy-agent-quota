@@ -167,3 +167,11 @@ test('moving a duplicated provider keeps the winning line effective', () => {
     assert.equal(result.split('\n')[2], '# keep')
   }
 })
+
+test('only a valid on or an absent renewal line enables renewal', () => {
+  for (const app of ['Claude', 'Grok']) for (const raw of ['', 'of', 'off', 'ON', 'true', '0', '# empty', ...ids]) {
+    const { preferences, issue } = Settings.parse(`renew-${app} = ${raw}`)
+    assert.equal(preferences['renew' + app], raw === 'ON', raw)
+    assert.equal(!!issue, !['ON', 'off'].includes(raw))
+  }
+})

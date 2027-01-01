@@ -98,6 +98,7 @@ function finished(history, agents, before, after, now, renewals = []) {
     const resetAttempts = trackedReset ? (prev?.resetExpiredAt === trackedReset ? (prev.resetAttempts || 0) + 1 : 1) : 0
     next[id] = { at: now, failed: !!failed, failures, fetchedAt: record.limitsFetchedAt, delay,
       resetExpiredAt: trackedReset, resetAttempts }
+    if (renewals.includes(id)) next[id].renewalFetch = record.limitsFetchedAt
     if (renewals.includes(id) && !record.reauth && (failed || record.stale || record.error))
       Object.assign(next[id], { failed: true, renewalFailures: (prev?.renewalFailures || 0) + 1, renewedAt: now })
     else if (record.paused && prev?.renewalFailures && !(record.limitsFetchedAt > prev.fetchedAt))

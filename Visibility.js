@@ -58,11 +58,11 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
   const labelRole = (snapshot.setup || snapshot.reauth || snapshot.error || snapshot.stale) ? 'urgent' : ''
   const failedQuestion = !!snapshot.failed
     && (failures >= 2 || hasZeroLeft(snapshot) || !(age >= 0 && age < staleLimit(snapshot, settings)))
-  const question = !!(settings.autoMode && (snapshot.stale || failedQuestion || snapshot.error))
+  const question = !!(!settings.quietMode && (snapshot.stale || failedQuestion || snapshot.error))
   if (question) {
     const shown = !!(failedQuestion || snapshot.error)
       || (now >= graceUntil && !calmStale(snapshot, settings, now, lastFreshAutoNeeded, failures))
-    return { question, shown, reason: snapshot.error ? 'error' : failedQuestion ? 'failed' : 'stale', driver: snapshot.windows[0],
+    return { question: settings.autoMode || shown, shown: !settings.autoMode || shown, reason: snapshot.error ? 'error' : failedQuestion ? 'failed' : 'stale', driver: snapshot.windows[0],
       autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
       showWeeklyPace: false, labelRole, credits: { shown: false, expiry: false } }
   }
@@ -150,9 +150,10 @@ function publish(provider, reading, settings, state, now) {
     : Array.isArray(settings.autoProviders) && settings.autoProviders.includes(provider)
   const quiet = settings.quietProviders?.includes(provider)
   const previous = memory.snapshots[provider]
-  if (!reading.paused && !reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
-    if (reading.limitsFetchedAt > previous?.limitsFetchedAt && reading.windows.some(win =>
-      previous.windows.some(old => old.kind === win.kind && old.index === win.index && old.left > win.left))) {
+  if (!(reading.limitsFetchedAt < previous?.limitsFetchedAt) && !reading.paused && !reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
+    if (reading.limitsFetchedAt > previous?.limitsFetchedAt && reading.limitsFetchedAt !== last?.renewalFetch
+        && !pubState.renewals?.includes(agentId(provider)) && reading.windows.some(win =>
+      previous.windows.some(old => old.kind === win.kind && old.durationMs === win.durationMs && old.occurrence === win.occurrence && old.left > win.left))) {
       memory.lastDrop[provider] = reading.limitsFetchedAt
     }
     memory.snapshots[provider] = reading
@@ -164,13 +165,12 @@ function publish(provider, reading, settings, state, now) {
     const enabled = provider === 'claude' ? settings.renewClaude !== false : settings.renewGrok !== false
     const renewalFailed = enabled && last?.renewalFailures >= 2 && !(reading.limitsFetchedAt > last.fetchedAt)
     const age = now - cachedFresh?.limitsFetchedAt
-    const hold = enabled && !quiet && !renewalFailed && age >= 0 && age < staleLimit(cachedFresh, settings)
+    const hold = (enabled || !autoMode) && !quiet && !renewalFailed && age >= 0 && age < staleLimit(cachedFresh, settings)
     const paused = Object.assign({}, reading, { stale: true })
-    const pillLayout = layout(hold ? cachedFresh : paused,
-      renewalFailed && !quiet ? Object.assign({}, layoutSettings, { autoMode: true }) : layoutSettings, now)
+    const pillLayout = layout(hold ? cachedFresh : paused, layoutSettings, now)
     if (!hold) {
-      pillLayout.question = !quiet && renewalFailed
       pillLayout.shown = !quiet && (!autoMode || renewalFailed)
+      pillLayout.question = pillLayout.shown
     }
     const usage = Object.assign({}, hold ? cachedFresh : reading, { paused: true, stale: true,
       renewal: renewalFailed ? 'failed' : enabled && !quiet ? 'due' : '' })

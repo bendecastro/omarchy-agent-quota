@@ -69,20 +69,6 @@ function present(snapshot, options) {
     return !pace || pace.balanceStep === 0 || pace.balanceStep === 1
   }
 
-  function primaryWindow() {
-    const windows = snapshot && Array.isArray(snapshot.windows) ? snapshot.windows : []
-    if (!windows.length) return null
-    let best = windows[0]
-    for (let i = 1; i < windows.length; i++) {
-      const win = windows[i]
-      const bestLeft = typeof best.left === 'number' ? best.left : Infinity
-      const winLeft = typeof win.left === 'number' ? win.left : Infinity
-      if (winLeft < bestLeft || (winLeft === 0 && bestLeft === 0 && win.kind === 'weekly' && best.kind !== 'weekly')) {
-        best = win
-      }
-    }
-    return best
-  }
 
   function blocker() {
     if (snapshot.paused) {
@@ -92,8 +78,7 @@ function present(snapshot, options) {
         : t('why.paused', 'Start %1 to refresh')).replace('%1', app)
     }
     if (!degraded) return ''
-    const driver = primaryWindow()
-    if (!driver) return statusSummary()
+    if (!rawWindows.length) return statusSummary()
     let line = ''
     if (snapshot.failed && !snapshot.stale) {
       line = snapshot.authHelpText
@@ -101,9 +86,9 @@ function present(snapshot, options) {
         : t('why.failed', 'Could not read usage. Refresh to retry.')
     } else {
       const advice = snapshot.authHelpText || t('why.refresh', 'Refresh to update.')
-      line = age ? t('why.stale', '').replace('%1', age).replace('%2', driver.left + '%') + ' ' + advice : advice
+      line = age ? t('why.stale', '').replace('%1', age) + ' ' + advice : advice
     }
-    return line ? driver.label + ': ' + line : ''
+    return line
   }
 
   const hasDriver = rawWindows.some(win => isDriver(win))
