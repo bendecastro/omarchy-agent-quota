@@ -262,8 +262,8 @@ function updateLine(snapshot, feedback, provider, options) {
     if (status === 'running') text = t('refresh.running', 'Refreshing…')
     else if (status === 'busy') text = t('refresh.busy', 'Another refresh is running')
     else if (status === 'failed' && !snapshot?.failed) text = t('refresh.failed', 'Refresh failed')
-    else if (status === 'skipped' || age === 'now') text = t('refresh.justNow', 'Updated just now')
-    else text = age ? t('refresh.age', 'Updated %1 ago').replace('%1', age) : ''
+    else if (status === 'skipped' || (status === 'updated' && age === 'now')) text = t('refresh.justNow', 'Updated just now')
+    else text = age && age !== 'now' ? t('refresh.age', 'Updated %1 ago').replace('%1', age) : ''
   }
   return {
     visible: text !== '',

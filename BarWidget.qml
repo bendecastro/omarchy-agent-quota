@@ -232,7 +232,7 @@ BarWidget {
     refreshHistory = ShellState.shared.history
     if (!running && graceUntil) graceUntil = Refresh.wakeUntil(lastTick, Date.now(), graceUntil, ShellState.shared.completed)
     refreshFeedback = feedback
-    refreshing = running
+    refreshing = running && Object.keys(feedback).length > 0
     if (running) {
       feedbackTimer.stop()
       resetWakeTimer.stop()

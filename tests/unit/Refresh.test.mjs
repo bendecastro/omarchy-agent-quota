@@ -84,12 +84,12 @@ test('monitors see the same running agents, then the outcome of each record', ()
     for (const failed of [false, true]) {
       const state = { history: {}, running: false }
       const first = refresh.claim(state, missing, now, force)
-      assert.equal(state.feedback.codex, 'running')
+      assert.equal(state.feedback.codex, force ? 'running' : undefined)
       assert.equal(refresh.claim(state, { agy: {} }, now, true).length, 0)
       assert.equal(state.feedback.agy, 'busy')
-      assert.equal(state.feedback.codex, 'running')
+      assert.equal(state.feedback.codex, force ? 'running' : undefined)
       refresh.release(state, first, missing, failed ? missing : fresh, now)
-      assert.equal(state.feedback.codex, failed ? 'failed' : 'updated')
+      assert.equal(state.feedback.codex, failed ? 'failed' : force ? 'updated' : undefined)
     }
   }
 })
@@ -214,7 +214,7 @@ test('bypassFloor skips floorMs and freshWithin guards while still preventing ov
     ['omarchy-agent-usage-update', '--limits-only', 'grok'],
   )
   assert.equal(state.running, true)
-  assert.equal(state.feedback.grok, 'running')
+  assert.equal(state.feedback.grok, undefined)
 })
 
 test('nextResetWakeMs schedules settle and clock-skew wakes inside maxAge and stops otherwise', () => {
@@ -341,4 +341,17 @@ test('a newer set of retained limits starts a new pause even between polls', () 
   refresh.release(state, cmd, records, records, now)
   const next = { grok: { ...paused, limitsFetchedAt: now + 1 } }
   assert.ok(refresh.claim(state, next, now + 2, false).length)
+})
+
+test('joining a background batch shows feedback only for the requested providers', () => {
+  for (const click of [[], ['agy'], ['codex'], ['codex', 'agy']]) for (const failed of [false, true]) {
+    const state = { history: {} }
+    const first = refresh.claim(state, missing, now, false)
+    if (click.length) refresh.claim(state, Object.fromEntries(click.map(id => [id, {}])), now, true)
+    assert.equal(state.feedback.codex, click.includes('codex') ? 'running' : undefined)
+    assert.equal(state.feedback.agy, click.includes('agy') ? 'busy' : undefined)
+    refresh.release(state, first, missing, failed ? missing : fresh, now)
+    assert.equal(state.feedback.codex, failed ? 'failed' : click.includes('codex') ? 'updated' : undefined)
+    assert.equal(state.feedback.agy, undefined)
+  }
 })

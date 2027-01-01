@@ -97,7 +97,7 @@ test('T3–T4 batch survives non-owner removal; owner releases once before promo
     calls.length = 0
     const c = attach(2)
     assert.deepEqual(calls, ['2:idle', '2:refresh true'])
-    assert.equal(c.feedback.codex, 'running')
+    assert.equal(c.feedback.codex, undefined)
     if (removeOther) {
       calls.length = 0
       s.detach(other, now, errors)
@@ -608,7 +608,7 @@ function during(m, act) {
     assert.ok(!bar.wentBlank, 'a bar went blank')
     assert.equal(bar.reader.active, bar === m.s.host(), 'only the host may read')
     assert.equal(bar.pollTimer.running, bar === m.s.host())
-    assert.equal(bar.refreshing, m.s.shared.running)
+    assert.equal(bar.refreshing, m.s.shared.running && Object.keys(m.s.shared.feedback).length > 0)
     assert.deepEqual(bar.shown(), m.enabled.map(provider => `${provider} ${bar.readings[provider].limitsFetchedAt}`))
   }
   if (m.bars.length) for (const provider of everyProvider) {
@@ -693,7 +693,7 @@ test('shared readings: the asking bar owns the only fetch, and every bar shows t
     assert.deepEqual(m.started, running ? [] : [[bar, agents.join()]], `${start}, ${name}`)
     assert.equal(m.owner, running ? owner : bar)
     const feedback = running ? { codex: 'running' } : {}
-    for (const agent of running ? forced || [] : agents) feedback[agent] ??= running ? 'busy' : 'running'
+    for (const agent of forced || []) feedback[agent] ??= running ? 'busy' : 'running'
     for (const each of m.bars) assert.deepEqual({ ...each.refreshFeedback }, feedback, `${start}, ${name}`)
   }
 })

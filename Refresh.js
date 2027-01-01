@@ -120,10 +120,12 @@ function claim(state, records, now, force, bypassFloor = false, preferences = {}
   const next = command(records, state.history, now, force, state.running, bypassFloor, preferences, wake, state.renewals)
   if (!next.length && !force) return next
   const feedback = state.running ? Object.assign({}, state.feedback) : {}
-  for (const id of Object.keys(records)) {
-    if (next.includes(id)) feedback[id] = 'running'
-    else if (force && state.running && feedback[id] !== 'running') feedback[id] = 'busy'
-    else if (force && !state.running) {
+  if (next.length) state.activeAgents = next.slice(2)
+  // The post-sign-in read forces a fetch but isn't a refresh click.
+  if (force && !bypassFloor) for (const id of Object.keys(records)) {
+    if (state.activeAgents?.includes(id)) feedback[id] = 'running'
+    else if (state.running) feedback[id] = 'busy'
+    else {
       const record = records[id]
       feedback[id] = state.history[id]?.failed || record.limitsStale || overdue(record, now) ? 'failed' : 'skipped'
     }
@@ -140,8 +142,10 @@ function release(state, started, before, after, now) {
     if (state.feedback[id] === 'busy') delete state.feedback[id]
   }
   for (const id of started.slice(2)) {
-    state.feedback[id] = state.history[id].failed ? 'failed' : 'updated'
+    if (state.history[id].failed) state.feedback[id] = 'failed'
+    else if (state.feedback[id] === 'running') state.feedback[id] = 'updated'
   }
+  state.activeAgents = []
   state.completed = now
   state.running = false
 }

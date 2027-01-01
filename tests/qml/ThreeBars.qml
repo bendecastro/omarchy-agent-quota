@@ -187,13 +187,16 @@ QtObject {
     }
     add()
     yield* run(`cd "${usageDir}" && sed -i 's/^{/{"usageStatusText":"Limits paused",/' claude.json grok.json`)
+    add()
     widgets[0].refreshUsage(false, "")
+    check(widgets.every(w => !w.refreshing && !w.refreshFeedback.grok), "background feedback on bars")
     widgets[1].refreshUsage(true, "grok")
+    check(widgets.every(w => w.refreshing && w.refreshFeedback.grok === "running" && !w.refreshFeedback.claude), "click during renewal")
     check(widgets[0].ownsRefresh && !widgets[1].ownsRefresh, "renewals not shared")
     yield* soon(() => !ShellState.shared.running, "renewal lock not released")
     yield* run('test "$(sort "$HOME/renewed" | paste -sd, -)" = claude,grok')
     for (const id of ["claude", "grok"])
-      check(widgets.every(w => !w.providerSnapshots[id].paused && w.refreshFeedback[id] === "updated"), "not renewed: " + id)
+      check(widgets.every(w => !w.providerSnapshots[id].paused && w.refreshFeedback[id] === (id === "grok" ? "updated" : undefined)), "not renewed: " + id)
 
     yield* coldStart("rm settings.conf")
     yield* soon(() => widgets[0].preferences.providers.length === 5, "a bar without injected settings has no defaults")

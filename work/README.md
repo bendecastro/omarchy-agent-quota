@@ -29,7 +29,7 @@ Write project-specific notes outside the markers; the script keeps them.
 | # | Item | Folder | Waits on | Unblocks | Why | Steps |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [036-renew-lapsed-logins](2-active/036-renew-lapsed-logins.md) | active | — | — | Their saved logins lapse after about 8 and 6 hours and only their own apps renew them. | 3/3 |
-| 2 | [037-council-design-fixes](2-active/037-council-design-fixes.md) | active | — | — | A council design review on 2027-01-01 found places where the plugin looks healthy when it is not, moves without being asked, or misleads. | 1/5 |
+| 2 | [037-council-design-fixes](2-active/037-council-design-fixes.md) | active | — | — | A council design review on 2027-01-01 found places where the plugin looks healthy when it is not, moves without being asked, or misleads. | 2/5 |
 | 3 | [028-vertical-bar-support](1-drafts/028-vertical-bar-support/plan.md) | draft | — | — | The bar widget always lays its pills out as a horizontal `Row` (`BarWidget.qml:278`) and never reads `root.vertical` or `root.fixedEdge`, so on a left or right… | 0/1 |
 
 - [Ideas](0-ideas.md): 18, last reviewed 2026-12-15

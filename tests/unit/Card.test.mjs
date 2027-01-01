@@ -626,7 +626,7 @@ test('Card.updateLine handles strings, freshness threshold, blockerShowsAge, fee
     visible: true, text: 'Updated just now', age: '2m', colorRole: 'accent', opacity: 1, blockerShowsAge: false,
   })
   assert.deepEqual({ ...card.updateLine(freshSnap(10000, { failed: true }), {}, 'codex', opts()) }, {
-    visible: true, text: 'Updated just now', age: 'now', colorRole: '', opacity: 0.65, blockerShowsAge: false,
+    visible: false, text: '', age: 'now', colorRole: '', opacity: 0.65, blockerShowsAge: false,
   })
 })
 
@@ -655,6 +655,7 @@ test('Card.updateLine enforces visibility, colorRole, opacity, and no-duplicate-
     assert.equal(line.colorRole, status === 'failed' ? 'urgent' : status ? 'accent' : '')
     assert.equal(line.opacity, status ? 1 : 0.65)
     if (!hasStrings) assert.equal(line.visible, false)
+    if (!status || status === 'failed') assert.notEqual(line.text, 'Updated just now')
     if (failed && status === 'failed') assert.notEqual(line.text, 'Refresh failed')
   }
 })
