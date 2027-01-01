@@ -55,10 +55,11 @@ test('setup follows On or Auto regardless of legacy settings and quota alerts', 
   }
 })
 
-test('idle subscriptions appear on Auto except Muse', () => {
-  for (const provider of ['codex', 'muse']) {
+test('idle subscriptions stay hidden on Auto and visible on On', () => {
+  for (const provider of ['claude', 'codex', 'gemini', 'grok', 'muse']) {
     const snapshot = { provider, idle: true, sessionPace: null, weeklyPace: null, windows: [] }
-    assert.equal(Visibility.layout(snapshot, settings, now).autoNeeded, provider !== 'muse')
+    assert.equal(Visibility.layout(snapshot, settings, now).shown, false)
+    assert.equal(Visibility.layout(snapshot, { ...settings, autoMode: false }, now).shown, true)
   }
 })
 
@@ -497,16 +498,16 @@ test('publish holds a freshly expired reading for 90s until a post-reset refresh
   assert.equal(afterSetupSkipExpired.pillLayout.question, true)
   assert.equal(afterSetupSkipExpired.shownOnBar, false)
 
-  // Non-Muse idle updates autoNeeded: true while Muse idle updates autoNeeded: false.
-  for (const provider of ['codex', 'muse']) {
+  // Idle never calls for a pill.
+  for (const provider of ['claude', 'codex', 'gemini', 'grok', 'muse']) {
     const memIdle = {}
     const idleReading = { provider, stale: false, error: false, setup: false, idle: true, reauth: false, limitsFetchedAt: undefined, windows: [] }
     Visibility.publish(provider, { ...cachedFresh, provider }, settings, { memory: memIdle, refreshHistory: {} }, fetchedAt)
     const idleRes = Visibility.publish(provider, idleReading, settings, { memory: memIdle, refreshHistory: failUndef }, fetchedAt + 1000)
     assert.equal(idleRes.failed, false)
-    assert.equal(idleRes.pillLayout.autoNeeded, provider !== 'muse')
+    assert.equal(idleRes.pillLayout.autoNeeded, false)
     const afterIdleExpired = Visibility.publish(provider, { ...reading, provider }, settings, { memory: memIdle, refreshHistory: {} }, expiredAt + 90000)
-    assert.equal(afterIdleExpired.shownOnBar, provider !== 'muse', provider)
+    assert.equal(afterIdleExpired.shownOnBar, false, provider)
   }
 })
 
@@ -736,4 +737,73 @@ test('a live drain reveals only enabled pills, preserving details, question mark
       assert.deepEqual(JSON.parse(JSON.stringify([live, expired])), JSON.parse(JSON.stringify([{ codex: expected }, { codex: plain }])))
     }
   }
+})
+
+const quiet = { quietProviders: ['codex'], numberMode: 'on', countdownMode: 'on' }
+const hour = 3600000
+
+test('Quiet shows only trusted due gauges, plus any live drain', () => {
+  for (const session of steps) for (const week of steps)
+  for (const sessionMode of ['full', 'bar', 'off']) for (const recent of [true, false])
+  for (const resetsInMs of [24 * hour - 1, 24 * hour]) for (const drain of [true, false])
+  for (const health of ['fresh', 'stale', 'error', 'failed', 'old']) {
+    const prefs = { ...quiet, sessionMode }
+    const state = { memory: {}, drains: drain ? { codex: { until: now + 1 } } : {} }
+    const reading = { limitsFetchedAt: now, sessionPace: pace(session), weeklyPace: pace(week),
+      resetCredits: { expiryColor: 'urgent' }, windows: [
+        { kind: 'session', left: 5, nudge: true, resetsInMs: 1000, resetAt: now + 1000 },
+        { kind: 'weekly', left: 5, resetsInMs, resetAt: now + resetsInMs },
+      ] }
+    if (recent) Visibility.publish('codex', { ...reading, limitsFetchedAt: now - 1,
+      windows: reading.windows.map(win => ({ ...win, left: 6 })) }, prefs, state, now)
+    if (health === 'failed') state.refreshHistory = { codex: { failed: true, fetchedAt: now } }
+    if (health === 'error' || health === 'stale') reading[health] = true
+    if (health === 'old') reading.limitsFetchedAt -= sessionMode === 'off' ? hour : hour / 2
+    const result = Visibility.publish('codex', reading, prefs, state, now).pillLayout
+    const red = health === 'fresh' && recent
+    const shortDue = red && session === -2 && sessionMode !== 'off'
+    const weekDue = (red && week === -2) || (health === 'fresh' && week === 2 && resetsInMs < 24 * hour)
+    assert.equal(result.shown, drain || shortDue || weekDue)
+    assert.equal(result.showSessionPace, shortDue)
+    assert.equal(result.showWeeklyPace, weekDue)
+    assert.equal(result.question || result.credits.shown, false)
+    assert.equal(result.sessions.length + result.weekly.length, 0)
+  }
+})
+
+test('Quiet remembers actual drops across bars and mode changes for less than an hour from fetch', () => {
+  for (const mode of [quiet, { autoProviders: ['codex'] }, {}]) {
+    const memory = {}
+    function publish(minutes, used, prefs = quiet, reset = 240, delay = 0, state = {}) {
+      const fetched = now + minutes * 60000
+      const at = fetched + delay
+      const reading = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limitsFetchedAt: fetched, limits: [
+        { label: '5-hour', percent: used, resetsAt: new Date(now + reset * 60000).toISOString() },
+        { label: 'Weekly', percent: .95, resetsAt: new Date(now + 4 * 86400000).toISOString() },
+      ] }, at)
+      return Visibility.publish('codex', reading, prefs, { memory, ...state }, at).shownOnBar
+    }
+    assert.equal(publish(0, .8), false)
+    assert.equal(publish(1, .9, quiet, 241), false, 'reset')
+    publish(2, .95, mode, 241, 1000)
+    for (let bar = 0; bar < 3; bar++) assert.equal(publish(2, .95, quiet, 241, 2000), true)
+    assert.equal(publish(61, .95, quiet, 241, 59999), true)
+    assert.equal(publish(61, .95, quiet, 241, 60000), false)
+    assert.equal(publish(63, 1, quiet, 241, 0, { refreshHistory: { codex: { failed: true, fetchedAt: now + 63 * 60000 } } }), false)
+    assert.equal(publish(64, .95, quiet, 241), false)
+    assert.equal(publish(65, 1, quiet, 241), true)
+    assert.equal(publish(65, 1, quiet, 241, 0, { memory: {} }), false)
+  }
+})
+
+test('Quiet last-day Hoarding stays purple even with the session Cooked and disappears at reset', () => {
+  const reading = at => Usage.snapshot('codex', { schemaVersion: 1, ready: true, limitsFetchedAt: now, limits: [
+    { label: '5-hour', percent: 1, resetsAt: new Date(now + hour).toISOString() },
+    { label: 'Weekly', percent: .2, resetsAt: new Date(now + 1000).toISOString() },
+  ] }, at)
+  const state = { memory: {} }
+  const before = Visibility.publish('codex', reading(now), quiet, state, now)
+  assert.equal(before.pillLayout.showWeeklyPace, true)
+  assert.equal(before.weeklyPace.color, 'surplus')
+  assert.equal(Visibility.publish('codex', reading(now + 1000), quiet, state, now + 1000).shownOnBar, false)
 })

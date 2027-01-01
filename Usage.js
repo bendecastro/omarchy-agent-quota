@@ -187,7 +187,7 @@ function readRecord(provider, record, now, history, monitorSession) {
     const label = weekly ? 'Weekly' : duration % hour ? `${duration / 60000}-min` : `${duration / hour}-hour`
     const kind = weekly ? 'weekly' : 'session'
     const win = {
-      kind, index: indices[kind]++, pace: null, durationMs: duration, label, left, color: remainingColor(left),
+      kind, index: indices[kind]++, pace: null, durationMs: duration, resetAt: reset, label, left, color: remainingColor(left),
       resetsInMs: remaining > 0 ? remaining : 0, resetText: '', resetAtText: '', resetColor: '',
     }
     if ((weekly || monitorSession) && remaining <= 0) {
@@ -222,7 +222,7 @@ function readRecord(provider, record, now, history, monitorSession) {
  * - authHelpText (optional): sanitised collector advice for records with limits.
  * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale),
  *   expiredAt (earliest expired monitored window reset epoch ms, or 0).
- * - windows (sessions before weekly): kind ('session'|'weekly'), index within kind, pace, durationMs, resetsInMs
+ * - windows (sessions before weekly): kind ('session'|'weekly'), index within kind, pace, durationMs, resetAt (epoch ms), resetsInMs
  *   (0 if unknown or expired), label, left (integer percent), color, resetText, resetAtText,
  *   resetColor (always plain), nudge (boolean), blockedByWeekly (boolean).
  * - sessionPace, weeklyPace: worst step per kind, null or {balanceStep: -2..2, color}; extraLines: Array<{text, exhausted}>.
