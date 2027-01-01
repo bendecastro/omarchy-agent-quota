@@ -67,7 +67,7 @@ function command(records, history, now, force, running, bypassFloor = false, pre
     if (record.paused) {
       const enabled = id === 'claude' ? preferences.renewClaude !== false : preferences.renewGrok !== false
       const left = record.weeklyResetAt - now
-      const wanted = !preferences.quietProviders?.includes(id) || (left > 0 && left < 86400000)
+      const wanted = !preferences.quietProviders?.includes(id) || (record.lastWorkingDay ?? (left > 0 && left < 86400000))
       const waited = wake || !last?.renewalFailures || now - last.renewedAt >= (last.renewalFailures === 1 ? maxAge : 3600000)
       const renew = enabled && (force || (wanted && waited))
       if (renew) renewals.push(id)

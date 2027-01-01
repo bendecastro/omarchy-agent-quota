@@ -898,3 +898,47 @@ test('paused login without a quota reading never borrows a setup or idle look, e
     assert.equal(!!paused.drain, drain)
   }
 })
+
+test('unused quota and local midnight control surplus on On, Auto and Quiet without a new fetch', () => {
+  const monday = new Date(2027, 1, 1).getTime()
+  const fetched = monday - 60000
+  const resetsAt = new Date(monday + 1800000).toISOString()
+  for (const percent of [.1, .3, 1]) {
+    const history = {}
+    const record = { schemaVersion: 1, ready: true, limitsFetchedAt: fetched,
+      limits: ['5-hour', 'Weekly'].map(label => ({ label, percent, resetsAt })) }
+    for (const at of [fetched, monday]) for (const unusedQuota of [false, true]) {
+      const snap = Usage.snapshot('codex', record, at, history, { daysOff: [0], unusedQuota })
+      const surplus = unusedQuota && at === monday && percent < 1
+      assert.equal(snap.weeklyPace.balanceStep, percent === 1 ? -2 : surplus ? 2 : 0)
+      assert.equal(snap.windows[0].nudge, surplus)
+      assert.equal(snap.sessionPace.color, percent === 1 ? 'urgent' : surplus ? 'surplus' : 'onPace')
+      for (const mode of ['on', 'auto', 'quiet']) {
+        const layout = Visibility.layout(snap, { ...settings, autoMode: mode === 'auto', quietMode: mode === 'quiet', recentUse: true }, at)
+        assert.equal(layout.shown, mode === 'on' || surplus || percent === 1)
+      }
+    }
+  }
+})
+
+test('Friday is the final working day for Auto details, Quiet gauges and Quiet login renewal', () => {
+  const Refresh = vm.createContext({})
+  vm.runInContext(readFileSync(new URL('../../Refresh.js', import.meta.url), 'utf8'), Refresh)
+  const prefs = { ...settings, daysOff: [6, 0], quietProviders: ['grok'] }
+  const reset = new Date(2027, 1, 8).getTime()
+  for (let hours = 96; hours >= 0; hours--) {
+    const at = reset - hours * 3600000
+    const history = {}
+    const record = { schemaVersion: 1, ready: true, limitsFetchedAt: at,
+      limits: [{ label: 'Weekly', percent: .2, resetsAt: new Date(reset).toISOString() }] }
+    const snap = Usage.snapshot('grok', record, at, history, prefs)
+    const friday = hours < 72 && hours > 48
+    const auto = Visibility.layout(snap, prefs, at)
+    assert.equal(!!auto.weekly?.[0]?.showCountdown, friday, `Auto ${hours}`)
+    assert.equal(Visibility.layout(snap, { ...prefs, quietMode: true }, at).shown, friday, `Quiet ${hours}`)
+    const grok = Usage.snapshot('grok', { ...record, usageStatusText: 'Limits paused', limits: [] }, at, history, prefs)
+    const renewals = []
+    Refresh.command({ grok }, {}, at, false, false, false, prefs, false, renewals)
+    assert.equal(renewals.includes('grok'), hours > 0 && hours < 72, `renewal ${hours}`)
+  }
+})

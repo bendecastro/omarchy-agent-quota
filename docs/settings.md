@@ -25,7 +25,7 @@ Idle providers stay hidden on Auto. On shows a dash instead.
 **Quiet** keeps refreshing and stays in Overview. The bar shows the logo and only the gauges due:
 
 - **Red:** a severe deficit or empty window, but only if a fresh reading fetched less than an hour ago showed a drop in quota left in any window of that provider. Compare matching durations and occurrences in fetch order. Neither a reset nor the reading fetched by login renewal counts. After a shell restart, the bar waits for another drop. Turning the 5-hour window Off hides its gauge.
-- **Purple:** weekly Hoarding with less than 24 hours until reset, even without recent use.
+- **Purple:** weekly Hoarding with less than 24 working hours until reset, even without recent use.
 
 Stale or failed readings hide both gauges. A live drain still shows the logo and flame.
 Quiet never shows percentages, countdowns, reset badges, dashes or question marks on the bar.
@@ -45,7 +45,7 @@ Slacking, Hoarding or a 5-hour nudge. Low quota, deficits and banked resets stil
 `days-off` defaults to `none`. Use full English day names or their first three
 letters, separated by spaces or commas. An unknown day or all seven days makes
 the entire line invalid. Weekly pace skips those local days. On a day off,
-unused quota reminders stop until the next working day. Percentages, countdowns,
+unused quota reminders stop until the next working day. For a Monday midnight reset with weekends off, Friday is the last working day. Percentages, countdowns,
 5-hour pace and the two-hour run-out warning still use actual time.
 
 ## Login renewal
@@ -63,7 +63,7 @@ renew-claude = off
 renew-grok   = off
 ```
 
-On and Auto try on the next poll. Quiet only tries with less than 24 hours left
+On and Auto try on the next poll. Quiet only tries with less than 24 working hours left
 before the last known weekly reset. Refresh tries immediately, even on Quiet.
 Off providers never renew. With renewal disabled, Auto stays hidden and Overview
 tells you which app to start. Agent Quota keeps asking Omarchy for limits at least

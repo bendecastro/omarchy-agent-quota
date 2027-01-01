@@ -67,9 +67,9 @@ function displayText(value, maxLength = 48) {
   return typeof value === 'string' && !/[@<>\r\n]/.test(value) ? value.trim().slice(0, maxLength) : ''
 }
 
-function workingTime(start, end, daysOff) {
+function workingTime(start, end, daysOff, limit = Infinity) {
   let total = 0
-  while (start < end) {
+  while (start < end && total < limit) {
     const date = new Date(start)
     const off = daysOff.includes(date.getDay())
     const next = Math.min(end, date.setHours(24, 0, 0, 0))
@@ -77,6 +77,10 @@ function workingTime(start, end, daysOff) {
     start = next
   }
   return total
+}
+
+function lastWorkingDay(now, reset, daysOff) {
+  return reset > now && workingTime(now, reset, daysOff, day) < day
 }
 
 function readingPace(history, key, reset, duration, fetchedAt, used, daysOff) {
@@ -247,7 +251,8 @@ function readRecord(provider, record, now, history, settings) {
  * Final display snapshot at `now` (epoch ms). ProviderItem adds shownOnBar when publishing.
  * - provider, plan, tooltip, status (setup/idle/paused/error/stale/critical/warning/normal),
  *   boolean setup, idle, stale, reauth, error (also true for no usable windows outside setup/idle/stale).
- * - paused (renewable login), weeklyResetAt (epoch ms, last known during a pause).
+ * - paused (renewable login), weeklyResetAt (epoch ms, last known during a pause). With days off, lastWorkingDay
+ *   marks less than 24 working hours before reset on paused readings and weekly windows.
  * - authHelpText (optional): sanitised collector advice for records with limits.
  * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale),
  *   expiredAt (earliest expired monitored window reset epoch ms, or 0).
@@ -266,6 +271,7 @@ function snapshot(provider, record, now, history = {}, settings = {}) {
   const data = readRecord(provider, record, now, history, settings)
   data.limitsFetchedAt = record && Number.isFinite(record.limitsFetchedAt) ? record.limitsFetchedAt : undefined
   if (data.paused && !data.weeklyResetAt) data.weeklyResetAt = history[`${provider}:weekly:${7 * day}:0`]?.reset
+  if (data.paused && settings.daysOff?.length) data.lastWorkingDay = lastWorkingDay(now, data.weeklyResetAt, settings.daysOff)
   data.limitsStale = !!record && record.limitsStale === true
   data.windows = data.windows.slice(0, 6)
   data.extraLines = data.extraLines.slice(0, 6)
@@ -273,9 +279,11 @@ function snapshot(provider, record, now, history = {}, settings = {}) {
   data.setup = data.status === 'setup'
   data.idle = data.status === 'idle'
   data.error = data.status === 'error' || (!data.setup && !data.idle && !data.stale && !data.windows.length)
+  const showSurplus = settings.unusedQuota !== false && !settings.daysOff?.includes(new Date(now).getDay())
   for (const win of data.windows) {
     if (data.stale) win.pace = null
-    win.nudge = sessionNudge(win, data)
+    if (win.kind === 'weekly' && settings.daysOff?.length) win.lastWorkingDay = lastWorkingDay(now, now + win.resetsInMs, settings.daysOff)
+    win.nudge = showSurplus && sessionNudge(win, data)
     win.blockedByWeekly = false
   }
   if (!data.stale) {
@@ -296,7 +304,7 @@ function snapshot(provider, record, now, history = {}, settings = {}) {
       if (!win.pace) continue
       if (win.nudge) {
         win.pace = Object.assign({}, win.pace, { color: 'surplus' })
-      } else if (win.kind === 'session' && win.pace.balanceStep > 0) {
+      } else if ((!showSurplus || win.kind === 'session') && win.pace.balanceStep > 0) {
         win.pace = { balanceStep: 0, color: 'onPace' }
       }
       if (weeklyRed && win.kind === 'session' && win.pace.balanceStep === 0 && win.pace.color === 'onPace') {

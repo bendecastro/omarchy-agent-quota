@@ -80,7 +80,7 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
     const mild = !isWeek && pace?.balanceStep === -1
     const weeklyLow = isWeek && win.left > 0 && win.left < 10
     const hoarding = isWeek && pace?.balanceStep === 2 && weekStep === 2
-    const hoardingLastDay = hoarding && win.resetsInMs > 0 && win.resetsInMs < 86400000
+    const hoardingLastDay = hoarding && (win.lastWorkingDay ?? (win.resetsInMs > 0 && win.resetsInMs < 86400000))
     if (hoardingLastDay) lastDaySurplus = true
     const urgent = win.left === 0 || severe || weeklyLow || win.nudge === true || hoardingLastDay
     const details = isWeek || settings.sessionMode === 'full'
