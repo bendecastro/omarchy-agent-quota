@@ -6,7 +6,7 @@ const options = {
   percentages: { comment: "Percentages and reset countdowns on the bar: on, auto, off", fallback: "auto", key: "numberMode", values: modes },
   countdowns: { width: 11, fallback: "auto", key: "countdownMode", values: modes },
   "banked-resets": { comment: "Badge for banked resets: on, off", fallback: true, key: "showResetCredits", values: switches },
-  "renew-claude": { comment: "Renew lapsed logins by running the provider's own app: on, off\n# Claude sends one tiny prompt, which uses a little quota.", fallback: true, key: "renewClaude", values: switches },
+  "renew-claude": { comment: "Renew lapsed logins by running the provider's own app: on, off", fallback: true, key: "renewClaude", values: switches },
   "renew-grok": { width: 12, fallback: true, key: "renewGrok", values: switches },
   "font-size": { comment: "Text size, and space on each side, in pixels", key: "fontSize", min: 8, fallback: 11 },
   margin: { width: 9, key: "horizontalMargin", min: 0, fallback: 7.5 }

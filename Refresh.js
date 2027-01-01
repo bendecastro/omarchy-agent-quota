@@ -152,9 +152,10 @@ function release(state, started, before, after, now) {
 
 // Only fixed commands enter the script. Collector arguments stay separate, even on failure.
 // A hung app holds the one refresh lock for up to a minute, so other providers wait that long.
-// Without the key variables Claude renews the saved login instead of billing an API key.
+// Without the key variables Claude renews the saved login instead of using an API key.
+// Its usage page renews a login within 5 minutes of expiry or past it, and uses no tokens.
 const renewCommands = {
-  claude: 'claude -p "Reply with OK" --model haiku --output-format json --no-session-persistence --safe-mode --strict-mcp-config --tools ""',
+  claude: 'claude -p "/usage" --output-format json --no-session-persistence --safe-mode --strict-mcp-config --tools ""',
   grok: 'grok models'
 }
 

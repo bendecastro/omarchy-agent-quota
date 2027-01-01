@@ -24,11 +24,11 @@ A lapsed access token can pause collection even when the provider’s app can st
 renew it. For Claude and Grok only, `Limits paused` takes precedence over ordinary
 age and reset scheduling, even with cached limits. `Sign-in expired` and
 `Waiting for auth` never trigger renewal. See [login renewal](../settings.md#login-renewal)
-for the defaults, cost, retry schedule and visibility rules.
+for the defaults, retry schedule and visibility rules.
 
 Under the existing shell-wide refresh lock, run each due app in turn from `/`
 with a 60-second timeout and discard both output streams. [Refresh.js](../../Refresh.js)
-keeps the commands together. Claude Code uses Haiku without tools, MCP servers,
-user hooks or session persistence. Grok runs `grok models`. Then run the usual
+keeps the commands together. Claude Code runs `/usage` without tools, MCP servers,
+user hooks or session persistence, which renews the login without using tokens. Grok runs `grok models`. Then run the usual
 limits-only update. Fresh limits in Omarchy’s record, not an app’s exit code,
 confirm success. This keeps credential handling in the provider apps.

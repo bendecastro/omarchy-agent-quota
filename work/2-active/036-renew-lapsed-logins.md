@@ -24,7 +24,7 @@ Rounds: 1 blocking reviews, 0 replans
 1. **Trigger.** Omarchy's record for `claude` or `grok` says `Limits paused` (also when it still carries the last limits). `Sign-in expired` and `Waiting for auth` are real sign-outs: never renew those. The plugin never reads, stores or logs credentials.
 2. **How.** Run the provider's own app, then read the limits again. One constant per provider:
    - Grok: `grok models` (seen to renew on 2027-01-01).
-   - Claude: one tiny prompt to Haiku, no tools, no MCP servers, no saved session, user hooks off. `claude -p "/usage"` uses no tokens; whether it renews is being tested on 2027-01-01 at 20:10. Keep the command in one place so it can be swapped.
+   - Claude: `claude -p "/usage"`, no tools, no MCP servers, no saved session, user hooks off. It uses no tokens (seen to renew on 2027-01-01).
    Time limit 60 seconds, output discarded, run from a folder without project instructions.
 3. **One at a time.** A renewal is part of that provider's limits update, under the same shell-wide lock, so several monitors never renew twice. Success is judged by the record alone: fresh limits afterwards.
 4. **When.** On the first poll after the record says paused. After a failure: again 5 minutes later, then hourly, until it works or the record changes. A Refresh click, or a shell waking from sleep, tries at once.
@@ -33,7 +33,6 @@ Rounds: 1 blocking reviews, 0 replans
 
    ```
    # Renew lapsed logins by running the provider's own app: on, off
-   # Claude's sends one tiny prompt, which uses a little quota.
    renew-claude = on
    renew-grok   = on
    ```
@@ -64,4 +63,4 @@ While a login is paused the limits are still reread on the ordinary schedule (at
 
 ## Outcome
 
-Built 2027-01-01, merged in `945bed3`, fixed in `bc35020`. Open: the 20:10 test of `claude -p "/usage"` decides whether Claude's renewal can cost nothing. Left as is: on a Quiet provider's last day the card says `Start Claude Code to refresh` although the plugin renews it itself.
+Built 2027-01-01, merged in `945bed3`, fixed in `bc35020`. Claude's renewal first sent a tiny Haiku prompt; tests that evening replaced it with `claude -p "/usage"`. On the real login, 292 seconds before expiry, it renewed for 8 hours with 0 tokens and $0. With a made-up login behind a blocking proxy, Claude Code 2.1.358 contacted the login server when 4 minutes were left, 1 minute after expiry and 10 hours after expiry, and not when 6 hours were left. Left as is: on a Quiet provider's last day the card says `Start Claude Code to refresh` although the plugin renews it itself.

@@ -33,8 +33,8 @@ Quiet never shows percentages, countdowns, reset badges, dashes or question mark
 ## Login renewal
 
 When Omarchy reports **Limits paused**, Agent Quota runs the provider’s app and asks
-Omarchy for fresh limits. Claude Code sends a short prompt to Haiku, which uses a
-little quota. Grok lists models. The plugin discards the output and never reads
+Omarchy for fresh limits. Claude Code opens its usage page and Grok lists
+models; neither uses quota. The plugin discards the output and never reads
 credentials. An expired sign-in still needs you to sign in again.
 
 `renew-claude` and `renew-grok` both default to `on`, even in older files.
