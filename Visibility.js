@@ -172,7 +172,8 @@ function publish(provider, reading, settings, state, now) {
       pillLayout.question = !quiet && renewalFailed
       pillLayout.shown = !quiet && (!autoMode || renewalFailed)
     }
-    const usage = Object.assign({}, hold ? cachedFresh : reading, { paused: true, stale: true, renewalFailed })
+    const usage = Object.assign({}, hold ? cachedFresh : reading, { paused: true, stale: true,
+      renewal: renewalFailed ? 'failed' : enabled && !quiet ? 'due' : '' })
     return withDrain(usage, pillLayout, pubState.drains?.[provider], now)
   }
   const effective = !quiet && holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading

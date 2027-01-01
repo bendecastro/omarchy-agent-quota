@@ -247,7 +247,7 @@ test('nextResetWakeMs schedules settle and clock-skew wakes inside maxAge and st
   assert.equal(refresh.nextResetWakeMs(far, priorOk, now), 0)
 })
 
-const paused = { paused: true, limitsFetchedAt: now, limitsStale: true }
+const paused = { paused: true, limitsFetchedAt: now - 300001, limitsStale: true }
 test('paused retries ignore ordinary floors and stop on fresh limits or sign-out', () => {
   const records = { claude: paused, grok: paused }
   const state = { history: {}, feedback: {} }
@@ -258,7 +258,15 @@ test('paused retries ignore ordinary floors and stop on fresh limits or sign-out
     assert.deepEqual(Array.from(state.renewals), ['claude', 'grok'])
     assert.equal(refresh.claim(state, records, at, true).length, 0)
     refresh.release(state, cmd, records, records, at)
-    assert.equal(refresh.claim(state, records, at + delay - 1, false).length, 0)
+    // Rereads in between notice a login the user's own app renewed; they never start the app or postpone it.
+    for (let wait = 30000, last = 0; wait < delay; wait += 30000) {
+      assert.ok(wait - last <= 900000)
+      const reread = refresh.claim(state, records, at + wait, false)
+      assert.equal(state.renewals.length, 0)
+      if (!reread.length) continue
+      last = wait
+      refresh.release(state, reread, records, records, at + wait)
+    }
     at += delay
   }
   const cmd = refresh.claim(state, records, at, false)
@@ -270,7 +278,7 @@ test('paused retries ignore ordinary floors and stop on fresh limits or sign-out
 test('only a click overrides Quiet; waking bypasses backoff but never opt-out', () => {
   for (const quiet of [false, true]) for (const left of [0, 1, 86399999, 86400000])
     for (const enabled of [false, true]) for (const trigger of ['poll', 'wake', 'click']) {
-      const state = { history: { grok: { at: now, renewalFailures: 2, delay: 3600000 } } }
+      const state = { history: { grok: { at: now, renewedAt: now, renewalFailures: 2, delay: 300000 } } }
       const prefs = { quietProviders: quiet ? ['grok'] : [], renewGrok: enabled }
       const records = { grok: { ...paused, weeklyResetAt: now + left } }
       const click = trigger === 'click'
@@ -279,6 +287,24 @@ test('only a click overrides Quiet; waking bypasses backoff but never opt-out', 
       assert.equal(!!cmd.length, click || due)
       assert.equal(!!state.renewals?.includes('grok'), due)
     }
+})
+
+test('a login the user renewed is noticed within 15 minutes even when the plugin may not renew it', () => {
+  for (const prefs of [{ renewGrok: false }, { quietProviders: ['grok'] }]) {
+    const records = { grok: { ...paused, weeklyResetAt: now + 3 * 86400000 } }
+    const state = { history: {} }
+    let last = now - 300001
+    for (let at = now; at < now + 8 * 3600000; at += 30000) {
+      const cmd = refresh.claim(state, records, at, false, false, prefs)
+      assert.equal(state.renewals.length, 0)
+      if (cmd.length) {
+        assert.deepEqual(Array.from(cmd.slice(2)), ['grok'])
+        refresh.release(state, cmd, records, records, at)
+        last = at
+      }
+      assert.ok(at - last <= 900000)
+    }
+  }
 })
 
 test('missing app and timeout are silent and still reread limits under the lock', async t => {
@@ -292,15 +318,16 @@ test('missing app and timeout are silent and still reread limits under the lock'
   for (const id of ['claude', 'grok']) {
     if (id === 'grok') {
       unlinkSync(home + '/timeout')
-      writeFileSync(home + '/timeout', '#!/bin/sh\necho secret; echo secret >&2; exit 124', { mode: 0o700 })
+      writeFileSync(home + '/timeout', '#!/bin/sh\necho "${ANTHROPIC_API_KEY-none}" >"$HOME/key"; echo secret; echo secret >&2; exit 124', { mode: 0o700 })
     }
     const records = { [id]: paused }
     const state = { history: {} }
     const update = refresh.claim(state, records, now, false)
     const [exe, ...args] = refresh.processCommand(update, state.renewals)
-    const result = spawnSync(exe, args, { env: { HOME: home, PATH: home }, encoding: 'utf8', timeout: 3000 })
+    const result = spawnSync(exe, args, { env: { HOME: home, PATH: home, ANTHROPIC_API_KEY: 'key' }, encoding: 'utf8', timeout: 3000 })
     assert.equal(result.stdout, '--limits-only ' + id + '\n')
     assert.equal(result.stderr, '')
+    if (id === 'grok') assert.equal(readFileSync(home + '/key', 'utf8'), 'none\n')
     refresh.release(state, update, records, records, now)
     assert.equal(state.history[id].renewalFailures, 1)
     assert.equal(state.running, false)

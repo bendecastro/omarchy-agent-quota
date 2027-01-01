@@ -66,12 +66,13 @@ function command(records, history, now, force, running, bypassFloor = false, pre
     const record = records[id]
     if (record.paused) {
       const enabled = id === 'claude' ? preferences.renewClaude !== false : preferences.renewGrok !== false
-      if (!enabled) return force
       const left = record.weeklyResetAt - now
-      if (!force && preferences.quietProviders?.includes(id) && !(left > 0 && left < 86400000)) return false
-      if (!force && !wake && last?.renewalFailures && now - last.at < last.delay) return false
-      renewals.push(id)
-      return true
+      const wanted = !preferences.quietProviders?.includes(id) || (left > 0 && left < 86400000)
+      const waited = wake || !last?.renewalFailures || now - last.renewedAt >= (last.renewalFailures === 1 ? maxAge : 3600000)
+      const renew = enabled && (force || (wanted && waited))
+      if (renew) renewals.push(id)
+      if (renew || force) return true
+      // Otherwise keep rereading as usual: the user's own app may have renewed the login.
     }
     const dueForReset = resetDue(records[id], last, now)
     if (!bypassFloor && !dueForReset && last && now - last.at < (force ? floorMs : last.delay)) return false
@@ -86,14 +87,8 @@ function finished(history, agents, before, after, now, renewals = []) {
   for (const id of agents) {
     const record = after[id] || {}
     const unchanged = record.limitsFetchedAt === before[id].limitsFetchedAt && !freshWithin(record, now, collectorReuseMs)
-    const failed = overdue(record, now) || record.limitsStale || unchanged
+    const failed = overdue(record, now) || record.limitsStale || record.paused || unchanged
     const prev = history[id]
-    if (renewals.includes(id) && !record.reauth && (record.paused || failed || record.stale || record.error)) {
-      const failures = (prev?.renewalFailures || 0) + 1
-      next[id] = { at: now, failed: true, failures, renewalFailures: failures,
-        fetchedAt: record.limitsFetchedAt, delay: failures === 1 ? maxAge : 3600000 }
-      continue
-    }
     const prevFailures = prev?.failed ? (prev.failures ?? 1) : 0
     const failures = failed ? prevFailures + 1 : 0
     const delay = !failed ? maxAge : failures === 1 ? maxAge : Math.min(900000, (prev ? prev.delay : maxAge) * 2)
@@ -103,6 +98,10 @@ function finished(history, agents, before, after, now, renewals = []) {
     const resetAttempts = trackedReset ? (prev?.resetExpiredAt === trackedReset ? (prev.resetAttempts || 0) + 1 : 1) : 0
     next[id] = { at: now, failed: !!failed, failures, fetchedAt: record.limitsFetchedAt, delay,
       resetExpiredAt: trackedReset, resetAttempts }
+    if (renewals.includes(id) && !record.reauth && (failed || record.stale || record.error))
+      Object.assign(next[id], { failed: true, renewalFailures: (prev?.renewalFailures || 0) + 1, renewedAt: now })
+    else if (record.paused && prev?.renewalFailures && !(record.limitsFetchedAt > prev.fetchedAt))
+      Object.assign(next[id], { renewalFailures: prev.renewalFailures, renewedAt: prev.renewedAt })
   }
   return next
 }
@@ -147,6 +146,8 @@ function release(state, started, before, after, now) {
 }
 
 // Only fixed commands enter the script. Collector arguments stay separate, even on failure.
+// A hung app holds the one refresh lock for up to a minute, so other providers wait that long.
+// Without the key variables Claude renews the saved login instead of billing an API key.
 const renewCommands = {
   claude: 'claude -p "Reply with OK" --model haiku --output-format json --no-session-persistence --safe-mode --strict-mcp-config --tools ""',
   grok: 'grok models'
@@ -154,6 +155,6 @@ const renewCommands = {
 
 function processCommand(update, renewals) {
   if (!renewals.length) return update
-  const script = renewals.map(id => '(cd / && timeout -k 2 60 ' + renewCommands[id] + ') </dev/null >/dev/null 2>&1').join('\n')
+  const script = renewals.map(id => '(cd / && unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN && timeout -k 2 60 ' + renewCommands[id] + ') </dev/null >/dev/null 2>&1').join('\n')
   return ['/bin/sh', '-c', script + '\nexec "$@"', 'renew'].concat(update)
 }

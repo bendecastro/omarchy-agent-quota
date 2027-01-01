@@ -47,8 +47,9 @@ renew-grok   = off
 
 On and Auto try on the next poll. Quiet only tries with less than 24 hours left
 before the last known weekly reset. Refresh tries immediately, even on Quiet.
-Off providers never renew. With renewal disabled, Refresh only asks Omarchy for
-limits. Auto stays hidden; Overview tells you which app to start.
+Off providers never renew. With renewal disabled, Auto stays hidden and Overview
+tells you which app to start. Agent Quota keeps asking Omarchy for limits at least
+every 15 minutes, which uses no quota, so it notices when you start the app yourself.
 
 While waiting, On and Auto keep the last fresh look for up to 30 minutes from
 fetch with a monitored session window, otherwise an hour. Auto then hides.

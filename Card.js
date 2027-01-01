@@ -87,7 +87,8 @@ function present(snapshot, options) {
   function blocker() {
     if (snapshot.paused) {
       const app = snapshot.provider === 'claude' ? 'Claude Code' : 'Grok'
-      return (snapshot.renewalFailed ? t('why.renewFailed', 'Login renewal failed. Start %1.')
+      if (snapshot.renewal === 'due') return t('why.renewing', 'Renewing login')
+      return (snapshot.renewal === 'failed' ? t('why.renewFailed', 'Login renewal failed. Start %1.')
         : t('why.paused', 'Start %1 to refresh')).replace('%1', app)
     }
     if (!degraded) return ''
@@ -268,7 +269,7 @@ function updateLine(snapshot, feedback, provider, options) {
   const age = updateAge(snapshot?.limitsFetchedAt, now)
   const fetchedAt = Number(snapshot?.limitsFetchedAt)
   const isOld = Number.isFinite(fetchedAt) && fetchedAt > 0 && (now - fetchedAt) >= 15 * 60000
-  const blockerShowsAge = !!(snapshot && snapshot.stale === true
+  const blockerShowsAge = !!(snapshot && snapshot.stale === true && !snapshot.paused
     && Array.isArray(snapshot.windows) && snapshot.windows.length > 0 && age !== '')
   const shouldShow = status !== '' || (!blockerShowsAge && (snapshot?.stale === true || snapshot?.failed === true || isOld))
   let text = ''

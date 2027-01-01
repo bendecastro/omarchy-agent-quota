@@ -695,10 +695,13 @@ test('Drain follows banked resets, with the same mark and just the reset detail 
 })
 
 test('paused cards explain how to restore limits in hover and Overview', () => {
-  for (const overview of [true, false]) for (const renewalFailed of [true, false])
+  for (const overview of [true, false]) for (const renewal of ['failed', 'due', ''])
     for (const [provider, name] of [['claude', 'Claude Code'], ['grok', 'Grok']]) {
-      const snap = { provider, paused: true, stale: true, renewalFailed }
-      assert.equal(card.present(snap, { overview, t }).summaryText,
-        renewalFailed ? `Login renewal failed. Start ${name}.` : `Start ${name} to refresh`)
+      const snap = { provider, paused: true, stale: true, renewal, windows: [{ kind: 'weekly', left: 50, label: 'Weekly' }] }
+      const line = card.updateLine({ ...snap, limitsFetchedAt: 1 }, {}, provider,
+        { now: 5400001, t, agentId: usage.agentId, updateAge: usage.updateAge, hasStrings: true })
+      assert.ok(line.visible && line.text, 'old numbers show their age')
+      assert.equal(card.present(snap, { overview, t, paceLabel: pace.label }).summaryText,
+        { failed: `Login renewal failed. Start ${name}.`, due: 'Renewing login' }[renewal] || `Start ${name} to refresh`)
     }
 })

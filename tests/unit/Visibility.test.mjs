@@ -836,6 +836,7 @@ test('Auto holds a fresh look until stale or two renewal failures; disabled alwa
         { ...settings, renewClaude }, state, now + age)
       assert.equal(result.shownOnBar, renewClaude && (age < 3600000 || renewalFailures >= 2))
       assert.equal(result.pillLayout.question, renewClaude && renewalFailures >= 2)
+      assert.equal(result.renewal, !renewClaude ? '' : renewalFailures >= 2 ? 'failed' : 'due')
     }
 })
 

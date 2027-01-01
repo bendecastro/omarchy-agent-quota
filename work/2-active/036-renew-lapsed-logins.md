@@ -13,6 +13,7 @@ Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before it lands; the owner looks at the live bar before a push
+Rounds: 1 blocking reviews, 0 replans
 
 ## Requirements
 
@@ -44,9 +45,12 @@ Plan review: none: cheap to undo, and every diff is reviewed before it lands; th
 | paused | on | 0 | last fresh look, or hidden when too old | renew on the next poll |
 | paused | on | 1 | same | renew after 5 minutes |
 | paused | on | 2 or more | `?` with the reason | renew hourly |
-| paused | off | any | hidden | nothing; Refresh only rereads |
+| paused | off | any | hidden | never renew; reread the limits as below |
+| paused | on, Quiet, over 24 hours before the weekly reset | any | hidden | no renewal until Refresh or the last day; reread as below |
 | signed out | any | any | as today | sign in again |
 | fresh | any | reset to 0 | as today | nothing |
+
+While a login is paused the limits are still reread on the ordinary schedule (at least every 15 minutes), because the user's own app may have renewed it. A reread never starts the app, and never resets or postpones the next renewal.
 
 ## Steps
 
