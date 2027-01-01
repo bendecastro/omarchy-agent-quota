@@ -53,7 +53,7 @@ A live drain still shows its flame in every row. Setup and sign-in stay as they 
 - [x] Refresh feedback only for requested refreshes (b), including a click during a background check and three bars sharing one refresh.
 - [x] Panel: cursor (d), `mixed` (i), row order (j), tooltips (m), with `tests/qml` cases for the first arrow, a vanished setup button, and layout shifting under a resting pointer.
 - [x] Hover card columns (h) and shortcut line (l); light-theme colours (k) checked by a test over every installed light theme, and dark themes proven unchanged.
-- [ ] Docs in the same commits: `docs/design/controls.md`, `docs/design/theme.md`, `docs/settings.md`, `docs/glossary.md`, a dated amendment to ADR 0002 for a; pictures from `scripts/panel-look` (dark and Catppuccin Latte) and `scripts/hover-look` looked at.
+- [x] Docs in the same commits: `docs/design/controls.md`, `docs/design/theme.md`, `docs/settings.md`, `docs/glossary.md`, a dated amendment to ADR 0002 for a; pictures from `scripts/panel-look` (dark and Catppuccin Latte) and `scripts/hover-look` looked at.
 
 ## Outcome
 

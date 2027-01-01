@@ -51,8 +51,9 @@ Off providers never renew. With renewal disabled, Auto stays hidden and Overview
 tells you which app to start. Agent Quota keeps asking Omarchy for limits at least
 every 15 minutes, which uses no quota, so it notices when you start the app yourself.
 
-While waiting, On and Auto keep the last fresh look for up to 30 minutes from
+While waiting for renewal, On and Auto keep the last fresh quota reading for up to 30 minutes from
 fetch with a monitored session window, otherwise an hour. Auto then hides. On shows `?` without a recent fresh reading, even with renewal disabled.
+Setup and Idle do not count as quota readings.
 After two failed attempts, On and Auto show `?`. Hover or open Overview to see
 which app to start. The first retry is after five minutes, then hourly. Waking
 the shell skips the retry delay.

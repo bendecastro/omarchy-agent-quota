@@ -164,7 +164,8 @@ function publish(provider, reading, settings, state, now) {
     const enabled = provider === 'claude' ? settings.renewClaude !== false : settings.renewGrok !== false
     const renewalFailed = enabled && last?.renewalFailures >= 2 && !(reading.limitsFetchedAt > last.fetchedAt)
     const age = now - cachedFresh?.limitsFetchedAt
-    const hold = (enabled || !autoMode) && !quiet && !renewalFailed && age >= 0 && age < staleLimit(cachedFresh, settings)
+    const hold = (enabled || !autoMode) && !quiet && !renewalFailed && cachedFresh?.windows.length > 0
+      && age >= 0 && age < staleLimit(cachedFresh, settings)
     const paused = Object.assign({}, reading, { stale: true })
     const pillLayout = layout(hold ? cachedFresh : paused, layoutSettings, now)
     if (!hold) {

@@ -884,3 +884,17 @@ test('Quiet compares duration and occurrence despite insertion and ignores older
     assert.equal(state.memory.lastDrop.claude, now + 3, reason)
   }
 })
+
+test('paused login without a quota reading never borrows a setup or idle look, even during a drain', () => {
+  for (const prior of ['setup', 'idle']) for (const mode of ['on', 'auto', 'quiet'])
+  for (const renewClaude of [false, true]) for (const renewalFailures of [0, 1, 2]) for (const drain of [false, true]) {
+    const prefs = { autoMode: mode === 'auto', quietProviders: mode === 'quiet' ? ['claude'] : [], renewClaude }
+    const state = { memory: {}, refreshHistory: { claude: { renewalFailures } }, drains: drain ? { claude: { until: now + 1 } } : {} }
+    Visibility.publish('claude', { [prior]: true, windows: [], limitsFetchedAt: now }, prefs, state, now)
+    const paused = Visibility.publish('claude', { paused: true, windows: [] }, prefs, state, now)
+    const question = mode === 'on' || (mode === 'auto' && renewClaude && renewalFailures === 2)
+    assert.equal(paused.pillLayout.question, question, `${prior} ${mode}`)
+    assert.equal(paused.shownOnBar, question || drain)
+    assert.equal(!!paused.drain, drain)
+  }
+})
