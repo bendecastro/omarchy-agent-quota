@@ -255,11 +255,11 @@ SettingsPopup {
   // A clear bar draws light text over a dark wallpaper, whatever the theme's bar background.
   function testPillSurface() {
     const background = Commons.Color.bar.background
-    Commons.Color.bar.background = "#eff1f5"
-    for (const [foreground, light] of [["#eeeeee", false], ["#222222", true]]) {
+    Commons.Color.bar.background = "white"
+    for (const [foreground, light] of [["white", false], ["black", true]]) {
       pill.bar = { foreground }
-      const warning = Pace.color("warning", { warning: "#df8e1d" }, "", null, pill.pillSurface)
-      if ((warning !== "#df8e1d") !== light) throw new Error("warning on " + foreground + " text became " + warning)
+      const warning = Pace.color("warning", Commons.Color, "", null, pill.pillSurface)
+      if ((warning !== Commons.Color.warning) !== light) throw new Error("warning on " + foreground + " text became " + warning)
     }
     pill.bar = null
     Commons.Color.bar.background = background
