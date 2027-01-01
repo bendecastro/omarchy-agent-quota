@@ -22,7 +22,7 @@ test('Card.js exports only iconPath, iconSize, setupAction, drainBadge, present,
 })
 
 test('empty cards use the final nonblank tooltip line or the empty message', () => {
-  const opts = { isAuto: false, overview: false, age: '', t, paceLabel: pace.label }
+  const opts = { providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label }
   for (const tail of ['', ' ', '\n', '\n \n\t']) {
     assert.equal(card.present({ tooltip: `Provider\n  Setup needed${tail}` }, opts).summaryText, 'Setup needed')
     assert.equal(card.present({ tooltip: tail }, opts).summaryText, 'No quota data yet. Run the agent or refresh to start tracking.')
@@ -31,7 +31,7 @@ test('empty cards use the final nonblank tooltip line or the empty message', () 
 })
 
 test('each window uses only its own pace, even when one or both are missing', () => {
-  const opts = { isAuto: false, overview: false, age: '', t, paceLabel: pace.label }
+  const opts = { providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label }
   for (const sessionPace of [null, { balanceStep: -1, color: 'warning' }]) {
     for (const weeklyPace of [null, { balanceStep: 2, color: 'surplus' }]) {
       const snap = {
@@ -55,7 +55,7 @@ test('card logos fit the provider header at their optical sizes', () => {
 })
 
 const fableWeek = { kind: 'weekly', index: 0, label: 'Weekly', left: 60, color: '', resetText: '6d17h', resetAtText: 'Tue, 29 Dec, 03:00', pace: { balanceStep: 1, color: '' } }
-const presentRows = (snap, overview) => card.present(snap, { isAuto: false, overview, age: '', t, paceLabel: pace.label }).rows
+const presentRows = (snap, overview) => card.present(snap, { providerMode: 'on', overview, age: '', t, paceLabel: pace.label }).rows
 
 test('Fable sits under Weekly with its percentage only, sharing the weekly reset line', () => {
   const fable = { label: 'Fable', left: 74, color: '', resetText: '6d17h', resetAtText: 'Tue, 29 Dec, 03:00' }
@@ -90,11 +90,11 @@ test('Fable sits under Weekly with its percentage only, sharing the weekly reset
 
   // The Weekly driver's emphasis stays on Weekly.
   const driven = { windows: [{ ...fableWeek, left: 0, color: 'urgent' }], fable, pillLayout: { shown: true, reason: 'cooked', driver: { kind: 'weekly', index: 0 } } }
-  const drivenOverview = card.present(driven, { isAuto: true, overview: true, age: '', t, paceLabel: pace.label }).rows
+  const drivenOverview = card.present(driven, { providerMode: 'auto', overview: true, age: '', t, paceLabel: pace.label }).rows
   assert.equal(drivenOverview[0].labelBold, true)
   assert.equal(drivenOverview[1].labelBold, false)
   assert.equal(drivenOverview[1].labelOpacity, 0.72)
-  const drivenHover = card.present(driven, { isAuto: true, overview: false, age: '', t, paceLabel: pace.label }).rows
+  const drivenHover = card.present(driven, { providerMode: 'auto', overview: false, age: '', t, paceLabel: pace.label }).rows
   assert.equal(drivenHover[1].labelBold, false)
 })
 
@@ -139,17 +139,17 @@ test('healthy windows omit pace-advice lines while stale readings explain refres
   const win = { label: 'Weekly', kind: 'weekly', index: 0, left: 37, resetAtText: '15:55' }
   for (const reason of ['', 'severe', 'mild', 'cooked', 'hoarding', 'nudge']) {
     const snap = { windows: [win], pillLayout: { reason, driver: win } }
-    assert.equal(card.present(snap, { isAuto: true, overview: false, age: '42m', t, paceLabel: pace.label }).summaryText, '')
+    assert.equal(card.present(snap, { providerMode: 'auto', overview: false, age: '42m', t, paceLabel: pace.label }).summaryText, '')
   }
   const staleSnap = { windows: [win], stale: true, pillLayout: { reason: 'stale', driver: win } }
   assert.equal(
-    card.present(staleSnap, { isAuto: true, overview: false, age: '42m', t, paceLabel: pace.label }).summaryText,
+    card.present(staleSnap, { providerMode: 'auto', overview: false, age: '42m', t, paceLabel: pace.label }).summaryText,
     'Weekly: No fresh reading for 42m. Last known: 37% left. Refresh to update.',
   )
 })
 
 test('failed and stale summaries prefer collector advice over retry fallback', () => {
-  const opts = { isAuto: false, overview: false, age: '', t, paceLabel: pace.label }
+  const opts = { providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label }
   assert.equal(card.present({ failed: true }, opts).summaryText, 'Could not read usage. Refresh to retry.')
   assert.equal(card.present({ stale: true }, opts).summaryText, 'Refresh to update.')
   assert.equal(card.present({ failed: true, authHelpText: 'Open the provider app.' }, opts).summaryText, 'Open the provider app.')
@@ -159,12 +159,12 @@ test('failed and stale summaries prefer collector advice over retry fallback', (
 test('failed refresh explains retry once for the first last-known window', () => {
   const windows = [{ label: '5-hour', kind: 'session', index: 0, left: 50 }, { label: 'Weekly', kind: 'weekly', index: 0, left: 50 }]
   const snap = { failed: true, windows }
-  const view = card.present(snap, { isAuto: false, overview: false, age: '5m', t, paceLabel: pace.label })
+  const view = card.present(snap, { providerMode: 'on', overview: false, age: '5m', t, paceLabel: pace.label })
   assert.equal(view.summaryText, '5-hour: Could not read usage. Refresh to retry.')
 })
 
 test('record errors retain the diagnostic rather than offering retry', () => {
-  const opts = { isAuto: false, overview: false, age: '', t, paceLabel: pace.label }
+  const opts = { providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label }
   for (const tooltip of ['Invalid usage record', 'Unsupported usage record']) {
     assert.equal(card.present({ error: true, tooltip }, opts).summaryText, tooltip)
   }
@@ -181,7 +181,7 @@ test('stale and failed windows prefer collector advice, keeping the last reading
           ? (authHelpText ? 'Could not read usage. ' + authHelpText : 'Could not read usage. Refresh to retry.')
           : (age ? dated : '') + (authHelpText || 'Refresh to update.')
         assert.equal(
-          card.present(snap, { isAuto: false, overview: false, age, t, paceLabel: pace.label }).summaryText,
+          card.present(snap, { providerMode: 'on', overview: false, age, t, paceLabel: pace.label }).summaryText,
           'Weekly: ' + expected,
         )
       }
@@ -193,7 +193,7 @@ test('summaryText returns empty for healthy readings with windows, primaryWindow
   const win = { label: 'Weekly', kind: 'weekly', index: 0, left: 37 }
   const session = { label: '5-hour', kind: 'session', index: 0, left: 83 }
   const cookedWeek = { label: 'Weekly', kind: 'weekly', index: 0, left: 0 }
-  const summary = (snap, age = '3m') => card.present(snap, { isAuto: false, overview: false, age, t, paceLabel: pace.label }).summaryText
+  const summary = (snap, age = '3m') => card.present(snap, { providerMode: 'on', overview: false, age, t, paceLabel: pace.label }).summaryText
   assert.equal(summary({ windows: [win] }, '3m'), '')
   assert.equal(summary({ windows: [win], stale: true }, '42m'),
     'Weekly: No fresh reading for 42m. Last known: 37% left. Refresh to update.')
@@ -220,7 +220,7 @@ test('Card.present marks only the Auto window whose reason made the pill appear 
     for (const isAuto of [true, false]) {
       for (const shown of [true, false]) {
         const snap = { windows: windowList, pillLayout: { reason, driver, shown } }
-        const view = card.present(snap, { isAuto, overview: false, age: '', t, paceLabel: pace.label })
+        const view = card.present(snap, { providerMode: isAuto ? 'auto' : 'on', overview: false, age: '', t, paceLabel: pace.label })
         for (let i = 0; i < windowList.length; i++) {
           const expected = driverReasons.includes(reason) && isAuto && shown && windowList[i].matches
           assert.equal(view.windows[i].driver, expected, JSON.stringify({ reason, isAuto, shown, win: windowList[i] }))
@@ -229,7 +229,7 @@ test('Card.present marks only the Auto window whose reason made the pill appear 
     }
   }
   const nullDriverSnap = { windows: windowList, pillLayout: { reason: 'cooked', driver: null, shown: true } }
-  assert.equal(card.present(nullDriverSnap, { isAuto: true, overview: false, age: '', t, paceLabel: pace.label }).windows[0].driver, false)
+  assert.equal(card.present(nullDriverSnap, { providerMode: 'auto', overview: false, age: '', t, paceLabel: pace.label }).windows[0].driver, false)
 })
 
 test('Card.present marks only non-stale, non-failed windows flagged blockedByWeekly as blocked', () => {
@@ -238,7 +238,7 @@ test('Card.present marks only non-stale, non-failed windows flagged blockedByWee
       const win = blockedByWeekly === undefined ? { label: '5-hour', left: 50 } : { label: '5-hour', left: 50, blockedByWeekly }
       const snap = { ...snapFlags, windows: [win] }
       const expected = !!(!snapFlags.stale && !snapFlags.failed && blockedByWeekly)
-      const view = card.present(snap, { isAuto: false, overview: false, age: '', t, paceLabel: pace.label })
+      const view = card.present(snap, { providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label })
       assert.equal(view.windows[0].blocked, expected, JSON.stringify({ snapFlags, win }))
     }
   }
@@ -248,7 +248,7 @@ test('Card.present marks calmPercent only for fresh, non-driver, plain-colour ca
   const fresh = { stale: false, failed: false }
   const baseWin = { kind: 'weekly', index: 0, label: 'Weekly', left: 73, color: '', nudge: false, blockedByWeekly: false, pace: { balanceStep: 0 } }
   const calm = (snap, win, isAuto = true) =>
-    card.present({ ...snap, windows: [win] }, { isAuto, overview: true, age: '', t, paceLabel: pace.label }).windows[0].calmPercent
+    card.present({ ...snap, windows: [win] }, { providerMode: isAuto ? 'auto' : 'on', overview: true, age: '', t, paceLabel: pace.label }).windows[0].calmPercent
 
   // Calm cases: On pace (0), Slacking (1), Grounded (blockedByWeekly), or pace: null.
   assert.equal(calm(fresh, { ...baseWin, pace: { balanceStep: 0 } }, true), true)
@@ -282,7 +282,7 @@ test('setupAction distinguishes lapsed sign-in from first-time setup', () => {
 })
 
 test('Card.present hides windows and extraLines on error snapshots including scoped-only errors', () => {
-  const baseOpts = { isAuto: false, age: '', t, paceLabel: pace.label }
+  const baseOpts = { providerMode: 'on', age: '', t, paceLabel: pace.label }
   const scopedOnly = {
     error: true,
     tooltip: 'Invalid usage record',
@@ -313,7 +313,7 @@ test('Card.present maps structured extraLines with urgency and degradation opaci
     { text: 'Spark Weekly — 65% left, resets in 3d12h', exhausted: false },
   ]
   const healthy = card.present({ stale: false, failed: false, error: false, windows: [], extraLines }, {
-    isAuto: false, overview: false, age: '', t, paceLabel: pace.label,
+    providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label,
   })
   assert.deepEqual(
     healthy.extraLines.map(l => ({ ...l })),
@@ -324,7 +324,7 @@ test('Card.present maps structured extraLines with urgency and degradation opaci
   )
   for (const flags of [{ stale: true, failed: false }, { stale: false, failed: true }]) {
     const degraded = card.present({ ...flags, error: false, windows: [], extraLines }, {
-      isAuto: false, overview: true, age: '20m', t, paceLabel: pace.label,
+      providerMode: 'on', overview: true, age: '20m', t, paceLabel: pace.label,
     })
     assert.equal(degraded.degraded, true)
     assert.deepEqual(
@@ -353,7 +353,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
     resetCredits: { count: 2, expiryText: '3d', expiryColor: 'warning' },
   }
 
-  const hoverBlocked = card.present(blockedSnap, { isAuto: true, overview: false, age: '', t, paceLabel: pace.label })
+  const hoverBlocked = card.present(blockedSnap, { providerMode: 'auto', overview: false, age: '', t, paceLabel: pace.label })
   assert.equal(hoverBlocked.degraded, false)
   assert.equal(hoverBlocked.summaryText, '')
   assert.deepEqual([hoverBlocked.rows[2].leftIcon, hoverBlocked.rows[2].leftText], ['\u{F1679}', '2'])
@@ -376,7 +376,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   assert.equal(hoverBlocked.windows[1].dimmed, false)
   assert.equal(hoverBlocked.windows[1].resetOpacity, 0.65)
 
-  const overBlocked = card.present(blockedSnap, { isAuto: true, overview: true, age: '', t, paceLabel: pace.label })
+  const overBlocked = card.present(blockedSnap, { providerMode: 'auto', overview: true, age: '', t, paceLabel: pace.label })
   assert.equal(overBlocked.windows[0].paceLabel, 'Grounded')
   assert.equal(overBlocked.windows[0].blocked, true)
   assert.equal(overBlocked.windows[0].dimmed, true)
@@ -405,7 +405,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
     ],
     pillLayout: { shown: true, reason: 'mild', driver: { kind: 'session', index: 0 } },
   }
-  const hoverDriver = card.present(driverSnap, { isAuto: true, overview: false, age: '', t, paceLabel: pace.label })
+  const hoverDriver = card.present(driverSnap, { providerMode: 'auto', overview: false, age: '', t, paceLabel: pace.label })
   assert.equal(hoverDriver.windows[0].labelBold, true)
   assert.equal(hoverDriver.windows[0].labelOpacity, 1.0)
   assert.equal(hoverDriver.windows[1].labelBold, false)
@@ -415,7 +415,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   assert.equal(hoverDriver.windows[1].paceGaugeOpacity, 1.0)
   assert.equal(hoverDriver.windows[1].paceLabelOpacity, 1.0)
 
-  const overDriver = card.present(driverSnap, { isAuto: true, overview: true, age: '', t, paceLabel: pace.label })
+  const overDriver = card.present(driverSnap, { providerMode: 'auto', overview: true, age: '', t, paceLabel: pace.label })
   assert.equal(overDriver.windows[1].calmPercent, true)
   assert.equal(overDriver.windows[1].labelOpacity, 0.72)
   assert.equal(overDriver.windows[1].labelBold, false)
@@ -425,7 +425,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   assert.equal(overDriver.windows[1].paceLabelOpacity, 0.72)
 
   // With no driver, Hover keeps all non-blocked labels bold at 1.0.
-  const hoverPinned = card.present(driverSnap, { isAuto: false, overview: false, age: '', t, paceLabel: pace.label })
+  const hoverPinned = card.present(driverSnap, { providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label })
   assert.equal(hoverPinned.windows[0].labelBold, true)
   assert.equal(hoverPinned.windows[1].labelBold, true)
   assert.equal(hoverPinned.windows[1].labelOpacity, 1.0)
@@ -438,7 +438,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
       { kind: 'weekly', index: 0, label: 'Weekly', left: 0, color: 'urgent', resetText: '1d', resetAtText: 'Fri, 12:00', pace: null },
     ],
   }
-  const hoverStale = card.present(staleCooked, { isAuto: false, overview: false, age: '42m', t, paceLabel: pace.label })
+  const hoverStale = card.present(staleCooked, { providerMode: 'on', overview: false, age: '42m', t, paceLabel: pace.label })
   assert.equal(hoverStale.degraded, true)
   assert.equal(hoverStale.summaryText, 'Weekly: No fresh reading for 42m. Last known: 0% left. Refresh to update.')
   assert.equal(hoverStale.windows[0].paceLabelVisible, false)
@@ -446,7 +446,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   assert.equal(hoverStale.windows[1].paceColorRole, 'urgent')
   assert.equal(hoverStale.windows[1].dimmed, true)
 
-  const overStale = card.present(staleCooked, { isAuto: false, overview: true, age: '42m', t, paceLabel: pace.label })
+  const overStale = card.present(staleCooked, { providerMode: 'on', overview: true, age: '42m', t, paceLabel: pace.label })
   assert.equal(overStale.windows[0].paceLabelVisible, true)
   assert.equal(overStale.windows[0].labelOpacity, 1.0)
   assert.equal(overStale.windows[0].resetOpacity, 0.85)
@@ -461,25 +461,25 @@ test('Card.present suppresses setup/reauth prose only on fresh Overview cards', 
     { setup: true, reauth: true, tooltip: "Grok's saved sign-in expired." },
   ]) {
     const freshHover = card.present({ ...flags, stale: false, failed: false, error: false, windows: [] }, {
-      isAuto: false, overview: false, age: '', t, paceLabel: pace.label,
+      providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label,
     })
     assert.equal(freshHover.summaryText, flags.tooltip)
     assert.equal(freshHover.setupAction, flags.reauth ? 'reauth' : 'setup')
 
     const freshOver = card.present({ ...flags, stale: false, failed: false, error: false, windows: [] }, {
-      isAuto: false, overview: true, age: '', t, paceLabel: pace.label,
+      providerMode: 'on', overview: true, age: '', t, paceLabel: pace.label,
     })
     assert.equal(freshOver.summaryText, '')
     assert.equal(freshOver.setupAction, flags.reauth ? 'reauth' : 'setup')
 
     const degradedOver = card.present({ ...flags, stale: true, failed: false, error: false, windows: [], authHelpText: 'expired' }, {
-      isAuto: false, overview: true, age: '2m', t, paceLabel: pace.label,
+      providerMode: 'on', overview: true, age: '2m', t, paceLabel: pace.label,
     })
     assert.equal(degradedOver.summaryText, 'expired')
   }
 
   const noCredits = card.present({ windows: [], resetCredits: null }, {
-    isAuto: false, overview: false, age: '', t, paceLabel: pace.label,
+    providerMode: 'on', overview: false, age: '', t, paceLabel: pace.label,
   })
   assert.equal(noCredits.rows.length, noCredits.windows.length)
 })
@@ -505,7 +505,7 @@ test('Card.present enforces surface and degradation invariants across state matr
       extraLines: [{ text: 'Sub — 0% left', exhausted: true }],
       pillLayout: { shown: true, reason: win.left === 0 ? 'cooked' : '', driver: win },
     }
-    const view = card.present(snap, { isAuto, overview, age: '10m', t, paceLabel: pace.label })
+    const view = card.present(snap, { providerMode: isAuto ? 'auto' : 'on', overview, age: '10m', t, paceLabel: pace.label })
     if (health.error) {
       assert.equal(view.windows.length, 0)
       assert.equal(view.extraLines.length, 0)
@@ -535,7 +535,7 @@ test('Card.present and Pace.label resolve balance steps, Cooked, Grounded, non-s
       stale: false, failed: false, error: false,
       windows: [{ kind: 'weekly', index: 0, label: 'Weekly', left, color: '', resetText: '3d', resetAtText: 'Mon, 12:00', pace: winPace, blockedByWeekly }],
     }
-    return card.present(snap, { isAuto: false, overview, age: '', t: translate, paceLabel: pace.label }).windows[0].paceLabel
+    return card.present(snap, { providerMode: 'on', overview, age: '', t: translate, paceLabel: pace.label }).windows[0].paceLabel
   }
 
   for (const overview of [false, true]) {

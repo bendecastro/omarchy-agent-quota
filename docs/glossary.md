@@ -20,7 +20,8 @@ detail. Use these terms in code, issues and docs.
 - **Projected run-out**: the share of remaining time expected to pass without quota at the estimated rate.
 - **Surplus**: positive pace, quota that will go to waste unless spent before reset; for weekly windows see Slacking and Hoarding, for sub-day windows large at +20 points.
 - **Nudge**: a 5-hour surplus shown in the window's last hour, only when the week is behind (Slacking or Hoarding).
-- **On / Auto / Off**: the mode of a provider or a detail; Auto shows it only when action is due.
+- **On / Auto / Quiet / Off**: provider modes. Auto shows a provider when action is due. Details offer On, Auto and Off only.
+- **Quiet**: a provider mode that shows only severe deficits after recent use, last-day weekly Hoarding and live drains.
 - **Details**: the inline percentages and reset countdowns, controlled separately from provider visibility.
 - **Setup**: a provider with no cached data yet; not necessarily a missing login.
 - **Stale**: a reading too old to trust, flagged stale by Omarchy or past a monitored window’s reset. On Auto it shows a question mark, except during the 90-second post-reset grace while the immediate post-reset refresh runs, or a calm stale reading: no window at 0% left, the last fresh reading needed no pill, fewer than two consecutive failed refreshes, and age under an hour (or under the 30m/60m staleness limit after one failed refresh).
@@ -28,5 +29,5 @@ detail. Use these terms in code, issues and docs.
 - **Idle**: an active subscription with no usage recorded in the window.
 - **Banked reset credits**: saved quota resets a provider reports, shown as a count with the soonest expiry. *Banked resets* (full and free kinds) restore the main windows; *Fable resets* restore only the Fable week and appear only on the cards. A reset lasts about 30 days; its expiry is `warning` under 6 days and `urgent` under 3.
 - **Fable**: Claude's separate weekly limit for the Fable model. Shown on the cards under Weekly as a percentage only; it never has pace and never affects the bar or Auto.
-- **Overview**: the click popup listing every provider, including hidden Auto providers.
+- **Overview**: the click popup listing every provider, including hidden Auto and Quiet providers.
 - **Hover card**: the details card shown while hovering a pill.

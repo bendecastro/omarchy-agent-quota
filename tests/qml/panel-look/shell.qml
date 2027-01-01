@@ -60,6 +60,7 @@ SettingsPopup {
       provider,
       snap,
       {
+        quietProviders: opts.quiet ? [provider] : [],
         autoMode: !!opts.autoMode,
         sessionMode: "full",
         numberMode: "auto",
@@ -83,10 +84,7 @@ SettingsPopup {
     }
     if (name === "overview" || name === "overview-drain" || name === "overview-focus") {
       activeTab = "overview"
-      preferences = Settings.read({
-        providers: ["codex", "claude", "gemini"],
-        autoProviders: ["codex", "gemini"]
-      })
+      preferences = Settings.parse("codex=auto\nclaude=on\ngemini=quiet\ngrok=off\nmuse=off").preferences
       providerSnapshots = {
         codex: makeSnap("codex", {
           drain: name === "overview-drain" ? "running" : "",
@@ -102,7 +100,7 @@ SettingsPopup {
           weeklyUsed: 0.12, weeklyMinutes: 5 * 1440
         }),
         gemini: makeSnap("gemini", {
-          autoMode: true, plan: "Pro", ageMinutes: 4,
+          quiet: true, plan: "Pro", ageMinutes: 4,
           sessionUsed: 0.85, sessionMinutes: 45,
           weeklyUsed: 0.62, weeklyMinutes: 2 * 1440
         })
@@ -230,14 +228,11 @@ SettingsPopup {
       panel.resetCursor()
     } else if (name === "settings" || name === "settings-focus") {
       activeTab = "settings"
-      preferences = Settings.read({
-        providers: ["codex", "claude", "gemini"],
-        autoProviders: ["codex", "gemini"]
-      })
+      preferences = Settings.parse("codex=auto\nclaude=on\ngemini=quiet\ngrok=off\nmuse=off").preferences
       providerSnapshots = ({})
       settingsIssue = name === "settings-focus" ? Settings.parse("\n".repeat(8) + "grok = quite").issue : null
       if (name === "settings-focus") {
-        panel.navigate({ row: "codex", action: "auto" })
+        panel.navigate({ row: "codex", action: "quiet" })
       } else {
         panel.resetCursor()
       }

@@ -11,13 +11,24 @@ Put one provider per line, in bar order. For example:
 ```conf
 codex = on    # Always on the bar
 claude = auto # Show when there's something to act on
+muse = quiet  # Only urgent gauges and live drains
 grok = off    # Hide everywhere
 ```
 
 The provider keys are `claude`, `codex`, `gemini`, `grok` and `muse`.
 All default to Auto (`auto`). Omitted providers follow the listed ones in that
-order. The Settings panel also lets you choose On (`on`), Auto or Off (`off`)
+order. The Settings panel also lets you choose On (`on`), Auto, Quiet (`quiet`) or Off (`off`)
 and move enabled providers. See [when Auto appears](decisions/0002-auto-visibility.md).
+
+Idle providers stay hidden on Auto. On shows a dash instead.
+
+**Quiet** keeps refreshing and stays in Overview. The bar shows the logo and only the gauges due:
+
+- **Red:** a severe deficit or empty window, but only if a fresh reading fetched less than an hour ago showed a drop in quota left in any window of that provider. A reset doesn't count. After a shell restart, the bar waits for another drop. Turning the 5-hour window Off hides its gauge.
+- **Purple:** weekly Hoarding with less than 24 hours until reset, even without recent use.
+
+Stale or failed readings hide both gauges. A live drain still shows the logo and flame.
+Quiet never shows percentages, countdowns, reset badges, dashes or question marks on the bar.
 
 ## Display
 
@@ -59,6 +70,6 @@ An external tool can write `${XDG_STATE_HOME:-~/.local/state}/agent-quota/drains
 {"codex":{"state":"running","until":"2026-12-28T09:00:00.000Z","reset":"2026-12-28T00:00:00.000Z"}}
 ```
 
-`running` shows an orange flame, `offered` a dim outline. Both reveal Auto, never Off.
+`running` shows an orange flame, `offered` a dim outline. Both reveal Auto and Quiet, never Off.
 Use ISO timestamps with a time zone. `reset` is the expected reset or `null` if unknown.
 The entry disappears at `until`. Remove it sooner to clear the flame.

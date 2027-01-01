@@ -70,6 +70,8 @@ KeyboardPanel {
     { value: "auto", text: root.t("mode.auto", "Auto") },
     { value: "off", text: root.t("mode.off", "Off") }
   ]
+  readonly property var providerChoices: [modeChoices[0], modeChoices[1],
+    { value: "quiet", text: root.t("mode.quiet", "Quiet") }, modeChoices[2]]
   readonly property var sessionChoices: [
     { value: "full", text: root.t("session.full", "Full") },
     { value: "bar", text: root.t("session.bar", "Gauge") },
@@ -104,7 +106,7 @@ KeyboardPanel {
     property var choices: root.modeChoices
     required property var current
     signal chosen(var value)
-    spacing: Style.space(6)
+    spacing: Style.space(choices.length === 4 ? 4 : 6)
 
     Repeater {
       model: buttons.choices
@@ -120,7 +122,7 @@ KeyboardPanel {
         horizontalPadding: Style.space(6)
         verticalPadding: Style.space(4)
         // Reserve the same middle column for Auto and Gauge.
-        width: buttons.choices.length === 3 ? Style.space(index === 1 ? 68 : 38) : implicitWidth
+        width: Style.space(buttons.choices.length === 4 ? [32, 46, 54, 38][index] : index === 1 ? 68 : 38)
         onClicked: buttons.chosen(modelData.value)
       }
     }
@@ -189,7 +191,7 @@ KeyboardPanel {
   property var cursor: ({ row: "header", action: activeTab === "settings" ? "overview" : "settings", goal: null })
   readonly property var cursorRows: PanelCursor.layout({
     activeTab: inSignIn ? "signin" : activeTab,
-    shortcutAction, orderedProviders, enabledProviders, modeChoices,
+    shortcutAction, orderedProviders, enabledProviders, modeChoices: providerChoices,
     setupProviders: enabledProviders.filter(id => Card.setupAction(snapshotFor(id)) !== ""),
     signInActions: signInView.actions,
     settings: [{ row: "sessionMode", choices: sessionChoices }, { row: "detailMode", choices: modeChoices }]
@@ -635,7 +637,7 @@ KeyboardPanel {
           readonly property var card: {
             const s = root.strings
             return Card.present(overviewCard.snap, {
-              isAuto: Settings.providerMode(root.preferences, overviewCard.modelData) === "auto",
+              providerMode: Settings.providerMode(root.preferences, overviewCard.modelData),
               overview: true,
               age: overviewUpdate.age,
               t: (key, fallback) => s ? s.t(key) : fallback,
@@ -662,7 +664,7 @@ KeyboardPanel {
               anchors.verticalCenter: parent.verticalCenter
               provider: overviewCard.modelData
               snapshot: overviewCard.snap
-              isAuto: Settings.providerMode(root.preferences, overviewCard.modelData) === "auto"
+              providerMode: Settings.providerMode(root.preferences, overviewCard.modelData)
               overview: true
               translate: root.t
             }
@@ -968,6 +970,7 @@ KeyboardPanel {
                 ChoiceButtons {
                   cursorRow: providerRow.modelData
                   anchors.verticalCenter: parent.verticalCenter
+                  choices: root.providerChoices
                   current: providerRow.mode
                   onChosen: value => root.change("providerMode", { id: providerRow.modelData, mode: value })
                 }

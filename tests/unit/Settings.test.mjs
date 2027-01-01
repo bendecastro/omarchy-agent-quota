@@ -5,7 +5,7 @@ import vm from 'node:vm'
 
 const ids = ['claude', 'codex', 'gemini', 'grok', 'muse']
 const modes = ['auto', 'off', 'on']
-const defaults = { providers: ids, autoProviders: ids, numberMode: 'auto', countdownMode: 'auto',
+const defaults = { providers: ids, autoProviders: ids, quietProviders: [], numberMode: 'auto', countdownMode: 'auto',
   sessionMode: 'full', showResetCredits: true, fontSize: 11, horizontalMargin: 7.5 }
 const Settings = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Settings.js', import.meta.url), 'utf8'), Settings)
@@ -73,7 +73,7 @@ test('migration preserves every provider combination, ordering, gauge, sizes and
     assert.doesNotMatch(text, /showPace/)
     const { issue, preferences } = Settings.parse(text)
     assert.equal(issue, null)
-    assert.deepEqual(structuredClone(preferences), { providers, autoProviders, sessionMode: 'bar',
+    assert.deepEqual(structuredClone(preferences), { providers, autoProviders, quietProviders: [], sessionMode: 'bar',
       numberMode: 'on', countdownMode: 'off', fontSize: 13, horizontalMargin: 3.5, showResetCredits: false })
   }
   const legacy = { id: 'bc.agent-quota', providers: ['grok', 'codex'], showPace: false }
@@ -81,7 +81,7 @@ test('migration preserves every provider combination, ordering, gauge, sizes and
 })
 
 test('changing any provider edits only its last value, preserving every other byte', () => {
-  for (const id of ids) for (const from of ['auto', 'on', 'off']) for (const mode of ['auto', 'on', 'off']) {
+  for (const id of ids) for (const from of ['auto', 'on', 'quiet', 'off']) for (const mode of ['auto', 'on', 'quiet', 'off']) {
     for (const end of ['\n', '\r\n', '']) {
       const before = `# 🌙\r\n${id}=off\n\n unknown!\r\n ${id.toUpperCase()} \t= `
       const after = `  # spare${end}`
@@ -91,6 +91,7 @@ test('changing any provider edits only its last value, preserving every other by
       const prefs = Settings.parse(result).preferences
       assert.equal(prefs.providers.includes(id), mode !== 'off')
       assert.equal(prefs.autoProviders.includes(id), mode === 'auto')
+      assert.equal(Settings.providerMode(prefs, id), mode)
     }
   }
 })

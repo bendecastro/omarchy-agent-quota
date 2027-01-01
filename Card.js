@@ -32,7 +32,7 @@ function setupAction(snap) {
 }
 
 function present(snapshot, options) {
-  const { isAuto = false, overview = false, age = '', t, paceLabel } = options || {}
+  const { providerMode = "on", overview = false, age = '', t, paceLabel } = options || {}
   const degraded = !!(snapshot && (snapshot.stale || snapshot.failed))
   const action = setupAction(snapshot)
   const rawWindows = snapshot && !snapshot.error && Array.isArray(snapshot.windows) ? snapshot.windows : []
@@ -53,7 +53,7 @@ function present(snapshot, options) {
   function isDriver(win) {
     const layout = snapshot && snapshot.pillLayout
     const reasonWindow = layout && layout.driver
-    return !!(isAuto && reasonWindow && layout.shown && driverReasons.includes(layout.reason)
+    return !!(providerMode === "auto" && reasonWindow && layout.shown && driverReasons.includes(layout.reason)
       && reasonWindow.kind === win.kind && reasonWindow.index === win.index)
   }
 

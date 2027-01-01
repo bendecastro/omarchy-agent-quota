@@ -66,6 +66,7 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
       autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
       showWeeklyPace: false, labelRole, credits: { shown: false, expiry: false } }
   }
+  let lastDaySurplus = false
   const sessions = []
   const weekly = []
   let reason = ''
@@ -81,6 +82,7 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
     const weeklyLow = isWeek && win.left > 0 && win.left < 10
     const hoarding = isWeek && pace?.balanceStep === 2 && weekStep === 2
     const hoardingLastDay = hoarding && win.resetsInMs > 0 && win.resetsInMs < 86400000
+    if (hoardingLastDay) lastDaySurplus = true
     const urgent = win.left === 0 || severe || weeklyLow || win.nudge === true || hoardingLastDay
     const details = isWeek || settings.sessionMode === 'full'
     const showNumber = details && enabled(settings.numberMode, urgent)
@@ -102,7 +104,16 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
   const creditsExpiry = !!banked && banked.expiryColor !== ''
   const credits = { shown: !!banked && (creditsExpiry || weeklyOut), expiry: creditsExpiry }
   if (!reason && banked && banked.expiryColor === 'urgent') reason = 'credits'
-  const autoNeeded = snapshot.idle ? snapshot.provider !== 'muse' : !!reason
+  const autoNeeded = !!reason
+  if (settings.quietMode) {
+    const trusted = !snapshot.stale && !snapshot.error && !snapshot.failed && !snapshot.setup && !snapshot.idle
+      && age >= 0 && age < staleLimit(snapshot, settings)
+    const redDue = trusted && settings.recentUse
+    const showSessionPace = redDue && monitorsSession(settings) && snapshot.sessionPace?.balanceStep === -2
+    const showWeeklyPace = (redDue && weekStep === -2) || (trusted && lastDaySurplus)
+    return { quiet: true, question: false, shown: showSessionPace || showWeeklyPace, autoNeeded,
+      sessions: [], weekly: [], showSessionPace, showWeeklyPace, labelRole, credits: { shown: false, expiry: false } }
+  }
   const shown = !settings.autoMode || (!snapshot.setup && autoNeeded)
   const showSessionPace = sessions.length > 0 && snapshot.sessionPace !== null
   const showWeeklyPace = weekly.length > 0 && snapshot.weeklyPace !== null
@@ -115,6 +126,7 @@ function enabled(mode, urgent) {
 
 function ensureMemory(memory) {
   if (!memory.autoNeeded) memory.autoNeeded = {}
+  if (!memory.lastDrop) memory.lastDrop = {}
   if (!memory.snapshots) memory.snapshots = {}
   return memory
 }
@@ -122,6 +134,7 @@ function ensureMemory(memory) {
 function clearProvider(memory, provider) {
   if (!memory || !provider) return
   if (memory.autoNeeded) delete memory.autoNeeded[provider]
+  if (memory.lastDrop) delete memory.lastDrop[provider]
   if (memory.snapshots) delete memory.snapshots[provider]
 }
 
@@ -135,17 +148,28 @@ function publish(provider, reading, settings, state, now) {
   const autoMode = settings.autoMode !== undefined
     ? !!settings.autoMode
     : Array.isArray(settings.autoProviders) && settings.autoProviders.includes(provider)
-  const layoutSettings = Object.assign({}, settings, { autoMode })
+  const quiet = settings.quietProviders?.includes(provider)
+  const previous = memory.snapshots[provider]
   if (!reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
+    if (reading.limitsFetchedAt > previous?.limitsFetchedAt && reading.windows.some(win =>
+      previous.windows.some(old => old.kind === win.kind && old.index === win.index && old.left > win.left))) {
+      memory.lastDrop[provider] = reading.limitsFetchedAt
+    }
     memory.snapshots[provider] = reading
   }
+  const sinceDrop = now - memory.lastDrop[provider]
+  const layoutSettings = Object.assign({}, settings, { quietMode: quiet, autoMode: !quiet && autoMode, recentUse: sinceDrop >= 0 && sinceDrop < hour })
   const cachedFresh = memory.snapshots[provider]
-  const effective = holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
+  const effective = !quiet && holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
   const sameFetch = !!last?.failed && last.fetchedAt === effective.limitsFetchedAt
   const failed = sameFetch && !effective.error && !effective.stale && !effective.setup && !effective.idle
   const failures = sameFetch ? (last.failures ?? 2) : 0
   const usage = Object.assign({}, effective, { failed })
   const pillLayout = layout(usage, layoutSettings, now, graceUntil, memory.autoNeeded[provider], failures)
+  // Auto mutes Hoarding when the session is Cooked. A due Quiet gauge must still explain itself.
+  if (quiet && pillLayout.showWeeklyPace && usage.weeklyPace.balanceStep === 2) {
+    usage.weeklyPace = Object.assign({}, usage.weeklyPace, { color: 'surplus' })
+  }
   const drain = pubState.drains?.[provider]
   if (drain && drain.until > now) {
     usage.drain = drain

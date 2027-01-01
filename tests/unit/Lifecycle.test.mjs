@@ -314,7 +314,7 @@ test('exhaustive cross-window state matrix enforces signal, degraded card, and c
       if (sWin.left === 0 && wWin.pace?.balanceStep === 2) {
         assert.notEqual(wWin.pace.color, 'surplus', label)
       }
-      const card = h.Card.present(snap, { isAuto, overview: true, age: '5m', t, paceLabel: h.Pace.label })
+      const card = h.Card.present(snap, { providerMode: isAuto ? 'auto' : 'on', overview: true, age: '5m', t, paceLabel: h.Pace.label })
       for (let i = 0; i < snap.windows.length; i++) {
         const win = snap.windows[i]
         const w = card.windows[i]
@@ -328,12 +328,12 @@ test('exhaustive cross-window state matrix enforces signal, degraded card, and c
       }
     } else if (health === 'stale') {
       assert.equal(snap.stale, true, label)
-      const blocker = h.Card.present(snap, { isAuto, overview: true, age: '2h', t, paceLabel: h.Pace.label }).summaryText
+      const blocker = h.Card.present(snap, { providerMode: isAuto ? 'auto' : 'on', overview: true, age: '2h', t, paceLabel: h.Pace.label }).summaryText
       if (wWin.left === 0 && sWin.left > 0) assert.match(blocker, /^Weekly:/, label)
     } else {
       // failed-1 / failed-2
       assert.equal(snap.failed, true, label)
-      const blocker = h.Card.present(snap, { isAuto, overview: true, age: '5m', t, paceLabel: h.Pace.label }).summaryText
+      const blocker = h.Card.present(snap, { providerMode: isAuto ? 'auto' : 'on', overview: true, age: '5m', t, paceLabel: h.Pace.label }).summaryText
       assert.doesNotMatch(blocker, /No fresh reading/, label)
       assert.match(blocker, /Could not read usage\./, label)
       if (wWin.left === 0 && sWin.left > 0) assert.match(blocker, /^Weekly:/, label)
