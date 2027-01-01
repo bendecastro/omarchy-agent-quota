@@ -13,8 +13,9 @@ Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before the next item builds on it; the owner looks at the live bar before a push
-Rounds: 1 blocking reviews, 0 replans
-Reviewed by: pi · anthropic/claude-opus-5-6:medium
+Replanning: panel changes that cannot be saved kept producing new failure paths — decides: owner
+Rounds: 2 blocking reviews, 0 replans
+Reviewed by: pi · anthropic/claude-opus-5-6:medium, recheck openai-codex/gpt-6.3-astra:medium
 Gate: `scripts/gate` passed on 7c93bc4 (2027-01-01)
 
 ## Requirements
@@ -78,5 +79,18 @@ Gate: `scripts/gate` passed on 7c93bc4 (2027-01-01)
 - [x] Host-owned file in `BarWidget.qml` / `ShellState.js` replacing the `omarchy-bar set` queue; panel line for unread lines; extend `tests/qml` for a live edit, a panel change and a host hand-over on real files.
   Amended 2027-01-01: A cold start after deletion imports injected settings or defaults because no second persistent copy exists.
 - [x] Docs in the same change: rewrite `docs/settings.md` for the file, `README.md` where it mentions settings, `.bc-agent/conventions/file-layout.md`, and a new `docs/decisions/0006-own-settings-file.md` (why not `shell.json`, what is lost: `omarchy bar set` and Omarchy's widget settings no longer change these options).
+
+## Replan notes
+
+### 2027-01-01
+
+Trigger: two blocking reviews in a row, each on a path the state model did not have.
+
+- First review: shell starts while the file is empty or unreadable. Must use the injected settings or defaults, never write. Fixed in 7c93bc4; the recheck confirms it.
+- Recheck: a panel change cannot be saved (read-only file), the file is then made writable, hand-edited to exactly the panel's text, and that edit undone. The undo must win. Today the bar keeps the panel's value and the next panel change writes it over the undo (`ShellState.unsavedOver` is never cleared when the file matches).
+
+Owner decides: drop "a panel change that cannot be saved still applies for the session" (recommended: the change is not applied and the panel says the file could not be saved; `unsavedOver` and this whole path go away), or keep it and clear the remembered text when the file matches.
+
+Expected change: a few lines in `BarWidget.qml` and `ShellState.js`, two state-model rows, one sentence in `docs/settings.md`.
 
 ## Outcome
