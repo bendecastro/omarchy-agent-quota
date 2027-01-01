@@ -24,7 +24,7 @@ function harness(startNow) {
   const visibilityMemory = {}
   const paceHistory = {}
   const setNow = t => { currentNow = t }
-  const snapFrom = (provider, record) => Usage.snapshot(provider, record, currentNow, paceHistory, true)
+  const snapFrom = (provider, record) => Usage.snapshot(provider, record, currentNow, paceHistory)
   const publish = (provider, reading, settings) => Visibility.publish(
     provider, reading, settings,
     { refreshHistory: state.history, graceUntil: 0, memory: visibilityMemory, agentId: Usage.agentId },

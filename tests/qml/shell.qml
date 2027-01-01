@@ -322,16 +322,16 @@ SettingsPopup {
       }
     }
     // Verify monitorSession toggle reloads real cached file content.
-    fileReader.monitorSession = true
+    fileReader.preferences = { sessionMode: "full" }
     fileReader.reloadUsage(["codex"], "codex")
     const monitored = fileReader.snapshots.codex
     if (!monitored.stale || JSON.stringify(monitored.windows.map(w => w.kind)) !== JSON.stringify(["session", "weekly"]))
       throw new Error("expected stale session+weekly with monitorSession=true: " + JSON.stringify(monitored))
-    fileReader.monitorSession = false
+    fileReader.preferences = { sessionMode: "off" }
     const unmonitored = fileReader.snapshots.codex
     if (unmonitored.stale || JSON.stringify(unmonitored.windows.map(w => w.kind)) !== JSON.stringify(["weekly"]))
       throw new Error("expected fresh weekly-only with monitorSession=false: " + JSON.stringify(unmonitored))
-    fileReader.monitorSession = true
+    fileReader.preferences = { sessionMode: "full" }
     const remonitored = fileReader.snapshots.codex
     if (!remonitored.stale || JSON.stringify(remonitored.windows.map(w => w.kind)) !== JSON.stringify(["session", "weekly"]))
       throw new Error("expected monitorSession=true toggle to reload codex: " + JSON.stringify(remonitored))

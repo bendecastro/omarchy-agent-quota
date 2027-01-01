@@ -413,8 +413,8 @@ test('T7–T8 grace survives promotion; a new peer gets unchanged session and re
   const session = record('Session (5-hour)', now + 7200000)
   const weekly = record('Weekly (7-day)', now + 1800000)
   b.reload = () => s.shareReadings(b, {
-    codex: Usage.snapshotFromText('codex', session, b.lastTick, {}, true),
-    claude: Usage.snapshotFromText('claude', weekly, b.lastTick, {}, true),
+    codex: Usage.snapshotFromText('codex', session, b.lastTick, {}),
+    claude: Usage.snapshotFromText('claude', weekly, b.lastTick, {}),
   })
   s.tick(resume + 30000)
   s.readRecords(['codex', 'claude'], '')
@@ -448,7 +448,7 @@ const barSource = qml('BarWidget'), readerSource = qml('RecordsReader')
 const everyProvider = ['claude', 'codex', 'gemini', 'grok', 'muse']
 const [, publishBody] = barSource.match(/^  readonly property var providerSnapshots: (\{[^]*?^  \})/m)
 const [, publishedHandler] = barSource.match(/^  onProviderSnapshotsChanged: (.*)/m)
-const [, sessionHandler] = readerSource.match(/^  onMonitorSessionChanged: (.*)/m)
+const [, sessionHandler] = readerSource.match(/^  onPaceKeyChanged: (.*)/m)
 
 function handler(id, name) {
   const [, body] = barSource.match(new RegExp(`\\n    id: ${id}\\n[^]*?\\n    ${name}: (\\{\\n[^]*?\\n    \\}|.*)`))
@@ -503,7 +503,7 @@ function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = fal
   }
 
   function createReader(bar) {
-    let snapshots = {}, monitorSession = true
+    let snapshots = {}, preferences = Settings.read()
     const files = everyProvider.map(provider => ({ reload() {}, text() { if (provider in disk) reader.readUsage(provider, disk[provider]) } }))
     const reader = {
       Settings, Usage: CountedUsage, Date: FixedDate, paceHistory: s.paceHistory, collectedSnapshots: null, active: false,
@@ -511,11 +511,12 @@ function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = fal
       objectAt(index) { return this.active ? files[index] : null },
       get snapshots() { return snapshots },
       set snapshots(next) { snapshots = next; bar.snapshotsChanged() },
-      get monitorSession() { return monitorSession },
-      set monitorSession(next) {
-        if (next === monitorSession) return
-        monitorSession = next
-        this.sessionChanged()
+      get preferences() { return preferences },
+      set preferences(next) {
+        const changed = Visibility.monitorsSession(preferences) !== Visibility.monitorsSession(next)
+          || preferences.unusedQuota !== next.unusedQuota || String(preferences.daysOff) !== String(next.daysOff)
+        preferences = next
+        if (changed) this.sessionChanged()
       },
     }
     return Object.assign(reader, readerCode(reader))
@@ -548,7 +549,7 @@ function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = fal
         },
       },
       get preferences() { return preferences },
-      set preferences(next) { preferences = next; this.reader.monitorSession = Visibility.monitorsSession(next); this.publishedChanged() },
+      set preferences(next) { preferences = next; this.reader.preferences = next; this.publishedChanged() },
       get readings() { return readings },
       set readings(next) {
         readings = next

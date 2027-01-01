@@ -9,11 +9,12 @@ Instantiator {
   required property string usageDir
   property var snapshots: ({})
   property var paceHistory: ({})
-  property bool monitorSession: true
+  property var preferences: ({})
+  readonly property string paceKey: [preferences.sessionMode === "off", preferences.unusedQuota === false, preferences.daysOff].join(":")
   // Set only while reloadUsage runs, so a re-read publishes once.
   property var collectedSnapshots: null
 
-  onMonitorSessionChanged: if (count) reloadUsage(Settings.supportedProviders, "")
+  onPaceKeyChanged: if (count) reloadUsage(Settings.supportedProviders, "")
 
   model: Settings.supportedProviders
   delegate: FileView {
@@ -30,7 +31,7 @@ Instantiator {
 
   function readUsage(provider, text) {
     const next = collectedSnapshots || Object.assign({}, snapshots)
-    next[provider] = Usage.snapshotFromText(provider, text, Date.now(), paceHistory, monitorSession)
+    next[provider] = Usage.snapshotFromText(provider, text, Date.now(), paceHistory, preferences)
     if (!collectedSnapshots) snapshots = next
   }
 

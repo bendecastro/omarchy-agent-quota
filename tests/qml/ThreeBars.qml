@@ -141,6 +141,9 @@ QtObject {
     const deadline = Date.now() + 2000
     yield* until(() => widgets.every(w => w.baseFontSize === 16) || Date.now() >= deadline)
     check(widgets.every(w => w.baseFontSize === 16 && w.settingsIssue?.text === "grok = quite"), "editor replacement was not shared")
+    check(widgets.every(w => w.providerSnapshots.claude.weeklyPace.balanceStep === 2), "expected Hoarding before save")
+    config.setText(config.text() + "unused-quota = off\n")
+    yield* soon(() => widgets.every(w => w.providerSnapshots.claude.weeklyPace.balanceStep === 0), "pace save missed a bar")
     const changedAt = Date.now() - 1000
     yield* expectParsesOnceSettled(1, "a changed record", () => {
       museRecord.setText(museRecord.text().replace(/"limitsFetchedAt":\d+/, '"limitsFetchedAt":' + changedAt))

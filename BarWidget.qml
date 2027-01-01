@@ -66,7 +66,7 @@ BarWidget {
     active: false // until this bar becomes the host
     onSnapshotsChanged: if (active) ShellState.shareReadings(root, snapshots)
     paceHistory: ShellState.paceHistory
-    monitorSession: Visibility.monitorsSession(root.preferences)
+    preferences: root.preferences
     usageDir: root.usageDir
   }
 
