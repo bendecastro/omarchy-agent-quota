@@ -110,6 +110,7 @@ function readRecord(provider, record, now, history, monitorSession) {
     return data
   }
   if (!record.ready) return data
+  data.paused = (provider === "claude" || provider === "grok") && record.usageStatusText === "Limits paused"
   data.plan = displayText(record.tierLabel)
   // Fable resets give back only the Fable week, so they are kept apart from the rest (full and free).
   const credits = record.resetCredits
@@ -186,6 +187,7 @@ function readRecord(provider, record, now, history, monitorSession) {
     if (!weekly && !monitorSession && remaining <= 0) continue
     const label = weekly ? 'Weekly' : duration % hour ? `${duration / 60000}-min` : `${duration / hour}-hour`
     const kind = weekly ? 'weekly' : 'session'
+    if (weekly && !data.weeklyResetAt) data.weeklyResetAt = reset
     const win = {
       kind, index: indices[kind]++, pace: null, durationMs: duration, label, left, color: remainingColor(left),
       resetsInMs: remaining > 0 ? remaining : 0, resetText: '', resetAtText: '', resetColor: '',
@@ -219,6 +221,7 @@ function readRecord(provider, record, now, history, monitorSession) {
  * Final display snapshot at `now` (epoch ms). ProviderItem adds shownOnBar when publishing.
  * - provider, plan, tooltip, status (setup/idle/paused/error/stale/critical/warning/normal),
  *   boolean setup, idle, stale, reauth, error (also true for no usable windows outside setup/idle/stale).
+ * - paused (renewable login), weeklyResetAt (epoch ms, last known during a pause).
  * - authHelpText (optional): sanitised collector advice for records with limits.
  * - limitsFetchedAt (epoch ms or undefined), limitsStale (raw refresh flag, not computed stale),
  *   expiredAt (earliest expired monitored window reset epoch ms, or 0).
@@ -236,6 +239,7 @@ function readRecord(provider, record, now, history, monitorSession) {
 function snapshot(provider, record, now, history = {}, monitorSession = true) {
   const data = readRecord(provider, record, now, history, monitorSession)
   data.limitsFetchedAt = record && Number.isFinite(record.limitsFetchedAt) ? record.limitsFetchedAt : undefined
+  if (data.paused && !data.weeklyResetAt) data.weeklyResetAt = history[`${provider}:weekly:${7 * day}:0`]?.reset
   data.limitsStale = !!record && record.limitsStale === true
   data.windows = data.windows.slice(0, 6)
   data.extraLines = data.extraLines.slice(0, 6)

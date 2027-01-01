@@ -43,7 +43,7 @@ function nextResetWakeMs(records, history, now) {
     const record = records[id]
     const expiredAt = record && record.expiredAt
     const fetched = record && record.limitsFetchedAt
-    if (!Number.isFinite(expiredAt) || expiredAt <= 0 || !Number.isFinite(fetched) || fetched <= 0) continue
+    if (record?.paused || !Number.isFinite(expiredAt) || expiredAt <= 0 || !Number.isFinite(fetched) || fetched <= 0) continue
     if (now >= expiredAt + resetGraceMs) continue
     const last = history && history[id]
     let target = 0
@@ -59,10 +59,20 @@ function nextResetWakeMs(records, history, now) {
   return minDelay
 }
 
-function command(records, history, now, force, running, bypassFloor = false) {
+function command(records, history, now, force, running, bypassFloor = false, preferences = {}, wake = false, renewals = []) {
   if (running) return []
   const agents = Object.keys(records).filter(id => {
     const last = history[id]
+    const record = records[id]
+    if (record.paused) {
+      const enabled = id === 'claude' ? preferences.renewClaude !== false : preferences.renewGrok !== false
+      if (!enabled) return force
+      const left = record.weeklyResetAt - now
+      if (!force && preferences.quietProviders?.includes(id) && !(left > 0 && left < 86400000)) return false
+      if (!force && !wake && last?.renewalFailures && now - last.at < last.delay) return false
+      renewals.push(id)
+      return true
+    }
     const dueForReset = resetDue(records[id], last, now)
     if (!bypassFloor && !dueForReset && last && now - last.at < (force ? floorMs : last.delay)) return false
     if (!bypassFloor && !dueForReset && force && freshWithin(records[id], now, floorMs)) return false
@@ -71,13 +81,19 @@ function command(records, history, now, force, running, bypassFloor = false) {
   return agents.length ? ['omarchy-agent-usage-update', '--limits-only'].concat(agents) : []
 }
 
-function finished(history, agents, before, after, now) {
+function finished(history, agents, before, after, now, renewals = []) {
   const next = Object.assign({}, history)
   for (const id of agents) {
     const record = after[id] || {}
     const unchanged = record.limitsFetchedAt === before[id].limitsFetchedAt && !freshWithin(record, now, collectorReuseMs)
     const failed = overdue(record, now) || record.limitsStale || unchanged
     const prev = history[id]
+    if (renewals.includes(id) && !record.reauth && (record.paused || failed || record.stale || record.error)) {
+      const failures = (prev?.renewalFailures || 0) + 1
+      next[id] = { at: now, failed: true, failures, renewalFailures: failures,
+        fetchedAt: record.limitsFetchedAt, delay: failures === 1 ? maxAge : 3600000 }
+      continue
+    }
     const prevFailures = prev?.failed ? (prev.failures ?? 1) : 0
     const failures = failed ? prevFailures + 1 : 0
     const delay = !failed ? maxAge : failures === 1 ? maxAge : Math.min(900000, (prev ? prev.delay : maxAge) * 2)
@@ -93,8 +109,14 @@ function finished(history, agents, before, after, now) {
 
 // Every bar widget instance (one per monitor) passes the same state object, so
 // at most one update runs per shell and the history and backoff are shared.
-function claim(state, records, now, force, bypassFloor = false) {
-  const next = command(records, state.history, now, force, state.running, bypassFloor)
+function claim(state, records, now, force, bypassFloor = false, preferences = {}, wake = false) {
+  if (!state.running) {
+    state.renewals = []
+    for (const id of Object.keys(records)) {
+      if (!records[id].paused && state.history[id]?.renewalFailures) clearAgent(state, id)
+    }
+  }
+  const next = command(records, state.history, now, force, state.running, bypassFloor, preferences, wake, state.renewals)
   if (!next.length && !force) return next
   const feedback = state.running ? Object.assign({}, state.feedback) : {}
   for (const id of Object.keys(records)) {
@@ -111,7 +133,7 @@ function claim(state, records, now, force, bypassFloor = false) {
 }
 
 function release(state, started, before, after, now) {
-  state.history = finished(state.history, started.slice(2), before, after, now)
+  state.history = finished(state.history, started.slice(2), before, after, now, state.renewals)
   state.feedback = Object.assign({}, state.feedback)
   for (const id of Object.keys(state.feedback)) {
     if (state.feedback[id] === 'busy') delete state.feedback[id]
@@ -121,4 +143,16 @@ function release(state, started, before, after, now) {
   }
   state.completed = now
   state.running = false
+}
+
+// Only fixed commands enter the script. Collector arguments stay separate, even on failure.
+const renewCommands = {
+  claude: 'claude -p "Reply with OK" --model haiku --output-format json --no-session-persistence --safe-mode --strict-mcp-config --tools ""',
+  grok: 'grok models'
+}
+
+function processCommand(update, renewals) {
+  if (!renewals.length) return update
+  const script = renewals.map(id => '(cd / && timeout -k 2 60 ' + renewCommands[id] + ') </dev/null >/dev/null 2>&1').join('\n')
+  return ['/bin/sh', '-c', script + '\nexec "$@"', 'renew'].concat(update)
 }

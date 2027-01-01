@@ -246,3 +246,63 @@ test('nextResetWakeMs schedules settle and clock-skew wakes inside maxAge and st
   const far = { agy: { limitsFetchedAt: fetchedAt, expiredAt: now + 300000 } } // target = now + 310000 > maxAge
   assert.equal(refresh.nextResetWakeMs(far, priorOk, now), 0)
 })
+
+const paused = { paused: true, limitsFetchedAt: now, limitsStale: true }
+test('paused retries ignore ordinary floors and stop on fresh limits or sign-out', () => {
+  const records = { claude: paused, grok: paused }
+  const state = { history: {}, feedback: {} }
+  let at = now
+  for (const delay of [300000, 3600000, 3600000]) {
+    const cmd = refresh.claim(state, records, at, false)
+    assert.deepEqual(Array.from(cmd.slice(2)), ['claude', 'grok'])
+    assert.deepEqual(Array.from(state.renewals), ['claude', 'grok'])
+    assert.equal(refresh.claim(state, records, at, true).length, 0)
+    refresh.release(state, cmd, records, records, at)
+    assert.equal(refresh.claim(state, records, at + delay - 1, false).length, 0)
+    at += delay
+  }
+  const cmd = refresh.claim(state, records, at, false)
+  refresh.release(state, cmd, records, { claude: { limitsFetchedAt: at }, grok: { reauth: true } }, at)
+  assert.equal(state.history.claude.failures, 0)
+  assert.ok(!state.history.grok.renewalFailures)
+})
+
+test('only a click overrides Quiet; waking bypasses backoff but never opt-out', () => {
+  for (const quiet of [false, true]) for (const left of [0, 1, 86399999, 86400000])
+    for (const enabled of [false, true]) for (const trigger of ['poll', 'wake', 'click']) {
+      const state = { history: { grok: { at: now, renewalFailures: 2, delay: 3600000 } } }
+      const prefs = { quietProviders: quiet ? ['grok'] : [], renewGrok: enabled }
+      const records = { grok: { ...paused, weeklyResetAt: now + left } }
+      const click = trigger === 'click'
+      const cmd = refresh.claim(state, records, now, click, false, prefs, trigger === 'wake')
+      const due = enabled && (click || (trigger === 'wake' && (!quiet || (left > 0 && left < 86400000))))
+      assert.equal(!!cmd.length, click || due)
+      assert.equal(!!state.renewals?.includes('grok'), due)
+    }
+})
+
+test('missing app and timeout are silent and still reread limits under the lock', async t => {
+  const { mkdtempSync, rmSync, writeFileSync, symlinkSync, unlinkSync } = await import('node:fs')
+  const { spawnSync } = await import('node:child_process')
+  const { tmpdir } = await import('node:os')
+  const home = mkdtempSync(tmpdir() + '/quota-app-')
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  symlinkSync('/usr/bin/timeout', home + '/timeout')
+  writeFileSync(home + '/omarchy-agent-usage-update', '#!/bin/sh\necho "$@"', { mode: 0o700 })
+  for (const id of ['claude', 'grok']) {
+    if (id === 'grok') {
+      unlinkSync(home + '/timeout')
+      writeFileSync(home + '/timeout', '#!/bin/sh\necho secret; echo secret >&2; exit 124', { mode: 0o700 })
+    }
+    const records = { [id]: paused }
+    const state = { history: {} }
+    const update = refresh.claim(state, records, now, false)
+    const [exe, ...args] = refresh.processCommand(update, state.renewals)
+    const result = spawnSync(exe, args, { env: { HOME: home, PATH: home }, encoding: 'utf8', timeout: 3000 })
+    assert.equal(result.stdout, '--limits-only ' + id + '\n')
+    assert.equal(result.stderr, '')
+    refresh.release(state, update, records, records, now)
+    assert.equal(state.history[id].renewalFailures, 1)
+    assert.equal(state.running, false)
+  }
+})

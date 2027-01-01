@@ -150,7 +150,7 @@ function publish(provider, reading, settings, state, now) {
     : Array.isArray(settings.autoProviders) && settings.autoProviders.includes(provider)
   const quiet = settings.quietProviders?.includes(provider)
   const previous = memory.snapshots[provider]
-  if (!reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
+  if (!reading.paused && !reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
     if (reading.limitsFetchedAt > previous?.limitsFetchedAt && reading.windows.some(win =>
       previous.windows.some(old => old.kind === win.kind && old.index === win.index && old.left > win.left))) {
       memory.lastDrop[provider] = reading.limitsFetchedAt
@@ -160,6 +160,19 @@ function publish(provider, reading, settings, state, now) {
   const sinceDrop = now - memory.lastDrop[provider]
   const layoutSettings = Object.assign({}, settings, { quietMode: quiet, autoMode: !quiet && autoMode, recentUse: sinceDrop >= 0 && sinceDrop < hour })
   const cachedFresh = memory.snapshots[provider]
+  if (reading.paused) {
+    const enabled = provider === 'claude' ? settings.renewClaude !== false : settings.renewGrok !== false
+    const renewalFailed = enabled && last?.renewalFailures >= 2
+    const age = now - cachedFresh?.limitsFetchedAt
+    const hold = enabled && !quiet && !renewalFailed && age >= 0 && age < staleLimit(cachedFresh, settings)
+    const pillLayout = layout(hold ? cachedFresh : { ...reading, stale: true }, layoutSettings, now)
+    if (!hold) {
+      pillLayout.question = !quiet && renewalFailed
+      pillLayout.shown = !quiet && (!autoMode || renewalFailed)
+    }
+    return { ...(hold ? cachedFresh : reading), paused: true, stale: true, renewalFailed,
+      pillLayout, shownOnBar: pillLayout.shown }
+  }
   const effective = !quiet && holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
   const sameFetch = !!last?.failed && last.fetchedAt === effective.limitsFetchedAt
   const failed = sameFetch && !effective.error && !effective.stale && !effective.setup && !effective.idle
