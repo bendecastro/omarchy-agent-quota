@@ -30,6 +30,24 @@ Idle providers stay hidden on Auto. On shows a dash instead.
 Stale or failed readings hide both gauges. A live drain still shows the logo and flame.
 Quiet never shows percentages, countdowns, reset badges, dashes or question marks on the bar.
 
+## Pace
+
+These two settings live only in the file. Add either line to an existing file:
+
+```conf
+unused-quota = off
+days-off = sat sun
+```
+
+`unused-quota` defaults to `on`. Set it to `off` to show On pace instead of
+Slacking, Hoarding or a 5-hour nudge. Low quota, deficits and banked resets still show.
+
+`days-off` defaults to `none`. Use full English day names or their first three
+letters, separated by spaces or commas. An unknown day or all seven days makes
+the entire line invalid. Weekly pace skips those local days. On a day off,
+unused quota reminders stop until the next working day. Percentages, countdowns,
+5-hour pace and the two-hour run-out warning still use actual time.
+
 ## Login renewal
 
 When Omarchy reports **Limits paused**, Agent Quota runs the provider’s app and asks

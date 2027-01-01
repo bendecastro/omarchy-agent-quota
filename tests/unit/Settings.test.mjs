@@ -6,7 +6,7 @@ import vm from 'node:vm'
 const ids = ['claude', 'codex', 'gemini', 'grok', 'muse']
 const modes = ['auto', 'off', 'on']
 const defaults = { providers: ids, providerOrder: ids, autoProviders: ids, quietProviders: [], numberMode: 'auto', countdownMode: 'auto',
-  sessionMode: 'full', renewClaude: true, renewGrok: true, showResetCredits: true, fontSize: 11, horizontalMargin: 7.5 }
+  unusedQuota: true, daysOff: [], sessionMode: 'full', renewClaude: true, renewGrok: true, showResetCredits: true, fontSize: 11, horizontalMargin: 7.5 }
 const Settings = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Settings.js', import.meta.url), 'utf8'), Settings)
 
@@ -74,7 +74,7 @@ test('migration preserves every provider combination, ordering, gauge, sizes and
     const { issue, preferences } = Settings.parse(text)
     assert.equal(issue, null)
     assert.deepEqual(structuredClone(preferences), { providers, providerOrder: [...providers, ...ids.filter(id => !mode(id))], autoProviders, quietProviders: [], sessionMode: 'bar',
-      numberMode: 'on', countdownMode: 'off', fontSize: 13, horizontalMargin: 3.5, showResetCredits: false, renewClaude: true, renewGrok: true })
+      numberMode: 'on', countdownMode: 'off', fontSize: 13, horizontalMargin: 3.5, unusedQuota: true, daysOff: [], showResetCredits: false, renewClaude: true, renewGrok: true })
   }
   const legacy = { id: 'bc.agent-quota', providers: ['grok', 'codex'], showPace: false }
   assert.deepEqual([...Settings.parse(Settings.format(Settings.read(legacy))).preferences.autoProviders], legacy.providers)
@@ -196,5 +196,24 @@ test('Settings keeps Off slots when changing mode or moving among enabled provid
         assert.deepEqual([...Settings.parse(Settings.format(prefs)).order], expected)
       }
     }
+  }
+})
+
+test('file-only pace choices round-trip every valid week and reject entire invalid lines', () => {
+  const names = 'Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' ')
+  for (let mask = 0; mask < 127; mask++) {
+    const daysOff = names.map((_, day) => day).filter(day => mask & (1 << day))
+    const days = daysOff.map(day => names[day]).join(', ') || 'none'
+    const parsed = Settings.parse(`days-off = ${days}\nunused-quota = OFF`)
+    assert.equal(parsed.issue, null)
+    const expected = { ...defaults, daysOff, unusedQuota: false }
+    assert.deepEqual(structuredClone(parsed.preferences), expected)
+    assert.deepEqual(structuredClone(Settings.parse(Settings.format(expected)).preferences), expected)
+  }
+  assert.deepEqual([...Settings.parse('days-off = SAT sun sat').preferences.daysOff], [6, 0])
+  for (const line of ['days-off = sat nope', 'days-off = ' + names.join(' '), 'days-off =', 'unused-quota = no']) {
+    const parsed = Settings.parse(line)
+    assert.equal(parsed.issue?.text, line)
+    assert.deepEqual(structuredClone(parsed.preferences), defaults)
   }
 })

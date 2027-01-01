@@ -1,10 +1,13 @@
 var supportedProviders = ["claude", "codex", "gemini", "grok", "muse"]
 const modes = ["auto", "off", "on"]
 const switches = { on: true, off: false }
+const weekdays = "sunday monday tuesday wednesday thursday friday saturday".split(" ")
 const options = {
   "5-hour-window": { comment: "5-hour window: full, gauge, off", fallback: "full", key: "sessionMode", values: { full: "full", gauge: "bar", off: "off" } },
   percentages: { comment: "Percentages and reset countdowns on the bar: on, auto, off", fallback: "auto", key: "numberMode", values: modes },
   countdowns: { width: 11, fallback: "auto", key: "countdownMode", values: modes },
+  "unused-quota": { comment: "Point out unused quota before reset: on, off", fallback: true, key: "unusedQuota", values: switches },
+  "days-off": { comment: "Skip these days for weekly pace and unused quota reminders: none or e.g. sat sun", fallback: [], key: "daysOff" },
   "banked-resets": { comment: "Badge for banked resets: on, off", fallback: true, key: "showResetCredits", values: switches },
   "renew-claude": { comment: "Renew lapsed logins by running the provider's own app: on, off", fallback: true, key: "renewClaude", values: switches },
   "renew-grok": { width: 12, fallback: true, key: "renewGrok", values: switches },
@@ -36,7 +39,8 @@ function read(settings) {
   const result = { providers, providerOrder, autoProviders, quietProviders: [] }
   for (const { key, values, min, fallback } of Object.values(options)) {
     let value = settings[key]
-    if (!values) {
+    if (key === "daysOff") value = []
+    else if (!values) {
       const size = Number(value)
       value = size && Number.isFinite(size) ? Math.max(min, size) : fallback
     } else {
@@ -53,6 +57,16 @@ function editSettingsCommand(configHome, home) {
 }
 
 function decode(option, rawValue) {
+  if (option.key === "daysOff") {
+    if (rawValue === "none") return []
+    const days = []
+    for (const word of rawValue.split(/[,\s]+/)) {
+      const day = weekdays.findIndex(name => name === word || name.slice(0, 3) === word)
+      if (day < 0) return undefined
+      if (!days.includes(day)) days.push(day)
+    }
+    return days.length < 7 ? days : undefined
+  }
   const values = option.values
   if (Array.isArray(values)) return values.includes(rawValue) ? rawValue : undefined
   if (values) return Object.keys(values).includes(rawValue) ? values[rawValue] : undefined
@@ -105,6 +119,7 @@ function providerMode(preferences, id) {
 }
 
 function encode(option, value) {
+  if (option.key === "daysOff") return value.map(day => weekdays[day].slice(0, 3)).join(" ") || "none"
   const values = option.values
   if (!values || Array.isArray(values)) return String(value)
   return Object.keys(values).find(name => values[name] === value)

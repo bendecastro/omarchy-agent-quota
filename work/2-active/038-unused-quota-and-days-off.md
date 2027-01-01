@@ -12,6 +12,7 @@ Dependencies: none new
 Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
 Build driver: pi · anthropic/claude-opus-5-6:high
+Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: the pace change was simulated before planning, the diff is reviewed before it lands, and the owner looks at the live bar before a push
 
 ## Evidence
@@ -38,7 +39,7 @@ Not built: working hours within a day, different days per provider, learning the
 
 ## Steps
 
-- [ ] Settings, test first: both keys parsed, written and described (`Settings.js`), including bad values, all seven days, commas, full names and letter case.
+- [x] Settings, test first: both keys parsed, written and described (`Settings.js`), including bad values, all seven days, commas, full names and letter case.
 - [ ] Working time and weekly pace, test first (`Usage.js`): requirements 3, 6 and 7, with a clock change, a reset inside a day off, and the even Monday to Friday week above for all seven reset days.
 - [ ] Surplus rule and last day, test first (`Usage.js`, `Visibility.js`, `Refresh.js`): requirements 2, 4 and 5 on On, Auto and Quiet.
 - [ ] QML passes the settings through; `scripts/qml-test` covers a save that changes pace on the bar.
