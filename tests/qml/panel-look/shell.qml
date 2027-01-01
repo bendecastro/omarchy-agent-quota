@@ -239,7 +239,7 @@ SettingsPopup {
       panel.resetCursor()
     } else if (name === "settings" || name === "settings-focus") {
       activeTab = "settings"
-      preferences = Settings.parse("codex=auto\nclaude=on\ngemini=quiet\ngrok=off\nmuse=off").preferences
+      preferences = Settings.parse("codex=auto\nclaude=off\ngemini=quiet\ngrok=on\nmuse=on\npercentages=on").preferences
       providerSnapshots = ({})
       settingsIssue = name === "settings-focus" ? Settings.parse("\n".repeat(8) + "grok = quite").issue : null
       if (name === "settings-focus") {

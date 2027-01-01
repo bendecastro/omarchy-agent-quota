@@ -19,14 +19,14 @@ test('navigation wraps within a row and clamps the column on changing rows', () 
   }
 })
 
-test('provider identity survives a reorder; a missing action falls back within its row', () => {
+test('provider identity survives a reorder; a missing action has no target', () => {
   const on = { row: 'a', action: 'on' }
   const down = { row: 'a', action: 'down' }
   const other = { row: 'b', action: 'on' }
   for (const rows of [[[on, down], [other]], [[other], [on, down]]]) {
     assert.equal(cursor.target(rows, 'a', 'down'), down)
-    assert.equal(cursor.target(rows, 'a', 'up'), on)
-    assert.equal(cursor.target(rows, 'gone', 'on'), rows[0][0])
+    assert.equal(cursor.target(rows, 'a', 'up'), null)
+    assert.equal(cursor.target(rows, 'gone', 'on'), null)
   }
   assert.equal(cursor.target([], 'a', 'on'), null)
 })

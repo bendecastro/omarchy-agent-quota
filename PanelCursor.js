@@ -21,8 +21,8 @@ function move(rows, current, dx, dy, goal, centerX) {
 
 function target(rows, row, action) {
   if (!rows.length) return null
-  var line = rows.find(items => items[0].row === row) || rows[0]
-  return line.find(item => item.action === action) || line[0]
+  var line = rows.find(items => items[0].row === row)
+  return line?.find(item => item.action === action) || null
 }
 
 function control(row, action, enabled = true, keepWhenDisabled = false) {

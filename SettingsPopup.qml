@@ -62,16 +62,17 @@ KeyboardPanel {
   signal refreshProvider(string provider)
 
   readonly property var enabledProviders: preferences.providers
-  readonly property var orderedProviders: enabledProviders.concat(
-    Settings.supportedProviders.filter(id => !enabledProviders.includes(id)))
+  readonly property var orderedProviders: preferences.providerOrder
 
   readonly property var modeChoices: [
     { value: "on", text: root.t("mode.on", "On") },
     { value: "auto", text: root.t("mode.auto", "Auto") },
     { value: "off", text: root.t("mode.off", "Off") }
   ]
-  readonly property var providerChoices: [modeChoices[0], modeChoices[1],
-    { value: "quiet", text: root.t("mode.quiet", "Quiet") }, modeChoices[2]]
+  readonly property var providerChoices: [modeChoices[0],
+    { value: "auto", text: modeChoices[1].text, tooltip: root.t("mode.autoHint", "Show when there's something to act on.") },
+    { value: "quiet", text: root.t("mode.quiet", "Quiet"),
+      tooltip: root.t("mode.quietHint", "Show only when running out after recent use,\nor about to waste a lot on the week's last day.\nA running drain still shows.") }, modeChoices[2]]
   readonly property var sessionChoices: [
     { value: "full", text: root.t("session.full", "Full") },
     { value: "bar", text: root.t("session.bar", "Gauge") },
@@ -86,7 +87,6 @@ KeyboardPanel {
     Component.onCompleted: root.cursorButtons = [control, ...root.cursorButtons]
     Component.onDestruction: root.cursorButtons = root.cursorButtons.filter(button => button !== control)
     hasCursor: root.cursorTarget === control
-    onHovered: hovered => { if (hovered) root.pointCursor(control) }
     onClicked: root.pointCursor(control)
 
     Rectangle {
@@ -116,6 +116,7 @@ KeyboardPanel {
         required property int index
         required property var modelData
         text: modelData.text
+        tooltipText: modelData.tooltip || ""
         bordered: true
         selected: buttons.current === modelData.value
         fontSize: Style.font.caption
@@ -151,6 +152,18 @@ KeyboardPanel {
       elide: Text.ElideRight
     }
 
+    Text {
+      visible: choiceRow.current === ""
+      anchors.right: controls.left
+      anchors.rightMargin: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+      text: root.t("setting.mixed", "mixed")
+      color: Commons.Color.popups.text
+      opacity: 0.65
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
+    }
+
     ChoiceButtons {
       id: controls
       cursorRow: choiceRow.cursorRow
@@ -179,7 +192,7 @@ KeyboardPanel {
     signInAction("start", { provider, reauth: Card.setupAction(snap) === "reauth" })
   }
 
-  onInSignInChanged: resetCursor()
+  onInSignInChanged: resetCursor(cursorActive)
 
   readonly property TextMetrics paceLabelMetrics: TextMetrics {
     font.family: Style.font.family
@@ -187,6 +200,7 @@ KeyboardPanel {
     text: root.t("overview.tokenmaxxing", "Tokenmaxxing")
   }
 
+  property bool cursorActive: false
   property var cursorButtons: []
   property var cursor: ({ row: "header", action: activeTab === "settings" ? "overview" : "settings", goal: null })
   readonly property var cursorRows: PanelCursor.layout({
@@ -196,7 +210,9 @@ KeyboardPanel {
     signInActions: signInView.actions,
     settings: [{ row: "sessionMode", choices: sessionChoices }, { row: "detailMode", choices: modeChoices }]
   })
-  readonly property Item cursorTarget: buttonFor(PanelCursor.target(cursorRows, cursor.row, cursor.action))
+  readonly property var cursorItem: PanelCursor.target(cursorRows, cursor.row, cursor.action)
+  readonly property Item cursorTarget: cursorActive && cursorItem ? buttonFor(cursorItem) : null
+  onCursorItemChanged: if (!cursorItem) cursorActive = false
 
   function buttonFor(item) {
     return cursorButtons.find(button => button && button.cursorRow === item.row && button.action === item.action) || null
@@ -208,22 +224,25 @@ KeyboardPanel {
   }
 
   function navigate(key) {
+    if (key.row === undefined && !cursorTarget) {
+      resetCursor()
+      cursorActive = true
+      return
+    }
     cursor = PanelCursor.next({ rows: cursorRows, cursor, centerX }, key)
+    cursorActive = true
   }
 
   function pointCursor(control) {
     navigate({ row: control.cursorRow, action: control.action })
   }
 
-  function resetCursor() {
-    if (inSignIn) {
-      navigate({ row: "header", action: "cancel" })
-    } else {
-      navigate({ row: "header", action: activeTab === "settings" ? "overview" : "settings" })
-    }
+  function resetCursor(active = false) {
+    cursor = { row: "header", action: inSignIn ? "cancel" : activeTab === "settings" ? "overview" : "settings", goal: null }
+    cursorActive = active
   }
 
-  onActiveTabChanged: resetCursor()
+  onActiveTabChanged: resetCursor(cursorActive)
 
   focusTarget: keys
 
@@ -236,6 +255,7 @@ KeyboardPanel {
         if (root.open) {
           if (root.signInView.showError) root.signInAction("clearError", {})
           root.resetCursor()
+          pointer.lastSpot = Qt.point(-1, -1)
         }
       }
     }
@@ -250,6 +270,23 @@ KeyboardPanel {
 
   Column {
     id: column
+    HoverHandler {
+      id: pointer
+      property point lastSpot: Qt.point(-1, -1)
+      onPointChanged: {
+        const spot = point.scenePosition
+        if (spot.x === lastSpot.x && spot.y === lastSpot.y) return
+        const first = lastSpot.x < 0
+        lastSpot = spot
+        if (first || !hovered) return
+        for (const button of root.cursorButtons) {
+          if (button && button.visible && button.enabled && button.contains(button.mapFromItem(null, spot))) {
+            root.pointCursor(button)
+            break
+          }
+        }
+      }
+    }
     width: parent.width
     spacing: Style.space(8)
 

@@ -18,7 +18,7 @@ grok = off    # Hide everywhere
 The provider keys are `claude`, `codex`, `gemini`, `grok` and `muse`.
 All default to Auto (`auto`). Omitted providers follow the listed ones in that
 order. The Settings panel also lets you choose On (`on`), Auto, Quiet (`quiet`) or Off (`off`)
-and move enabled providers. See [when Auto appears](decisions/0002-auto-visibility.md).
+and move enabled providers. Off rows keep their file positions; arrows skip them. See [when Auto appears](decisions/0002-auto-visibility.md).
 
 Idle providers stay hidden on Auto. On shows a dash instead.
 
@@ -69,7 +69,7 @@ the shell skips the retry delay.
 | Space on each side | `margin` | Pixels, minimum 0 | `7.5` |
 
 **Bar details** in the panel sets Percentages and Reset countdowns together.
-Edit the file to set them separately, hide the banked reset badge or adjust sizes.
+When the settings differ, the panel shows **mixed**. Edit the file to set them separately, hide the banked reset badge or adjust sizes.
 **Keyboard shortcut** opens `~/.config/hypr/bindings.lua`; the shortcut belongs to Hyprland.
 
 ## Editing and recovery

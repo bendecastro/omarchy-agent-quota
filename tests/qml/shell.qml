@@ -42,6 +42,7 @@ SettingsPopup {
         // Overview empty state
         preferences = Settings.read({ providers: [] })
         testRowsMatchDrawnControls()
+        revealCursor(panel, "settings")
         events.keyClickChar("j", 0, 0)
         expect("emptySettings", "settings")
         switchedTab = ""
@@ -75,7 +76,7 @@ SettingsPopup {
   readonly property Timer firstSwitchTimer: Timer {
     interval: 10
     repeat: false // sending a key runs due timers, which would start the next step inside this one
-    property var switches: [popup => popup.events.keyClick(Qt.Key_Tab, 0, 0), clickSettings]
+    property var switches: [popup => popup.events.keyClick(Qt.Key_Tab, 0, 0), popup => popup.events.keyClick(Qt.Key_Enter, 0, 0), clickSettings]
     onTriggered: {
       try {
         if (!fresh) {
@@ -110,6 +111,8 @@ SettingsPopup {
   function testSignInWithoutSettings(popup) {
     popup.signIn = Object.assign(SignIn.initial(), { provider: "claude", stage: "error", error: "Failed" })
     testRowsMatchDrawnControls(popup)
+    if (popup.cursorTarget) throw new Error("highlighted on sign-in open")
+    popup.navigate({ dx: 0, dy: 1 })
     expect("header", "cancel", popup)
     popup.navigate({ dx: 0, dy: 1 })
     expect("signin:retry", "retry", popup)
@@ -122,6 +125,7 @@ SettingsPopup {
     expect("header", "settings", popup)
     testRowsMatchDrawnControls(popup)
     switchToSettings(popup)
+
     if (popup.activeTab !== "settings") throw new Error("did not switch to Settings")
     expect("header", "overview", popup)
     testRowsMatchDrawnControls(popup)
@@ -376,12 +380,17 @@ SettingsPopup {
     if (cursorTarget.text !== "SUPER + CTRL + Q") throw new Error("missing bound chord")
     shortcutRecords = "SUPER + A  → Other\texec\tother"
     testRowsMatchDrawnControls()
+    revealCursor(panel, "overview")
+    navigate({ row: "shortcut", action: "setup" })
     expect("shortcut", "setup")
     if (cursorTarget.text !== "Set up…") throw new Error("missing setup action")
-    resetCursor()
+    resetCursor(true)
   }
 
   function testProviderModes() {
+    for (const button of cursorButtons.filter(b => b.visible && b.cursorRow === "codex")) {
+      if (!!button.tooltipText !== ["auto", "quiet"].includes(button.action)) throw new Error("wrong tooltip: " + button.action)
+    }
     navigate({ row: "codex", action: "on" })
     expect("codex", "on")
     events.keyClickChar("l", 0, 0)
@@ -402,6 +411,10 @@ SettingsPopup {
   }
 
   function testDetailMode() {
+    preferences = Object.assign({}, preferences, { numberMode: "on", countdownMode: "off" })
+    const detail = cursorButtons.filter(b => b.cursorRow === "detailMode")
+    if (detail.some(b => b.selected) || !detail[0].parent.parent.children.some(c => c.text === "mixed" && c.visible))
+      throw new Error("missing mixed indicator")
     navigate({ row: "detailMode", action: "off" })
     expect("detailMode", "off")
     events.keyClick(Qt.Key_Enter, 0, 0)
@@ -413,16 +426,32 @@ SettingsPopup {
       throw new Error("Enter did not set detailMode auto: " + preferences.numberMode + "/" + preferences.countdownMode)
   }
 
+  function revealCursor(popup, action) {
+    if (popup.cursorTarget || popup.cursorButtons.some(b => b.hasCursor)) throw new Error("unexpected cursor before first arrow")
+    let activated = false
+    for (const button of popup.cursorButtons) button.clicked.connect(() => activated = true)
+    for (const key of [Qt.Key_Enter, Qt.Key_Space]) popup.events.keyClick(key, 0, 0)
+    if (activated) throw new Error("hidden cursor activated")
+    popup.events.keyClick(Qt.Key_Down, 0, 0)
+    expect("header", action, popup)
+    if (!popup.cursorTarget.hasCursor) throw new Error("first arrow did not reveal cursor")
+  }
+
   function testPointer() {
     navigate({ row: "codex", action: "auto" })
     const autoButton = cursorTarget
     resetCursor()
-    autoButton.hovered(true)
+    events.mouseMove(autoButton, 2, 2, 0, Qt.NoButton, 0)
+    events.mouseMove(autoButton, 5, 5, 0, Qt.NoButton, 0)
     expect("codex", "auto")
-    autoButton.hovered(false)
+    const before = preferences
+    preferences = Settings.parse("claude=off\ncodex=auto\ngemini=quiet").preferences
+    const moved = cursorButtons.find(b => b.cursorRow === "claude" && b.action === "auto")
+    moved.hovered(true)
     expect("codex", "auto")
+    preferences = before
     resetCursor()
-    autoButton.clicked()
+    cursorButtons.find(b => b.cursorRow === "codex" && b.action === "auto").clicked()
     expect("codex", "auto")
   }
 
@@ -450,7 +479,7 @@ SettingsPopup {
       testReloadUsage()
       testSessionSeparators()
       focusTarget.forceActiveFocus()
-      expect("header", "overview")
+      revealCursor(panel, "overview")
       testRowsMatchDrawnControls()
       testShortcut()
       testRowOrder()
@@ -462,6 +491,11 @@ SettingsPopup {
       testRowsMatchDrawnControls()
       activeTab = "overview"
       expect("header", "settings")
+      providerSnapshots = { claude: { setup: true, windows: [] } }
+      navigate({ row: "claude:setup", action: "setup" })
+      expect("claude:setup", "setup")
+      providerSnapshots = ({})
+      revealCursor(panel, "settings")
       testRowsMatchDrawnControls()
       events.keyClickChar("j", 0, 0)
       expect(preferences.providers[0], "refresh")

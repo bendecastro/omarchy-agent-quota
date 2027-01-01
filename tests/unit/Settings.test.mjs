@@ -5,7 +5,7 @@ import vm from 'node:vm'
 
 const ids = ['claude', 'codex', 'gemini', 'grok', 'muse']
 const modes = ['auto', 'off', 'on']
-const defaults = { providers: ids, autoProviders: ids, quietProviders: [], numberMode: 'auto', countdownMode: 'auto',
+const defaults = { providers: ids, providerOrder: ids, autoProviders: ids, quietProviders: [], numberMode: 'auto', countdownMode: 'auto',
   sessionMode: 'full', renewClaude: true, renewGrok: true, showResetCredits: true, fontSize: 11, horizontalMargin: 7.5 }
 const Settings = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Settings.js', import.meta.url), 'utf8'), Settings)
@@ -35,7 +35,7 @@ test('provider lists keep first supported occurrence and default Auto to enabled
   assert.deepEqual(structuredClone(Settings.supportedProviders), ids)
   const providers = ['Grok', 'unknown', 'codex', 'grok']
   assert.deepEqual(structuredClone(Settings.read({ providers })), {
-    ...defaults, providers: ['grok', 'codex'], autoProviders: ['grok', 'codex']
+    ...defaults, providerOrder: ['grok', 'codex', 'claude', 'gemini', 'muse'], providers: ['grok', 'codex'], autoProviders: ['grok', 'codex']
   })
   assert.deepEqual(structuredClone(Settings.read({ providers, autoProviders: ids }).autoProviders), ['codex', 'grok'])
   assert.deepEqual(structuredClone(Settings.read({ providers: [] }).autoProviders), [])
@@ -73,7 +73,7 @@ test('migration preserves every provider combination, ordering, gauge, sizes and
     assert.doesNotMatch(text, /showPace/)
     const { issue, preferences } = Settings.parse(text)
     assert.equal(issue, null)
-    assert.deepEqual(structuredClone(preferences), { providers, autoProviders, quietProviders: [], sessionMode: 'bar',
+    assert.deepEqual(structuredClone(preferences), { providers, providerOrder: [...providers, ...ids.filter(id => !mode(id))], autoProviders, quietProviders: [], sessionMode: 'bar',
       numberMode: 'on', countdownMode: 'off', fontSize: 13, horizontalMargin: 3.5, showResetCredits: false, renewClaude: true, renewGrok: true })
   }
   const legacy = { id: 'bc.agent-quota', providers: ['grok', 'codex'], showPace: false }
@@ -173,5 +173,28 @@ test('only a valid on or an absent renewal line enables renewal', () => {
     const { preferences, issue } = Settings.parse(`renew-${app} = ${raw}`)
     assert.equal(preferences['renew' + app], raw === 'ON', raw)
     assert.equal(!!issue, !['ON', 'off'].includes(raw))
+  }
+})
+
+test('Settings keeps Off slots when changing mode or moving among enabled providers', () => {
+  const order = ids.slice().reverse()
+  for (let mask = 0; mask < 32; mask++) {
+    const text = order.map((id, i) => `${id}=${mask & (1 << i) ? 'on' : 'off'}`).join('\n')
+    const shown = order.filter((_, i) => mask & (1 << i))
+    for (const id of order) {
+      const toggled = Settings.change(text, 'providerMode', { id, mode: shown.includes(id) ? 'off' : 'on' })
+      assert.deepEqual(structuredClone(Settings.parse(toggled).preferences.providerOrder), order)
+      for (const delta of [-1, 1]) {
+        const expected = order.slice()
+        const other = shown[shown.indexOf(id) + delta]
+        if (shown.includes(id) && other) {
+          expected[order.indexOf(id)] = other
+          expected[order.indexOf(other)] = id
+        }
+        const prefs = Settings.parse(Settings.change(text, 'moveProvider', { id, delta })).preferences
+        assert.deepEqual(structuredClone(prefs.providerOrder), expected)
+        assert.deepEqual([...Settings.parse(Settings.format(prefs)).order], expected)
+      }
+    }
   }
 })

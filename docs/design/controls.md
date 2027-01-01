@@ -16,15 +16,15 @@ Keep the keyboard target distinct from hover and selection with `CursorButton`â€
 Use `Style.focusStateColor` at full strength because the shellâ€™s focus border alpha defaults to the same faint value as hover.
 Tab and Shift+Tab switch Overview and Settings; Esc closes.
 Left/Right or h/l wrap within a row; Up/Down or k/j wrap between rows, remembering the starting action and horizontal centre across rows. Each row selects the same action if present, otherwise the nearest centre, or the clamped column if positions are unavailable.
-Hovering or clicking moves the cursor to that button. Enter or Space invokes the same click action as the pointer.
+Moving the pointer over a button or clicking it moves the cursor there. A layout shift under a resting pointer does not. Enter and Space only activate a visible cursor.
 [PanelCursor.js](../../PanelCursor.js) builds rows from panel data, not delegate creation order.
 On Overview, `layout` returns the header (`refresh`, `settings`) plus one `refresh` button per enabled provider (followed by `<provider>:setup` `setup` when `Card.setupAction` is non-empty), or `emptySettings` (`settings`) when no providers are enabled. During an in-panel sign-in (`activeTab === 'signin'`), `layout` returns `header/cancel` plus each active action (`paste`, `reopen`, `retry`).
 On Settings, `layout` returns the header (`refresh`, `overview`), providers in display order, `5-hour window`, `Bar details`, Keyboard shortcut when known, and Edit settings file.
-Opening or switching tabs puts the cursor on `settings` (Overview) or `overview` (Settings).
+Opening leaves the cursor hidden. The first arrow or h/j/k/l reveals it on `settings` (Overview), `overview` (Settings) or `cancel` (sign-in). Switching views preserves an active cursor at the new header.
 Disabled controls are skipped unless marked `keepWhenDisabled`, as the reorder arrows are.
 `next` tracks the row, action and preferred column. QML looks up the current button by row and action to measure its centre, draw the ring and activate it.
 At either end of the provider list, the cursor stays on the newly disabled arrow. Enter and Space do nothing there.
-The row and action identify the target across delegate rebuilds; a missing action falls back to the row's first control, a missing row to the header.
+The row and action identify the target across delegate rebuilds; a missing row or action hides the cursor.
 Set `PanelKeyCatcher.blocked` while a future text field has focus.
 
 ## Pointer actions
@@ -72,8 +72,8 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 
 ## Settings choices
 
-- Reuse `ChoiceButtons` in SettingsPopup for a row of mutually exclusive buttons, as in provider On / Auto / Quiet / Off. Fixed widths per choice keep columns aligned with or without arrows (agent choice).
-- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: `5-hour window` (`Full` / `Gauge` / `Off`) and `Bar details` (`On` / `Auto` / `Off`, setting both `numberMode` and `countdownMode` together).
+- Reuse `ChoiceButtons` in SettingsPopup for a row of mutually exclusive buttons, as in provider On / Auto / Quiet / Off. Auto and Quiet explain their visibility rules on mouse hover. Fixed widths per choice keep columns aligned with or without arrows (agent choice).
+- Reuse `ChoiceRow` for a label plus `ChoiceButtons`: `5-hour window` (`Full` / `Gauge` / `Off`) and `Bar details` (`On` / `Auto` / `Off`, setting both `numberMode` and `countdownMode` together). When they differ, show muted `mixed` with no selection.
 - The provider row dims disabled providers and shows reorder buttons only for enabled providers with peers; unavailable directions are disabled and dimmed.
 - `Banked reset credits` and independent `Percentages`/`Reset countdowns` live in [settings.conf](../settings.md) (`Edit settings file`). Pace gauges always show and the logo is always centred; there is no setting for either.
 - Above `Edit settings file`, show only the first unrecognised line in plain body text, elided on the right.

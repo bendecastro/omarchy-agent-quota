@@ -14,7 +14,7 @@ const options = {
 const providerModes = {
   on: { hint: "always on the bar" },
   auto: { list: "autoProviders", hint: "appears when there is something to act on" },
-  quiet: { list: "quietProviders", hint: "appears only when you are running out, or about to waste a lot in the week's last day" },
+  quiet: { list: "quietProviders", hint: "appears only when running out after recent use, or about to waste a lot on the week's last day. A running drain still shows." },
   off: { hint: "not shown anywhere" }
 }
 
@@ -32,7 +32,8 @@ function read(settings) {
   settings = settings || {}
   const providers = providerList(settings.providers, supportedProviders, supportedProviders)
   const autoProviders = settings.autoProviders == null ? providers.slice() : providerList(settings.autoProviders, providers, [])
-  const result = { providers, autoProviders, quietProviders: [] }
+  const providerOrder = providers.concat(supportedProviders.filter(id => !providers.includes(id)))
+  const result = { providers, providerOrder, autoProviders, quietProviders: [] }
   for (const { key, values, min, fallback } of Object.values(options)) {
     let value = settings[key]
     if (!values) {
@@ -87,6 +88,7 @@ function parse(text) {
     if (value === undefined && !issue) issue = { line: index + 1, text: line.trim() }
   }
   const order = supportedProviders.slice().sort((a, b) => (positions[a] ?? lines.length) - (positions[b] ?? lines.length))
+  preferences.providerOrder = order
   preferences.providers = order.filter(id => providers[id] !== "off")
   for (const [mode, { list }] of Object.entries(providerModes)) {
     if (list) preferences[list] = preferences.providers.filter(id => (providers[id] || "auto") === mode)
@@ -109,11 +111,10 @@ function encode(option, value) {
 }
 
 function format(preferences) {
-  const order = preferences.providers.concat(supportedProviders.filter(id => !preferences.providers.includes(id)))
   const lines = ["# Agent Quota settings. Changes apply when you save.", "",
     "# Providers, in bar order"]
   for (const [mode, { hint }] of Object.entries(providerModes)) lines.push("#   " + mode.padEnd(8) + hint)
-  for (const id of order) lines.push(id.padEnd(6) + " = " + providerMode(preferences, id))
+  for (const id of preferences.providerOrder) lines.push(id.padEnd(6) + " = " + providerMode(preferences, id))
   for (const [name, option] of Object.entries(options)) {
     if (option.comment) lines.push("", "# " + option.comment)
     lines.push(name.padEnd(option.width || 0) + " = " + encode(option, preferences[option.key]))
