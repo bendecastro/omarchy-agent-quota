@@ -11,8 +11,12 @@ Planned: bc-draft-to-ready 2027-01-01
 Dependencies: none new
 Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
+Build driver: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before the next item builds on it; the owner looks at the live bar before a push
+Review: OK with notes after one added test
+Reviewed by: pi · anthropic/claude-opus-5-6:medium
+Gate: `scripts/gate` passed on 43c6290
 Rounds: 1 blocking reviews, 0 replans
 
 ## Requirements
@@ -48,3 +52,5 @@ Rounds: 1 blocking reviews, 0 replans
 - [x] Docs in the same change: `docs/settings.md`, `README.md`, `docs/glossary.md`, `docs/PRD.md`, `docs/design/controls.md`, a dated amendment to ADR 0002.
 
 ## Outcome
+
+Built 2027-01-01, merged in `54f0ce6`, test and wording fixes in `43c6290`. Every provider offers On / Auto / Quiet / Off, and no rule names one provider. Any drop in quota left between two readings counts as recent use; comparing reset times was dropped because services shift them. Left as is: when the 5-hour window is used up, a Quiet pill's purple weekly gauge shows as a plain Hoarding gauge on the cards. The owner has not seen it on the live bar yet.
