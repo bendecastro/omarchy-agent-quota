@@ -365,8 +365,8 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   assert.equal(hoverBlocked.windows[0].labelBold, false)
   assert.equal(hoverBlocked.windows[0].percentOpacity, 1.0)
   assert.equal(hoverBlocked.windows[0].percentBold, true)
-  assert.equal(hoverBlocked.windows[0].paceVisible, false)
-  assert.equal(hoverBlocked.windows[0].paceGaugeOpacity, 1.0)
+  assert.equal(hoverBlocked.windows[0].paceVisible, true)
+  assert.equal(hoverBlocked.windows[0].paceGaugeOpacity, 0)
   assert.equal(hoverBlocked.windows[0].paceLabelOpacity, 1.0)
   assert.equal(hoverBlocked.windows[0].paceLabelVisible, true)
   assert.equal(hoverBlocked.windows[0].resetOpacity, 0.85)
@@ -441,7 +441,7 @@ test('Card.present matches HoverCard and Overview per-surface parity across driv
   const hoverStale = card.present(staleCooked, { providerMode: 'on', overview: false, age: '42m', t, paceLabel: pace.label })
   assert.equal(hoverStale.degraded, true)
   assert.equal(hoverStale.summaryText, 'No fresh reading for 42m. Refresh to update.')
-  assert.equal(hoverStale.windows[0].paceLabelVisible, false)
+  assert.equal(hoverStale.windows[0].paceLabelVisible, true)
   assert.equal(hoverStale.windows[1].paceLabel, 'Cooked')
   assert.equal(hoverStale.windows[1].paceColorRole, 'urgent')
   assert.equal(hoverStale.windows[1].dimmed, true)
@@ -518,7 +518,7 @@ test('Card.present enforces surface and degradation invariants across state matr
     if (!overview) {
       assert.equal(w.percentBold, true)
       assert.equal(w.percentOpacity, 1.0)
-      assert.equal(w.paceGaugeOpacity, 1.0)
+      assert.equal(w.paceGaugeOpacity, w.pace === null ? 0 : 1.0)
       assert.equal(w.paceLabelOpacity, 1.0)
     } else if (w.pace === null && w.blocked) {
       assert.equal(w.paceVisible, true)

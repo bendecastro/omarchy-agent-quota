@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "Settings.js" as Settings
 import Quickshell
-import Quickshell.Io
 import "Shortcut.js" as Shortcut
 import qs.Commons
 import qs.Commons as Commons
@@ -29,17 +28,6 @@ KeyboardPanel {
   readonly property var shortcut: Shortcut.parse(shortcutRecords)
   readonly property string shortcutChord: shortcut ? shortcut.chords.join(" / ") : ""
   readonly property string shortcutAction: !shortcut ? "" : shortcut.line ? "setup" : "edit"
-
-  // KeyboardPanel's default property takes visual items only, so hold the Process in a property.
-  readonly property Process shortcutProcess: Process {
-    id: shortcutProcess
-    running: root.open
-    command: ["omarchy-menu-keybindings", "--records"]
-    stdout: StdioCollector { id: shortcutOutput; waitForEnd: true }
-    onExited: (code, status) => {
-      root.shortcutRecords = code === 0 && status === 0 ? shortcutOutput.text : ""
-    }
-  }
 
   function editShortcut() {
     const path = Quickshell.env("HOME") + "/.config/hypr/bindings.lua"

@@ -5,6 +5,7 @@ import "Pace.js" as Pace
 
 Column {
   id: gauge
+  property color surface: Commons.Color.popups.background
   property var pace: null
   property var gaugePalette: null
   required property color fallbackColor
@@ -28,7 +29,7 @@ Column {
       width: filled ? (gauge.card ? 6 : 7) + Math.abs(index - 2) * 2 : (gauge.card ? 3 : 4)
       height: gauge.card ? 1.5 : 2
       radius: 1
-      color: filled ? Pace.color(gauge.pace.color, Commons.Color, gauge.fallbackColor, gauge.gaugePalette) : gauge.fallbackColor
+      color: filled ? Pace.color(gauge.pace.color, Commons.Color, gauge.fallbackColor, gauge.gaugePalette, gauge.surface) : gauge.fallbackColor
       opacity: filled ? 1 : 0.22
     }
   }

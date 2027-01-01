@@ -117,6 +117,8 @@ QtObject {
       add()
     }, () => widgets.every(widget => widget.providerSnapshots.muse?.limitsFetchedAt))
     expectSameReadings(widgets, "start")
+    yield* soon(() => widgets.every(w => w.shortcutChord === "SUPER + CTRL + Q"), "first hover missing shortcut")
+    yield* run('test "$(wc -l < "$HOME/shortcut-reads")" = 1')
     config.reload()
     check(config.text().includes("font-size = 14") && widgets.every(w => w.baseFontSize === 14), "late injection was not migrated")
 
@@ -170,6 +172,10 @@ QtObject {
     yield* until(() => !ShellState.host())
     expectParses(recordCount, "the first bar after all had left", add)
     expectSameReadings(widgets, "first bar after all had left")
+    yield* run('test "$(wc -l < "$HOME/shortcut-reads")" = 1 && touch "$HOME/unbound"')
+    widgets[0].popupOpen = true
+    yield* soon(() => widgets[0].shortcutChord === "", "panel did not reread removed shortcut")
+    widgets[0].popupOpen = false
 
     // Each part below needs the real FileView: a stand-in cannot show links or permissions.
     function* coldStart(setup, settings) {

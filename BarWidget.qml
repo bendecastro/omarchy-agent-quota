@@ -6,6 +6,7 @@ import "Usage.js" as Usage
 import "Visibility.js" as Visibility
 import "Refresh.js" as Refresh
 import "ShellState.js" as ShellState
+import "Shortcut.js" as Shortcut
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
@@ -26,7 +27,10 @@ BarWidget {
   property var settingsIssue: null
   readonly property string settingsPath: Settings.path(Quickshell.env("XDG_CONFIG_HOME"), Quickshell.env("HOME"))
 
+  property string shortcutRecords: ""
+  readonly property string shortcutChord: Shortcut.parse(shortcutRecords)?.chords.join(" / ") || ""
   property bool popupOpen: false
+  onPopupOpenChanged: if (popupOpen) ShellState.host()?.readShortcut()
   readonly property bool opened: popupOpen
   property string popupTab: "overview"
   property string hoveredProvider: ""
@@ -95,6 +99,18 @@ BarWidget {
   Commons.Translations {
     id: translations
     directory: Qt.resolvedUrl("i18n")
+  }
+
+  function readShortcut() {
+    shortcutProcess.running = true
+  }
+
+  Process {
+    id: shortcutProcess
+    running: reader.active && ShellState.shortcutRecords === null
+    command: ["omarchy-menu-keybindings", "--records"]
+    stdout: StdioCollector { id: shortcutOutput; waitForEnd: true }
+    onExited: (code, status) => ShellState.shareShortcut(code === 0 && status === 0 ? shortcutOutput.text : "")
   }
 
   function open() {
@@ -410,7 +426,7 @@ BarWidget {
     active: root.bar !== null && (root.hoverOpen || item !== null)
     sourceComponent: Component {
       HoverCard {
-        shortcutChord: popupLoader.item ? popupLoader.item.shortcutChord : ""
+        shortcutChord: root.shortcutChord
         anchorItem: root.hoveredItem || root
         bar: root.bar
         owner: hoverOwner
@@ -470,6 +486,7 @@ BarWidget {
         bar: root.bar
         owner: root
         open: root.popupOpen
+        shortcutRecords: root.shortcutRecords
         strings: translations
         refreshing: root.refreshing
         refreshFeedback: root.refreshFeedback

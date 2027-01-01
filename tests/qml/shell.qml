@@ -494,6 +494,10 @@ SettingsPopup {
       providerSnapshots = { claude: { setup: true, windows: [] } }
       navigate({ row: "claude:setup", action: "setup" })
       expect("claude:setup", "setup")
+      signIn = Object.assign(SignIn.initial(), { provider: "claude", stage: "error", error: "Failed" })
+      expect("header", "cancel")
+      signIn = SignIn.initial()
+      navigate({ row: "claude:setup", action: "setup" })
       providerSnapshots = ({})
       revealCursor(panel, "settings")
       testRowsMatchDrawnControls()

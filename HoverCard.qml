@@ -21,6 +21,12 @@ PopupCard {
 
   triggerMode: "hover"
 
+  readonly property TextMetrics paceLabelMetrics: TextMetrics {
+    font.family: Style.font.family
+    font.pixelSize: Style.font.caption
+    text: root.t("overview.tokenmaxxing", "Tokenmaxxing")
+  }
+
   readonly property var card: {
     const s = root.strings
     return Card.present(root.snapshot, {
@@ -159,6 +165,7 @@ PopupCard {
 
             Text {
               visible: winCard.modelData.paceLabelVisible
+              width: Math.ceil(root.paceLabelMetrics.advanceWidth)
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: winCard.modelData.paceLabel

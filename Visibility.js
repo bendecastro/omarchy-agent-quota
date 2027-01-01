@@ -58,12 +58,11 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
   const labelRole = (snapshot.setup || snapshot.reauth || snapshot.error || snapshot.stale) ? 'urgent' : ''
   const failedQuestion = !!snapshot.failed
     && (failures >= 2 || hasZeroLeft(snapshot) || !(age >= 0 && age < staleLimit(snapshot, settings)))
-  const question = !!(!settings.quietMode && (snapshot.stale || failedQuestion || snapshot.error))
-  if (question) {
-    const shown = !!(failedQuestion || snapshot.error)
+  if (!settings.quietMode && (snapshot.stale || failedQuestion || snapshot.error)) {
+    const question = !!(failedQuestion || snapshot.error)
       || (now >= graceUntil && !calmStale(snapshot, settings, now, lastFreshAutoNeeded, failures))
-    return { question: settings.autoMode || shown, shown: !settings.autoMode || shown, reason: snapshot.error ? 'error' : failedQuestion ? 'failed' : 'stale', driver: snapshot.windows[0],
-      autoNeeded: shown, sessions: [], weekly: [], showSessionPace: false,
+    return { question, shown: !settings.autoMode || question, reason: snapshot.error ? 'error' : failedQuestion ? 'failed' : 'stale', driver: snapshot.windows[0],
+      autoNeeded: question, sessions: [], weekly: [], showSessionPace: false,
       showWeeklyPace: false, labelRole, credits: { shown: false, expiry: false } }
   }
   let lastDaySurplus = false
@@ -117,7 +116,7 @@ function layout(snapshot, settings, now, graceUntil = 0, lastFreshAutoNeeded, re
   const shown = !settings.autoMode || (!snapshot.setup && autoNeeded)
   const showSessionPace = sessions.length > 0 && snapshot.sessionPace !== null
   const showWeeklyPace = weekly.length > 0 && snapshot.weeklyPace !== null
-  return { question, reason, driver, sessions, weekly, autoNeeded, shown, showSessionPace, showWeeklyPace, labelRole, credits }
+  return { question: false, reason, driver, sessions, weekly, autoNeeded, shown, showSessionPace, showWeeklyPace, labelRole, credits }
 }
 
 function enabled(mode, urgent) {

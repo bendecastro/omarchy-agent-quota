@@ -7,7 +7,7 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 ## Shell roles
 
 - Bar text: [ProviderItem.qml](../../ProviderItem.qml) uses `bar.foreground` and `bar.urgent`, falling back to `Commons.Color.foreground` and `.urgent`.
-- Status: Auto uses `Commons.Color.warning` for the stale or failed question mark. Otherwise `labelColor` selects urgent for non-idle setup, stale, error or missing windows; a window's own colour takes precedence for its value.
+- Status: On and Auto use `Commons.Color.warning` for the stale or failed question mark. Otherwise `labelColor` selects urgent for non-idle setup, stale, error or missing windows; a window's own colour takes precedence for its value.
 - Popup text: `Commons.Color.popups.text` for labels, reduced opacity for secondary details, `Commons.Color.urgent` for Stale.
 - Popup frame and action states: leave background, border, hover and selection to `Ui/PopupCard.qml` and `Ui/Button.qml`.
 - Bar type: `bar.fontFamily` or `Style.font.family`; [BarWidget.qml](../../BarWidget.qml) sets `baseFontSize` from `fontSize` (default 11, minimum 8), with one extra pixel for percentages.
@@ -16,6 +16,8 @@ Shell paths below are relative to `/usr/share/omarchy/shell/`.
 - Local geometry: the bar strip uses a 6 px gap, pills have 6 px horizontal padding, and logos and gauges use surface-specific dimensions rather than shell spacing tokens.
 
 ## Quota colours
+
+On light surfaces (relative luminance at least 0.5, as for provider marks), `Pace.color` scales the sRGB channels of `warning`, `onPace` and `surplus` together until contrast reaches 4.5:1. The surface is the popup background or the pill fill over the bar background, including hover. Passing colours, dark surfaces, urgent red and drain orange are unchanged.
 
 [Usage.js](../../Usage.js) supplies semantic roles (`warning`, `urgent`, `onPace`, `surplus`); [Card.js](../../Card.js) adds `drain`. [ThemeColors.qml](../../ThemeColors.qml) reads `green` (`color2`), `magenta` (`color5`) and `orange` from the active theme’s `colors.toml` and reloads when `Commons.Color` swaps themes. QML passes `Commons.Color` and `ThemeColors.palette` to [Pace.color](../../Pace.js) to resolve them.
 

@@ -103,7 +103,7 @@ test('a calm fresh reading lets its stale successor stay off the bar until a sec
   assert.equal(read(-1, now - 600000).shownOnBar, true)
 })
 
-test('failed refresh keeps the hover windows on Auto and leaves On gauges unchanged', () => {
+test('failed refresh keeps the hover windows on Auto and replaces On gauges with a question', () => {
   const Usage = load('Usage.js')
   const Visibility = load('Visibility.js')
   const Card = load('Card.js')
@@ -120,9 +120,9 @@ test('failed refresh keeps the hover windows on Auto and leaves On gauges unchan
   assert.equal(snapshot.error, false)
   assert.equal(snapshot.limitsFetchedAt, now)
   const on = Visibility.publish('codex', codex, { ...settings, autoProviders: [] }, { refreshHistory, graceUntil: 0, memory: {}, agentId: Usage.agentId }, now)
-  assert.ok(on.failed && !on.error && on.pillLayout.showSessionPace && on.pillLayout.showWeeklyPace)
-  assert.equal(on.sessionPace, codex.sessionPace)
-  assert.equal(on.weeklyPace, codex.weeklyPace)
+  assert.ok(on.failed && !on.error && on.pillLayout.question && !on.pillLayout.showSessionPace && !on.pillLayout.showWeeklyPace)
+  assert.equal(on.sessionPace, null)
+  assert.equal(on.weeklyPace, null)
 })
 
 test('only monitored sessions affect freshness, and expired unmonitored sessions are not displayed', () => {
@@ -162,7 +162,7 @@ test('Codex primary and secondary sub-day windows keep independent histories and
     snap.failed = true
     snap.pillLayout = Visibility.layout(snap, { autoMode: true }, now)
     const view = Card.present(snap, { providerMode: 'auto', overview: false, age: '1m', t: () => 'Retry', paceLabel: Pace.label })
-    assert.equal(view.summaryText, '5-hour: Retry')
+    assert.equal(view.summaryText, 'Retry')
   }
   assert.deepEqual(Object.values(history).map(series => series.entries.length), [2, 2])
 })

@@ -69,7 +69,6 @@ function present(snapshot, options) {
     return !pace || pace.balanceStep === 0 || pace.balanceStep === 1
   }
 
-
   function blocker() {
     if (snapshot.paused) {
       const app = snapshot.provider === 'claude' ? 'Claude Code' : 'Grok'
@@ -77,21 +76,18 @@ function present(snapshot, options) {
       return (snapshot.renewal === 'failed' ? t('why.renewFailed', 'Login renewal failed. Start %1.')
         : t('why.paused', 'Start %1 to refresh')).replace('%1', app)
     }
-    if (!degraded) return ''
     if (!rawWindows.length) return statusSummary()
-    let line = ''
     if (snapshot.failed && !snapshot.stale) {
-      line = snapshot.authHelpText
+      return snapshot.authHelpText
         ? t('why.failedWithAdvice', 'Could not read usage. ') + snapshot.authHelpText
         : t('why.failed', 'Could not read usage. Refresh to retry.')
-    } else {
-      const advice = snapshot.authHelpText || t('why.refresh', 'Refresh to update.')
-      line = age ? t('why.stale', '').replace('%1', age) + ' ' + advice : advice
     }
-    return line
+    const advice = snapshot.authHelpText || t('why.refresh', 'Refresh to update.')
+    return age ? t('why.stale', '').replace('%1', age) + ' ' + advice : advice
   }
 
   const hasDriver = rawWindows.some(win => isDriver(win))
+  const hoverGauge = !overview && rawWindows.some(win => paceForWindow(win) != null || isBlocked(win))
   const hasCookedWindow = rawWindows.some(win => win.left === 0)
 
   const windows = rawWindows.map(win => {
@@ -117,10 +113,10 @@ function present(snapshot, options) {
       pace: winPace,
       paceLabel: paceLabelText,
       paceColorRole: winPace ? winPace.color : (win.color || ''),
-      paceGaugeOpacity: overview ? (winPace !== null ? (calmPace ? 0.72 : 1.0) : 0) : 1.0,
+      paceGaugeOpacity: winPace == null ? 0 : overview && calmPace ? 0.72 : 1.0,
       paceLabelOpacity: overview ? (calmPace ? 0.72 : 1.0) : 1.0,
-      paceVisible: overview ? (winPace !== null || blocked) : (winPace !== null),
-      paceLabelVisible: overview ? (paceLabelText !== '' || (degraded && hasCookedWindow)) : (paceLabelText !== ''),
+      paceVisible: overview ? (winPace !== null || blocked) : hoverGauge,
+      paceLabelVisible: paceLabelText !== '' || (degraded && hasCookedWindow) || hoverGauge,
       resetText: win.resetText || '',
       resetAtText: win.resetAtText || '',
       resetOpacity: overview ? (blocked || degraded ? 0.85 : 0.7) : (blocked ? 0.85 : 0.65),

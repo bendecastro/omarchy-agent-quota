@@ -8,6 +8,7 @@ var visibilityMemory = {}
 // The latest reading of every supported provider, shown by all bars.
 var readings = {}
 var drains = {}
+var shortcutRecords = null
 var settingsText = null
 var preferences = null
 var settingsIssue = null
@@ -31,6 +32,7 @@ function register(widget) {
   live.push(widget)
   widget.readings = readings
   widget.drains = drains
+  widget.shortcutRecords = shortcutRecords || ""
   widget.showSignIn(session.state)
   if (shared.running) widget.showRefresh(shared.feedback, true)
   if (isHost(widget)) widget.becomeHost()
@@ -79,6 +81,11 @@ function shareReadings(from, next) {
   if (!isHost(from)) return
   readings = next
   for (const widget of live) widget.readings = readings
+}
+
+function shareShortcut(records) {
+  shortcutRecords = records
+  for (const widget of live) widget.shortcutRecords = records
 }
 
 function shareSettings(from, text, parsed) {

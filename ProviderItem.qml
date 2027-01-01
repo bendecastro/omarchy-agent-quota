@@ -54,7 +54,7 @@ BarClickTarget {
       y: (parent.height - height) / 2
       textFormat: Text.PlainText
       text: winLabel.windowData ? (winLabel.windowData.left + "%") : ""
-      color: Pace.color(winLabel.windowData?.color, Commons.Color, root.labelColor)
+      color: Pace.color(winLabel.windowData?.color, Commons.Color, root.labelColor, root.gaugePalette, root.pillSurface)
       font.family: root.labelFontFamily
       font.pixelSize: root.baseFontSize + 1
       renderType: Text.NativeRendering
@@ -94,6 +94,7 @@ BarClickTarget {
     }
   }
 
+  readonly property color pillSurface: Qt.tint(Commons.Color.bar.background, pill.color)
   readonly property var pillLayout: usage.pillLayout
   readonly property var sessionDetails: pillLayout.sessions.filter(win => win.showNumber || win.showCountdown)
 
@@ -138,6 +139,7 @@ BarClickTarget {
       visible: root.pillLayout.showSessionPace
       pace: root.usage.sessionPace
       gaugePalette: root.gaugePalette
+      surface: root.pillSurface
       fallbackColor: root.labelColor
     }
 
@@ -166,7 +168,7 @@ BarClickTarget {
       y: (content.height - height) / 2
       textFormat: Text.PlainText
       text: root.usage.idle ? "—" : "?"
-      color: root.pillLayout.question ? Commons.Color.warning : root.usage.idle ? root.normalTextColor : root.labelColor
+      color: root.pillLayout.question ? Pace.color("warning", Commons.Color, root.labelColor, root.gaugePalette, root.pillSurface) : root.usage.idle ? root.normalTextColor : root.labelColor
       opacity: root.usage.idle ? 0.65 : 1.0
       font.family: root.labelFontFamily
       font.pixelSize: root.baseFontSize
@@ -178,6 +180,7 @@ BarClickTarget {
       visible: root.pillLayout.showWeeklyPace
       pace: root.usage.weeklyPace
       gaugePalette: root.gaugePalette
+      surface: root.pillSurface
       fallbackColor: root.labelColor
     }
 
@@ -240,7 +243,7 @@ BarClickTarget {
         Text {
           textFormat: Text.PlainText
           text: root.usage.resetCredits ? root.usage.resetCredits.barExpiryText : ""
-          color: Pace.color(root.usage.resetCredits?.expiryColor, Commons.Color, root.labelColor)
+          color: Pace.color(root.usage.resetCredits?.expiryColor, Commons.Color, root.labelColor, root.gaugePalette, root.pillSurface)
           font.family: root.labelFontFamily
           font.pixelSize: root.baseFontSize
           renderType: Text.NativeRendering

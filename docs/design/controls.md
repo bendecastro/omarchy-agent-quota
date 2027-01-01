@@ -50,7 +50,7 @@ Right-click on the fallback always opens Settings, and middle-click refreshes al
 
 [HoverCard.qml](../../HoverCard.qml) follows the hovered pill; the bar timers delay opening by 260 ms and closing by 180 ms, with a 350 ms warm period for quick return.
 The card shows one snapshot with Auto or Quiet, Stale/Failed indicator, blocker diagnosis (above dimmed last-known windows when stale or failed), windows, Fable, reset details, banked and Fable reset rows, and extra lines as applicable; middle-clicking it refreshes that provider.
-Hover shows no permanent click-hint tutorial or static plan label; when a keyboard shortcut chord is bound, the chord appears alone below a separator at the bottom.
+Hover aligns percentages by reserving the same pace label width as Overview and leaving an invisible gauge slot for Grounded. Hover shows no permanent click-hint tutorial or static plan label; when a keyboard shortcut chord is bound, the chord appears alone below a separator at the bottom.
 [SettingsPopup.qml](../../SettingsPopup.qml) anchors to the widget and switches between Overview and Settings.
 Overview titles the card Agent Quota with borderless Refresh and Settings gear icon buttons; Settings titles the card Settings with a borderless Refresh icon and an Overview button.
 Overview repeats enabled providers, including hidden Auto and Quiet providers, with compact window rows and a per-provider refresh button rather than embedding HoverCard; middle-clicking a provider card also refreshes that provider.
@@ -81,7 +81,7 @@ Each draws five segments from the centre toward the top for surplus and bottom f
 ## Keyboard shortcut
 
 Use one `CursorButton` for the chord (edit) or Set up… (copy and edit), with the same row key for both.
-Read `omarchy-menu-keybindings --records` once per panel open. Hide the row and omit its cursor target when `Shortcut.parse` returns `null`.
+The host reads `omarchy-menu-keybindings --records` asynchronously at shell startup and once per panel open, sharing the result across bars. Hide the row and omit its cursor target when `Shortcut.parse` returns `null`.
 The hover hint reuses the last panel result; it never runs the command itself.
 This is a Hyprland binding, not a stored plugin setting. Open the editor and never write the binding directly.
 

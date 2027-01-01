@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const source = readFileSync(new URL('../../SettingsPopup.qml', import.meta.url), 'utf8')
@@ -114,4 +114,40 @@ test('a running drain takes the theme orange, or plain text in a theme without o
   const theme = { popups: { text: 'popup' }, warning: 'warning', urgent: 'urgent', accent: 'accent' }
   assert.equal(Pace.color('drain', theme, 'pill', Pace.parsePalette('orange = "#f29f6d"')), '#f29f6d')
   assert.equal(Pace.color('drain', theme, 'pill', Pace.parsePalette('')), 'pill')
+})
+
+test('quota colours reach 4.5:1 on light cards and pills without changing passing colours or dark themes', () => {
+  const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16))
+  function luminance(hex) {
+    const [r, g, b] = rgb(hex).map(n => n <= 10 ? n / 3294.6 : ((n / 255 + .055) / 1.055) ** 2.4)
+    return .2126 * r + .7152 * g + .0722 * b
+  }
+  function contrast(a, b) {
+    const ratio = (luminance(a) + .05) / (luminance(b) + .05)
+    return Math.max(ratio, 1 / ratio)
+  }
+  const themes = globSync('/usr/share/omarchy/themes/*/colors.toml').map(path => {
+    const text = readFileSync(path, 'utf8')
+    return Object.fromEntries([...text.matchAll(/^(\w+)\s*=\s*"([^"]+)"/gm)].map(([, key, value]) => [key, value]))
+  })
+  // Also exercise both modes on CI without an Omarchy installation.
+  for (const mode of ['light', 'dark']) themes.push({ mode, background: mode === 'light' ? '#ffffff' : '#101010',
+    foreground: '#666666', yellow: '#ffc000', green: '#008000', magenta: '#F088FF', red: '#fe0000', orange: '#ff8000' })
+  for (const palette of themes) for (const alpha of [0, .07, .13]) {
+    const { background, foreground, mode, green, magenta, yellow, red, orange } = palette
+    const fill = rgb(background).map((n, i) => Math.round(n * (1 - alpha) + rgb(foreground)[i] * alpha))
+    const surface = '#' + fill.map(n => n.toString(16).padStart(2, '0')).join('')
+    const theme = { warning: yellow, urgent: red, accent: palette.accent, popups: { background, text: foreground } }
+    for (const [role, original] of Object.entries({ warning: yellow, onPace: green, surplus: magenta === red ? palette.accent : magenta, urgent: red, drain: orange || foreground })) {
+      const color = Pace.color(role, theme, foreground, palette, alpha ? surface : undefined)
+      if (mode === 'dark' || ['urgent', 'drain'].includes(role) || contrast(original, surface) >= 4.5) {
+        assert.equal(color, original)
+      } else {
+        assert.ok(contrast(color, surface) >= 4.5, `${role}: ${color} against ${surface}`)
+        const scale = Math.max(...rgb(color)) / Math.max(...rgb(original))
+        assert.ok(scale > 0 && scale < 1)
+        rgb(color).forEach((value, i) => assert.ok(Math.abs(value - rgb(original)[i] * scale) <= 1))
+      }
+    }
+  }
 })

@@ -32,6 +32,13 @@ printf '{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}\n' > "$tmp
 : > "$tmp/usage/claude.json"
 printf '{' > "$tmp/usage/grok.json"
 node tests/qml/perf-look/records.mjs "$tmp/.local/state/omarchy/agents/usage" normal
+cat > "$tmp/omarchy-menu-keybindings" <<'EOF'
+#!/bin/sh
+echo read >> "$HOME/shortcut-reads"
+[ ! -f "$HOME/unbound" ] || exit 0
+printf "SUPER CTRL + Q  → Quota\texec\tomarchy-shell shell toggle bc.agent-quota\n"
+EOF
+chmod +x "$tmp/omarchy-menu-keybindings"
 ln -s /usr/bin/timeout "$tmp/timeout"
 for app in claude grok; do
   cat > "$tmp/$app" <<'EOF'

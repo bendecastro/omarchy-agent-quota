@@ -297,7 +297,7 @@ test('Auto delays the ? pill until a second consecutive failure unless error, Co
     const result = Visibility.layout(snapshot, settings, now, graceUntil, remembered, refreshFailures)
     const pinned = Visibility.layout(snapshot, { ...settings, autoMode: false }, now, graceUntil, remembered, refreshFailures)
     assert.equal(pinned.shown, true, label)
-    assert.equal(pinned.question, result.shown && result.question, label)
+    assert.equal(pinned.question, result.question, label)
     if (state.stale || pinned.question) {
       assert.equal(pinned.sessions.length + pinned.weekly.length, 0, label)
       assert.equal(pinned.showWeeklyPace || pinned.showSessionPace, false, label)
@@ -315,7 +315,7 @@ test('Auto delays the ? pill until a second consecutive failure unless error, Co
       const maxAge = refreshFailures > 0 ? staleLimit : hour
       const calm = remembered === false && age >= 0 && age < maxAge && !zeroLeft && refreshFailures < 2
       const expected = !calm && now >= graceUntil
-      assert.equal(result.question, true, label)
+      assert.equal(result.question, expected, label)
       assert.equal(result.shown, expected, label)
       assert.equal(result.autoNeeded, expected, label)
     }
@@ -392,7 +392,7 @@ test('publish updates remembered Auto need only on non-stale, non-failed, non-er
   const afterGrace = Visibility.publish('codex', {
     ...mildFresh, stale: true, limitsStale: false, expiredAt,
   }, heldSettings, { memory, refreshHistory: {} }, expiredAt + 90000)
-  assert.equal(afterGrace.pillLayout.question, true)
+  assert.equal(afterGrace.pillLayout.question, false)
   assert.equal(afterGrace.shownOnBar, false)
 })
 
@@ -488,7 +488,7 @@ test('publish holds a freshly expired reading for 90s until a post-reset refresh
   const setupRes = Visibility.publish('codex', setupReading, settings, { memory: memSetup, refreshHistory: {} }, fetchedAt + 1000)
   assert.equal(setupRes.failed, false)
   assert.equal(setupRes.pillLayout.labelRole, 'urgent')
-  assert.equal(Visibility.publish('codex', reading, settings, { memory: memSetup, refreshHistory: {} }, expiredAt).pillLayout.question, true)
+  assert.equal(Visibility.publish('codex', reading, settings, { memory: memSetup, refreshHistory: {} }, expiredAt).pillLayout.question, false)
   // Setup wrote autoNeeded: false so calmStale applies to expired reading.
   assert.equal(Visibility.publish('codex', reading, settings, { memory: memSetup, refreshHistory: {} }, expiredAt).shownOnBar, false)
 
@@ -502,7 +502,7 @@ test('publish holds a freshly expired reading for 90s until a post-reset refresh
   assert.equal(afterSetupSkip.pillLayout.question, false)
   // And setup still updated autoNeeded: false (after grace expires, calmStale hides it).
   const afterSetupSkipExpired = Visibility.publish('codex', reading, settings, { memory: memSetupSkip, refreshHistory: {} }, expiredAt + 90000)
-  assert.equal(afterSetupSkipExpired.pillLayout.question, true)
+  assert.equal(afterSetupSkipExpired.pillLayout.question, false)
   assert.equal(afterSetupSkipExpired.shownOnBar, false)
 
   // Idle never calls for a pill.

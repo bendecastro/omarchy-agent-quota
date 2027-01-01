@@ -32,14 +32,40 @@ function parsePalette(raw) {
   }
 }
 
-function color(role, theme, plain = theme.popups.text, palette = null) {
-  if (role === 'warning') return theme.warning
+function color(role, theme, plain = theme.popups.text, palette = null, surface = theme.popups.background) {
+  if (role === 'warning') return readable(theme.warning, surface)
   if (role === 'urgent') return theme.urgent
-  if (role === 'onPace') return (palette && palette.green) || plain
+  if (role === 'onPace') return palette?.green ? readable(palette.green, surface) : plain
   if (role === 'drain') return (palette && palette.orange) || plain
   if (role === 'surplus') {
-    if (palette && palette.magenta && !sameColor(palette.magenta, theme.urgent)) return palette.magenta
-    return theme.accent || plain
+    if (palette && palette.magenta && !sameColor(palette.magenta, theme.urgent)) return readable(palette.magenta, surface)
+    return theme.accent ? readable(theme.accent, surface) : plain
   }
   return role || plain
+}
+
+// Scale sRGB channels together to preserve hue. Test rounded bytes, as drawn by Qt.
+function readable(ink, surface) {
+  function rgb(value) {
+    const hex = String(value).slice(-6)
+    return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16))
+  }
+  function luminance(bytes) {
+    const linear = bytes.map(n => n / 255).map(c => c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4))
+    return .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2]
+  }
+  if (!surface) return ink
+  const background = luminance(rgb(surface))
+  if (background < .5) return ink
+  const bytes = rgb(ink)
+  const limit = (background + .05) / 4.5 - .05
+  if (luminance(bytes) <= limit) return ink
+  const scaled = factor => bytes.map(n => Math.round(n * factor / 256))
+  let low = 0, high = 256
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2)
+    if (luminance(scaled(mid)) <= limit) low = mid
+    else high = mid
+  }
+  return '#' + scaled(low).map(n => n.toString(16).padStart(2, '0')).join('')
 }

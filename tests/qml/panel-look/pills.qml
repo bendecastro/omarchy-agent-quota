@@ -67,6 +67,7 @@ Window {
     { name: "Banked resets, 12m left (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, creditsExpiryMinutes: 12.5, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
     { name: "Drain (Codex Auto)", provider: "codex", snap: makeSnap("codex", { autoMode: true, drain: "running", sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.40, weeklyMinutes: 5760 }) },
     { name: "Drain offer (Gemini Auto)", provider: "gemini", snap: makeSnap("gemini", { autoMode: true, drain: "offered", ageMinutes: 90, sessionUsed: 0.42, sessionMinutes: 180, weeklyUsed: 0.35, weeklyMinutes: 5760 }) },
+    { name: "Old reading (Codex On)", provider: "codex", snap: makeSnap("codex", { ageMinutes: 90, sessionUsed: 0.4, sessionMinutes: 180, weeklyUsed: 0.3, weeklyMinutes: 5760 }) },
     { name: "Pinned failed (Codex On)", provider: "codex", snap: makeSnap("codex", { autoMode: false, failed: true, sessionUsed: 0.40, sessionMinutes: 180, weeklyUsed: 0.30, weeklyMinutes: 5760 }) },
     { name: "Pinned reauth (Grok On)", provider: "grok", snap: (() => {
       const now = Date.now()
