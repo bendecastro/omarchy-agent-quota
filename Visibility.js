@@ -150,7 +150,7 @@ function publish(provider, reading, settings, state, now) {
     : Array.isArray(settings.autoProviders) && settings.autoProviders.includes(provider)
   const quiet = settings.quietProviders?.includes(provider)
   const previous = memory.snapshots[provider]
-  if (!reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
+  if (!reading.paused && !reading.stale && !reading.error && !(last?.failed && last.fetchedAt === reading.limitsFetchedAt)) {
     if (reading.limitsFetchedAt > previous?.limitsFetchedAt && reading.windows.some(win =>
       previous.windows.some(old => old.kind === win.kind && old.index === win.index && old.left > win.left))) {
       memory.lastDrop[provider] = reading.limitsFetchedAt
@@ -160,6 +160,21 @@ function publish(provider, reading, settings, state, now) {
   const sinceDrop = now - memory.lastDrop[provider]
   const layoutSettings = Object.assign({}, settings, { quietMode: quiet, autoMode: !quiet && autoMode, recentUse: sinceDrop >= 0 && sinceDrop < hour })
   const cachedFresh = memory.snapshots[provider]
+  if (reading.paused) {
+    const enabled = provider === 'claude' ? settings.renewClaude !== false : settings.renewGrok !== false
+    const renewalFailed = enabled && last?.renewalFailures >= 2 && !(reading.limitsFetchedAt > last.fetchedAt)
+    const age = now - cachedFresh?.limitsFetchedAt
+    const hold = enabled && !quiet && !renewalFailed && age >= 0 && age < staleLimit(cachedFresh, settings)
+    const paused = Object.assign({}, reading, { stale: true })
+    const pillLayout = layout(hold ? cachedFresh : paused,
+      renewalFailed && !quiet ? Object.assign({}, layoutSettings, { autoMode: true }) : layoutSettings, now)
+    if (!hold) {
+      pillLayout.question = !quiet && renewalFailed
+      pillLayout.shown = !quiet && (!autoMode || renewalFailed)
+    }
+    const usage = Object.assign({}, hold ? cachedFresh : reading, { paused: true, stale: true, renewalFailed })
+    return withDrain(usage, pillLayout, pubState.drains?.[provider], now)
+  }
   const effective = !quiet && holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
   const sameFetch = !!last?.failed && last.fetchedAt === effective.limitsFetchedAt
   const failed = sameFetch && !effective.error && !effective.stale && !effective.setup && !effective.idle
@@ -170,18 +185,21 @@ function publish(provider, reading, settings, state, now) {
   if (quiet && pillLayout.showWeeklyPace && usage.weeklyPace.balanceStep === 2) {
     usage.weeklyPace = Object.assign({}, usage.weeklyPace, { color: 'surplus' })
   }
-  const drain = pubState.drains?.[provider]
-  if (drain && drain.until > now) {
-    usage.drain = drain
-    pillLayout.shown = true
-  }
   if (effective === reading) {
     rememberFresh(memory.autoNeeded, provider, usage, pillLayout)
   }
   const published = pillLayout.question && usage.failed
     ? Object.assign({}, usage, { sessionPace: null, weeklyPace: null })
     : usage
-  return Object.assign({}, published, { pillLayout, shownOnBar: pillLayout.shown })
+  return withDrain(published, pillLayout, pubState.drains?.[provider], now)
+}
+
+function withDrain(usage, pillLayout, drain, now) {
+  if (drain && drain.until > now) {
+    usage.drain = drain
+    pillLayout.shown = true
+  }
+  return Object.assign({}, usage, { pillLayout, shownOnBar: pillLayout.shown })
 }
 
 function publishAll(settings, records, state, now) {

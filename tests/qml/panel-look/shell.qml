@@ -23,6 +23,7 @@ SettingsPopup {
     "overview",
     "overview-drain",
     "overview-stale",
+    "overview-paused",
     "overview-weekly-cooked",
     "overview-setup",
     "overview-signin-waiting",
@@ -39,6 +40,7 @@ SettingsPopup {
     const after = minutes => new Date(now + minutes * 60000).toISOString()
     const snap = Usage.snapshot(provider, {
       schemaVersion: 1,
+      usageStatusText: opts.paused ? "Limits paused" : "",
       ready: true,
       tierLabel: opts.plan || "Plus",
       limitsFetchedAt: now - (opts.ageMinutes !== undefined ? opts.ageMinutes : 3) * 60000,
@@ -49,7 +51,7 @@ SettingsPopup {
       ]
     }, now)
     if (opts.authHelpText) snap.authHelpText = opts.authHelpText
-    const refreshHistory = {}
+    const refreshHistory = opts.paused ? { claude: { renewalFailures: 2 } } : {}
     if (opts.failed) {
       refreshHistory[Usage.agentId(provider)] = { failed: true, fetchedAt: snap.limitsFetchedAt, failures: 2 }
     }
@@ -60,6 +62,7 @@ SettingsPopup {
       provider,
       snap,
       {
+        renewGrok: false,
         quietProviders: opts.quiet ? [provider] : [],
         autoMode: !!opts.autoMode,
         sessionMode: "full",
@@ -110,6 +113,14 @@ SettingsPopup {
       } else {
         panel.resetCursor()
       }
+    } else if (name === "overview-paused") {
+      activeTab = "overview"
+      preferences = Settings.read({ providers: ["claude", "grok"] })
+      providerSnapshots = {
+        claude: makeSnap("claude", { autoMode: true, paused: true, ageMinutes: 90 }),
+        grok: makeSnap("grok", { autoMode: true, paused: true, limits: [] })
+      }
+      panel.resetCursor()
     } else if (name === "overview-stale") {
       activeTab = "overview"
       preferences = Settings.read({

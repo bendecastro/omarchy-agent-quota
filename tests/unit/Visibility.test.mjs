@@ -825,3 +825,27 @@ test('Quiet last-day Hoarding stays purple even with the session Cooked and disa
   assert.equal(before.weeklyPace.color, 'surplus')
   assert.equal(Visibility.publish('codex', reading(now + 1000), quiet, state, now + 1000).shownOnBar, false)
 })
+
+test('Auto holds a fresh look until stale or two renewal failures; disabled always hides', () => {
+  const good = { windows: [{ kind: 'weekly', left: 0 }], limitsFetchedAt: now }
+  for (const renewClaude of [true, false]) for (const renewalFailures of [0, 1, 2, 3])
+    for (const age of [0, 3599999, 3600000]) {
+      const state = { memory: {}, refreshHistory: { claude: { renewalFailures } } }
+      Visibility.publish('claude', good, settings, state, now)
+      const result = Visibility.publish('claude', { paused: true, stale: true, windows: [] },
+        { ...settings, renewClaude }, state, now + age)
+      assert.equal(result.shownOnBar, renewClaude && (age < 3600000 || renewalFailures >= 2))
+      assert.equal(result.pillLayout.question, renewClaude && renewalFailures >= 2)
+    }
+})
+
+test('On replaces retained numbers with a question only after the second failed renewal', () => {
+  const reading = { paused: true, stale: true, windows: [{ kind: 'weekly', left: 0 }] }
+  for (const renewalFailures of [2, 1, 0]) {
+    const state = { refreshHistory: { grok: { renewalFailures } } }
+    const pill = Visibility.publish('grok', reading, { ...settings, autoMode: false }, state, now).pillLayout
+    assert.equal(pill.shown, true)
+    assert.equal(pill.question, renewalFailures >= 2)
+    if (pill.question) assert.equal(pill.weekly.length, 0)
+  }
+})

@@ -6,7 +6,7 @@ import vm from 'node:vm'
 const ids = ['claude', 'codex', 'gemini', 'grok', 'muse']
 const modes = ['auto', 'off', 'on']
 const defaults = { providers: ids, autoProviders: ids, quietProviders: [], numberMode: 'auto', countdownMode: 'auto',
-  sessionMode: 'full', showResetCredits: true, fontSize: 11, horizontalMargin: 7.5 }
+  sessionMode: 'full', renewClaude: true, renewGrok: true, showResetCredits: true, fontSize: 11, horizontalMargin: 7.5 }
 const Settings = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Settings.js', import.meta.url), 'utf8'), Settings)
 
@@ -19,7 +19,7 @@ test('new files use the defaults and ignore retired switches', () => {
 test('all choices round-trip; invalid values default on migration and never save', () => {
   const text = Settings.format(defaults)
   for (const [key, values] of Object.entries({ numberMode: modes, countdownMode: modes,
-    sessionMode: ['full', 'bar', 'off'], showResetCredits: [true, false] })) {
+    sessionMode: ['full', 'bar', 'off'], showResetCredits: [true, false], renewClaude: [true, false], renewGrok: [true, false] })) {
     for (const value of [...values, 'bad', null, 0, typeof values[0] === 'string' ? false : 'false']) {
       const valid = values.includes(value)
       const legacy = typeof value === 'string' ? value.toUpperCase() : value
@@ -74,7 +74,7 @@ test('migration preserves every provider combination, ordering, gauge, sizes and
     const { issue, preferences } = Settings.parse(text)
     assert.equal(issue, null)
     assert.deepEqual(structuredClone(preferences), { providers, autoProviders, quietProviders: [], sessionMode: 'bar',
-      numberMode: 'on', countdownMode: 'off', fontSize: 13, horizontalMargin: 3.5, showResetCredits: false })
+      numberMode: 'on', countdownMode: 'off', fontSize: 13, horizontalMargin: 3.5, showResetCredits: false, renewClaude: true, renewGrok: true })
   }
   const legacy = { id: 'bc.agent-quota', providers: ['grok', 'codex'], showPace: false }
   assert.deepEqual([...Settings.parse(Settings.format(Settings.read(legacy))).preferences.autoProviders], legacy.providers)

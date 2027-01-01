@@ -591,3 +591,19 @@ test('drains keep only supported providers with valid, live entries, independent
   const mixed = bad.map(codex => JSON.stringify({ codex, gemini: live }))
   assert.deepEqual([...inputs, ...mixed].map(parse), [...inputs.map(() => []), ...mixed.map(() => ['gemini'])])
 })
+
+test('only the exact Claude and Grok pause triggers renewal, with or without retained limits', () => {
+  for (const id of ['claude', 'grok', 'codex', 'gemini', 'muse'])
+    for (const limits of [[], [weekly]])
+      for (const usageStatusText of ['Limits paused', 'Sign-in expired', 'Waiting for auth', 'Paused', '']) {
+        const snap = read({ limits, usageStatusText }, id)
+        assert.equal(!!snap.paused, ['claude', 'grok'].includes(id) && usageStatusText === 'Limits paused')
+      }
+})
+
+test('a pause without limits retains the last known weekly reset for Quiet', () => {
+  const history = {}
+  usage.snapshot('grok', record, now, history)
+  const snap = usage.snapshot('grok', { ...record, limits: [], usageStatusText: 'Limits paused' }, now + hour, history)
+  assert.equal(snap.weeklyResetAt, now + 84 * hour)
+})

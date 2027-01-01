@@ -32,6 +32,17 @@ printf '{"limitsFetchedAt":1234,"limitsStale":true,"updatedAt":"bad"}\n' > "$tmp
 : > "$tmp/usage/claude.json"
 printf '{' > "$tmp/usage/grok.json"
 node tests/qml/perf-look/records.mjs "$tmp/.local/state/omarchy/agents/usage" normal
+ln -s /usr/bin/timeout "$tmp/timeout"
+for app in claude grok; do
+  cat > "$tmp/$app" <<'EOF'
+#!/bin/sh
+[ "$PWD" = / ] || exit 1
+echo "${0##*/}" >> "$HOME/renewed"
+echo private-output
+echo private-output >&2
+EOF
+  chmod +x "$tmp/$app"
+done
 # Refresh stand-in: once ThreeBars.qml says so, gives the Codex record a new time. Gives up after about 4 s.
 cat > "$tmp/omarchy-agent-usage-update" <<'EOF'
 #!/usr/bin/bash
@@ -40,6 +51,11 @@ for ((i = 0; i < 200; i++)); do
   /usr/bin/sleep 0.02
 done
 printf -v now '%(%s)T000' -1
+for id in "${@:2}"; do
+  if [[ -f $HOME/renewed ]] && /usr/bin/grep -qx "$id" "$HOME/renewed"; then
+    /usr/bin/sed -i "s/\"usageStatusText\":\"Limits paused\",//;s/\"limitsFetchedAt\":[0-9]*/\"limitsFetchedAt\":$now/" "$HOME/.local/state/omarchy/agents/usage/$id.json"
+  fi
+done
 /usr/bin/sed -i "s/\"limitsFetchedAt\":[0-9]*/\"limitsFetchedAt\":$now/" "$HOME/.local/state/omarchy/agents/usage/codex.json"
 EOF
 chmod +x "$tmp/omarchy-agent-usage-update"
@@ -51,3 +67,4 @@ timeout 30 env -i OMARCHY_PATH="${shell%/shell}" LANG=C.UTF-8 HOME="$tmp" XDG_RU
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   "$qs" -p "$tmp/shell.qml" >"$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
 grep -F 'PASS SettingsPopup' "$tmp/log" || { cat "$tmp/log"; exit 1; }
+if grep -q private-output "$tmp/log"; then echo 'Renewal output leaked' >&2; exit 1; fi

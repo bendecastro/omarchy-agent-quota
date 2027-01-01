@@ -85,6 +85,11 @@ function present(snapshot, options) {
   }
 
   function blocker() {
+    if (snapshot.paused) {
+      const app = snapshot.provider === 'claude' ? 'Claude Code' : 'Grok'
+      return (snapshot.renewalFailed ? t('why.renewFailed', 'Login renewal failed. Start %1.')
+        : t('why.paused', 'Start %1 to refresh')).replace('%1', app)
+    }
     if (!degraded) return ''
     const driver = primaryWindow()
     if (!driver) return statusSummary()

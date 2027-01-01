@@ -56,7 +56,9 @@ Limits are fetched through Omarchy when older than 5 minutes; there is no poll s
 - Read on file change and every poll. Batch agents with unknown or over-300-second-old
   `limitsFetchedAt` into one Omarchy update at a time. Retry once at 300 seconds, then double
   retry delays up to 900 seconds for stale or unchanged results. Manual refresh respects a 180-second minimum per agent.
-  Omarchy owns authentication and collection. Suppress stale pace in all modes. Measure age
+  [Paused logins](settings.md#login-renewal) use separate timing and visibility rules:
+  the plugin may launch Claude Code or Grok under the same refresh lock, unless disabled in the file.
+  The provider apps own credentials and Omarchy collects limits. Outside a pause, suppress stale pace in all modes. Measure age
   from `limitsFetchedAt` using the monitored windows in [ADR 0002](decisions/0002-auto-visibility.md).
   If a refresh fails twice in a row (or once when a window is at 0% or past the staleness limit)
   while the last reading is still fresh, Auto hides its gauges and shows the

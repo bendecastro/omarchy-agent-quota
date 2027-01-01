@@ -30,6 +30,32 @@ Idle providers stay hidden on Auto. On shows a dash instead.
 Stale or failed readings hide both gauges. A live drain still shows the logo and flame.
 Quiet never shows percentages, countdowns, reset badges, dashes or question marks on the bar.
 
+## Login renewal
+
+When Omarchy reports **Limits paused**, Agent Quota runs the provider’s app and asks
+Omarchy for fresh limits. Claude Code sends a short prompt to Haiku, which uses a
+little quota. Grok lists models. The plugin discards the output and never reads
+credentials. An expired sign-in still needs you to sign in again.
+
+`renew-claude` and `renew-grok` both default to `on`, even in older files.
+To turn either off, add or change its line in the file, not the panel:
+
+```conf
+renew-claude = off
+renew-grok   = off
+```
+
+On and Auto try on the next poll. Quiet only tries with less than 24 hours left
+before the last known weekly reset. Refresh tries immediately, even on Quiet.
+Off providers never renew. With renewal disabled, Refresh only asks Omarchy for
+limits. Auto stays hidden; Overview tells you which app to start.
+
+While waiting, On and Auto keep the last fresh look for up to 30 minutes from
+fetch with a monitored session window, otherwise an hour. Auto then hides.
+After two failed attempts, On and Auto show `?`. Hover or open Overview to see
+which app to start. The first retry is after five minutes, then hourly. Waking
+the shell skips the retry delay.
+
 ## Display
 
 | Setting | File key | Values | Default |
