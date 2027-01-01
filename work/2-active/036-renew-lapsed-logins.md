@@ -11,8 +11,12 @@ Planned: bc-draft-to-ready 2027-01-01
 Dependencies: none new
 Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
+Build driver: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before it lands; the owner looks at the live bar before a push
+Review: OK with notes after one fix
+Reviewed by: pi · anthropic/claude-opus-5-6:medium
+Gate: `scripts/gate` passed on bc35020
 Rounds: 1 blocking reviews, 0 replans
 
 ## Requirements
@@ -59,3 +63,5 @@ While a login is paused the limits are still reread on the ordinary schedule (at
 - [x] Docs in the same change: a `README.md` line that the plugin does this, what Claude's costs and how to turn it off; `docs/settings.md`, `docs/glossary.md` (Paused), `docs/PRD.md`, a dated amendment to ADR 0005.
 
 ## Outcome
+
+Built 2027-01-01, merged in `945bed3`, fixed in `bc35020`. Open: the 20:10 test of `claude -p "/usage"` decides whether Claude's renewal can cost nothing. Left as is: on a Quiet provider's last day the card says `Start Claude Code to refresh` although the plugin renews it itself.
