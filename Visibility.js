@@ -162,16 +162,18 @@ function publish(provider, reading, settings, state, now) {
   const cachedFresh = memory.snapshots[provider]
   if (reading.paused) {
     const enabled = provider === 'claude' ? settings.renewClaude !== false : settings.renewGrok !== false
-    const renewalFailed = enabled && last?.renewalFailures >= 2
+    const renewalFailed = enabled && last?.renewalFailures >= 2 && !(reading.limitsFetchedAt > last.fetchedAt)
     const age = now - cachedFresh?.limitsFetchedAt
     const hold = enabled && !quiet && !renewalFailed && age >= 0 && age < staleLimit(cachedFresh, settings)
-    const pillLayout = layout(hold ? cachedFresh : { ...reading, stale: true }, layoutSettings, now)
+    const paused = Object.assign({}, reading, { stale: true })
+    const pillLayout = layout(hold ? cachedFresh : paused,
+      renewalFailed && !quiet ? Object.assign({}, layoutSettings, { autoMode: true }) : layoutSettings, now)
     if (!hold) {
       pillLayout.question = !quiet && renewalFailed
       pillLayout.shown = !quiet && (!autoMode || renewalFailed)
     }
-    return { ...(hold ? cachedFresh : reading), paused: true, stale: true, renewalFailed,
-      pillLayout, shownOnBar: pillLayout.shown }
+    const usage = Object.assign({}, hold ? cachedFresh : reading, { paused: true, stale: true, renewalFailed })
+    return withDrain(usage, pillLayout, pubState.drains?.[provider], now)
   }
   const effective = !quiet && holdResetGrace(reading, cachedFresh, layoutSettings, now, last) ? cachedFresh : reading
   const sameFetch = !!last?.failed && last.fetchedAt === effective.limitsFetchedAt
@@ -183,18 +185,21 @@ function publish(provider, reading, settings, state, now) {
   if (quiet && pillLayout.showWeeklyPace && usage.weeklyPace.balanceStep === 2) {
     usage.weeklyPace = Object.assign({}, usage.weeklyPace, { color: 'surplus' })
   }
-  const drain = pubState.drains?.[provider]
-  if (drain && drain.until > now) {
-    usage.drain = drain
-    pillLayout.shown = true
-  }
   if (effective === reading) {
     rememberFresh(memory.autoNeeded, provider, usage, pillLayout)
   }
   const published = pillLayout.question && usage.failed
     ? Object.assign({}, usage, { sessionPace: null, weeklyPace: null })
     : usage
-  return Object.assign({}, published, { pillLayout, shownOnBar: pillLayout.shown })
+  return withDrain(published, pillLayout, pubState.drains?.[provider], now)
+}
+
+function withDrain(usage, pillLayout, drain, now) {
+  if (drain && drain.until > now) {
+    usage.drain = drain
+    pillLayout.shown = true
+  }
+  return Object.assign({}, usage, { pillLayout, shownOnBar: pillLayout.shown })
 }
 
 function publishAll(settings, records, state, now) {

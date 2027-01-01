@@ -527,7 +527,7 @@ function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = fal
     const bar = {
       Refresh, Settings, Visibility, Usage: CountedUsage, ShellState: s, Date: FixedDate,
       settings: { providers: enabled, autoProviders: [] }, publications: 0, wentBlank: false,
-      lastTick: clock.now, graceUntil: 0, refreshHistory: s.shared.history, beforeRefresh: {}, ownsRefresh: false,
+      lastTick: clock.now, graceUntil: 0, refreshHistory: s.shared.history, beforeRefresh: {}, startedUpdate: [], ownsRefresh: false,
       refreshFeedback: {}, refreshing: false, postSignInRefresh: null, popupTab: 'overview',
       FileViewError: { FileNotFound: 'missing', Success: 'ok' },
       settingsPath: 'settings.conf', Qt: { callLater: fn => later.push(fn) },
@@ -571,7 +571,7 @@ function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = fal
 
   function remove(bar) {
     bars.splice(bars.indexOf(bar), 1)
-    s.detach(bar, clock.now, { started: bar.refreshProcess.command, interruptedError: 'interrupted' })
+    s.detach(bar, clock.now, { started: bar.startedUpdate, interruptedError: 'interrupted' })
     endTurn()
   }
 
@@ -954,4 +954,18 @@ test('a read-only file refuses panel changes; outside edits always win and a lat
   for (const bar of m.bars)
     assert.deepEqual([bar.preferences.sessionMode, bar.preferences.showResetCredits, bar.settingsIssue], ['full', false, null])
   assert.match(m.disk.config, /^font-size=19 # mine\n5-hour-window=full\n/)
+})
+
+test('unplugging during renewal frees the lock and wake retries from the surviving monitor', () => {
+  const m = monitors(2, ['claude'])
+  m.disk.claude = JSON.stringify({ schemaVersion: 1, ready: true, usageStatusText: 'Limits paused' })
+  const [host, peer] = m.bars
+  peer.refreshUsage(false, '')
+  assert.equal(m.owner, peer)
+  m.remove(peer)
+  assert.equal(m.s.shared.running, false)
+  assert.equal(m.s.shared.history.claude.renewalFailures, 1)
+  m.clock.now += 120001
+  host.poll()
+  assert.equal(m.owner, host)
 })

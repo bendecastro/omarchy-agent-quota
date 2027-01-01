@@ -107,7 +107,7 @@ test('BarWidget wiring lint: ShellState owns widget lifetime and polling', () =>
   assert.match(host, /reader\.active = true\s+readRecords\(Settings\.supportedProviders, ""\)/)
   assert.match(host, /scheduleResetWake\(\)/)
   assert.match(barWidget, /function noteTick\(now\)\s*\{[^}]*graceUntil = Refresh\.wakeUntil\(lastTick, now, graceUntil, ShellState\.shared\.completed\)/)
-  assert.match(barWidget, /ShellState\.tick\(Date\.now\(\)\)\s+root\.refreshUsage\(false, ""\)/)
+  assert.match(barWidget, /ShellState\.tick\(now\)\s+root\.refreshUsage\(false, "", false, wake\)/)
 })
 
 test('a running drain takes the theme orange, or plain text in a theme without one', () => {

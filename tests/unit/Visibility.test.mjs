@@ -820,3 +820,14 @@ test('Auto holds a fresh look until stale or two renewal failures; disabled alwa
       assert.equal(result.pillLayout.question, renewClaude && renewalFailures >= 2)
     }
 })
+
+test('On replaces retained numbers with a question only after the second failed renewal', () => {
+  const reading = { paused: true, stale: true, windows: [{ kind: 'weekly', left: 0 }] }
+  for (const renewalFailures of [2, 1, 0]) {
+    const state = { refreshHistory: { grok: { renewalFailures } } }
+    const pill = Visibility.publish('grok', reading, { ...settings, autoMode: false }, state, now).pillLayout
+    assert.equal(pill.shown, true)
+    assert.equal(pill.question, renewalFailures >= 2)
+    if (pill.question) assert.equal(pill.weekly.length, 0)
+  }
+})

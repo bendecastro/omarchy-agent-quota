@@ -306,3 +306,12 @@ test('missing app and timeout are silent and still reread limits under the lock'
     assert.equal(state.running, false)
   }
 })
+
+test('a newer set of retained limits starts a new pause even between polls', () => {
+  const state = { history: {} }
+  const records = { grok: paused }
+  const cmd = refresh.claim(state, records, now, false)
+  refresh.release(state, cmd, records, records, now)
+  const next = { grok: { ...paused, limitsFetchedAt: now + 1 } }
+  assert.ok(refresh.claim(state, next, now + 2, false).length)
+})

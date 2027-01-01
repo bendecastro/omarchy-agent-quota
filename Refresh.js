@@ -113,7 +113,8 @@ function claim(state, records, now, force, bypassFloor = false, preferences = {}
   if (!state.running) {
     state.renewals = []
     for (const id of Object.keys(records)) {
-      if (!records[id].paused && state.history[id]?.renewalFailures) clearAgent(state, id)
+      const last = state.history[id]
+      if (last?.renewalFailures && (!records[id].paused || records[id].limitsFetchedAt > last.fetchedAt)) clearAgent(state, id)
     }
   }
   const next = command(records, state.history, now, force, state.running, bypassFloor, preferences, wake, state.renewals)

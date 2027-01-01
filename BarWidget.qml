@@ -40,6 +40,7 @@ BarWidget {
   property var readings: ShellState.readings
   property var drains: ShellState.drains
   property var beforeRefresh: ({})
+  property var startedUpdate: []
   readonly property int visibleProviderCount: countShown(providerSnapshots)
   readonly property var providerSnapshots: {
     const now = Date.now()
@@ -291,7 +292,7 @@ BarWidget {
 
   Component.onCompleted: ShellState.register(root)
   Component.onDestruction: ShellState.detach(root, Date.now(), {
-    started: refreshProcess.command,
+    started: startedUpdate,
     interruptedError: root.interruptedError
   })
 
@@ -485,14 +486,15 @@ BarWidget {
     }
   }
 
-  function refreshUsage(force, onlyAgent, bypassFloor) {
+  function refreshUsage(force, onlyAgent, bypassFloor, wake) {
     var records = ShellState.readRecords(preferences.providers, onlyAgent)
-    var command = Refresh.claim(ShellState.shared, records, Date.now(), force, !!bypassFloor)
+    var command = Refresh.claim(ShellState.shared, records, Date.now(), force, !!bypassFloor, preferences, !!wake)
     if (force || command.length) ShellState.publishRefresh()
     if (!command.length) return
     beforeRefresh = records
     ownsRefresh = true
-    refreshProcess.command = command
+    startedUpdate = command
+    refreshProcess.command = Refresh.processCommand(command, ShellState.shared.renewals)
     refreshProcess.running = true
   }
 
@@ -522,8 +524,10 @@ BarWidget {
     running: false
     repeat: true
     onTriggered: {
-      ShellState.tick(Date.now())
-      root.refreshUsage(false, "")
+      const now = Date.now()
+      const wake = now - root.lastTick > 120000
+      ShellState.tick(now)
+      root.refreshUsage(false, "", false, wake)
     }
   }
 
@@ -535,7 +539,7 @@ BarWidget {
       if (running || !root.ownsRefresh) return
       root.ownsRefresh = false
       var records = ShellState.readRecords(root.preferences.providers, "")
-      Refresh.release(ShellState.shared, command, root.beforeRefresh, records, Date.now())
+      Refresh.release(ShellState.shared, root.startedUpdate, root.beforeRefresh, records, Date.now())
       ShellState.publishRefresh()
     }
   }

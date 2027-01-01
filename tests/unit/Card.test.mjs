@@ -693,3 +693,12 @@ test('Drain follows banked resets, with the same mark and just the reset detail 
   }
   assert.deepEqual(actual, expected)
 })
+
+test('paused cards explain how to restore limits in hover and Overview', () => {
+  for (const overview of [true, false]) for (const renewalFailed of [true, false])
+    for (const [provider, name] of [['claude', 'Claude Code'], ['grok', 'Grok']]) {
+      const snap = { provider, paused: true, stale: true, renewalFailed }
+      assert.equal(card.present(snap, { overview, t }).summaryText,
+        renewalFailed ? `Login renewal failed. Start ${name}.` : `Start ${name} to refresh`)
+    }
+})

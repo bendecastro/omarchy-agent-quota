@@ -9,7 +9,7 @@ FloatingWindow {
   visible: true
   Item { id: target }
   property int index: 0
-  readonly property var cases: ["shortcut", "credits", "drain", "drain-offer", "credits-later", "credits-out", "stale", "stale-cooked", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "weekly-low", "session-cooked-hoarding", "pinned", "quiet"]
+  readonly property var cases: ["renewal", "shortcut", "credits", "drain", "drain-offer", "credits-later", "credits-out", "stale", "stale-cooked", "nudge", "hoarding", "mild", "severe", "cooked", "weekly-cooked", "weekly-low", "session-cooked-hoarding", "pinned", "quiet"]
   // Session and weekly percent used and minutes to reset that give each case its reason.
   readonly property var usedAndReset: ({
     nudge: [0.42, 35, 0.35, 5760], hoarding: [0.1, 180, 0.05, 5760], mild: [0.45, 180, 0.35, 5760],
@@ -27,7 +27,9 @@ FloatingWindow {
     const now = Date.now()
     const after = minutes => new Date(now + minutes * 60000).toISOString()
     const usage = usedAndReset[name] || [0.42, 180, 0.35, 4 * 1440]
-    const snap = Usage.snapshot("codex", {
+    const provider = name === "renewal" ? "claude" : "codex"
+    const snap = Usage.snapshot(provider, {
+      usageStatusText: name === "renewal" ? "Limits paused" : "", limitsStale: name === "renewal",
       schemaVersion: 1, ready: true, tierLabel: "Plus",
       limitsFetchedAt: now - (name === "stale" || name === "stale-cooked" ? 90 : 3) * 60000,
       resetCredits: name === "credits" ? {available: 2, nextExpiresAt: after(2 * 1440)}
@@ -44,10 +46,10 @@ FloatingWindow {
       state: name === "drain" ? "running" : "offered", until: after(1440), reset: name === "drain" ? after(1020) : null
     } }), now) : {}
     return Visibility.publish(
-      "codex",
+      provider,
       snap,
       { quietProviders: name === "quiet" ? ["codex"] : [], autoMode: name !== "pinned", sessionMode: "full", numberMode: "auto", countdownMode: "auto" },
-      { drains, refreshHistory: {}, agentId: Usage.agentId },
+      { drains, refreshHistory: { claude: { renewalFailures: 2 } }, agentId: Usage.agentId },
       now
     )
   }
@@ -57,7 +59,7 @@ FloatingWindow {
     anchorItem: target
     bar: null
     open: true
-    provider: "codex"
+    provider: host.scenario === "renewal" ? "claude" : "codex"
     providerMode: host.scenario === "pinned" ? "on" : host.scenario === "quiet" ? "quiet" : "auto"
     strings: host
     shortcutChord: host.scenario === "shortcut" ? "Super + Shift + Q" : ""

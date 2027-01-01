@@ -51,7 +51,7 @@ Plan review: none: cheap to undo, and every diff is reviewed before it lands; th
 ## Steps
 
 - [x] Paused flag in `Usage.js`, renewal choice, timing and command in `Refresh.js`, bar rule in `Visibility.js`, test first: every row above, the Quiet last-day edge, both providers paused at once, forced refresh, a missing app, a timeout.
-- [ ] Wiring in `BarWidget.qml`, settings lines, card texts; a `tests/qml` case with fake `claude` / `grok` / `omarchy-agent-usage-update` on `PATH` and two bars proving one renewal runs.
+- [x] Wiring in `BarWidget.qml`, settings lines, card texts; a `tests/qml` case with fake `claude` / `grok` / `omarchy-agent-usage-update` on `PATH` and two bars proving one renewal runs.
 - [ ] Docs in the same change: a `README.md` line that the plugin does this, what Claude's costs and how to turn it off; `docs/settings.md`, `docs/glossary.md` (Paused), `docs/PRD.md`, a dated amendment to ADR 0005.
 
 ## Outcome
