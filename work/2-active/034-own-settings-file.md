@@ -11,6 +11,7 @@ Planned: bc-draft-to-ready 2027-01-01
 Dependencies: none new
 Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
+Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before the next item builds on it; the owner looks at the live bar before a push
 
 ## Requirements
@@ -68,7 +69,7 @@ Plan review: none: cheap to undo, and every diff is reviewed before the next ite
 
 ## Steps
 
-- [ ] Parser, writer, migration and defaults as pure functions in `Settings.js`, test first: round trip keeps every byte, moving, missing keys, duplicates, bad lines, CRLF, migration from real-shaped `shell.json` entries (including absent `autoProviders` and leftover `showPace`).
+- [x] Parser, writer, migration and defaults as pure functions in `Settings.js`, test first: round trip keeps every byte, moving, missing keys, duplicates, bad lines, CRLF, migration from real-shaped `shell.json` entries (including absent `autoProviders` and leftover `showPace`).
 - [ ] Host-owned file in `BarWidget.qml` / `ShellState.js` replacing the `omarchy-bar set` queue; panel line for unread lines; extend `tests/qml` for a live edit, a panel change and a host hand-over on real files.
 - [ ] Docs in the same change: rewrite `docs/settings.md` for the file, `README.md` where it mentions settings, `.bc-agent/conventions/file-layout.md`, and a new `docs/decisions/0006-own-settings-file.md` (why not `shell.json`, what is lost: `omarchy bar set` and Omarchy's widget settings no longer change these options).
 
