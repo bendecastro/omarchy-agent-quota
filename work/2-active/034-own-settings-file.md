@@ -14,8 +14,8 @@ Planned by: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before the next item builds on it; the owner looks at the live bar before a push
 Rounds: 2 blocking reviews, 1 replans
-Reviewed by: pi · anthropic/claude-opus-5-6:medium, recheck openai-codex/gpt-6.3-astra:medium
-Gate: `scripts/gate` passed on 7c93bc4 (2027-01-01)
+Reviewed by: pi · anthropic/claude-opus-5-6:medium, rechecks openai-codex/gpt-6.3-astra:medium and round-3-reviewer
+Gate: `scripts/gate` passed on 4bb8a78 (2027-01-01)
 
 ## Requirements
 
@@ -95,3 +95,5 @@ Decided by the owner, 2027-01-01: drop it.
 Expected change: a few lines in `BarWidget.qml` and `ShellState.js`, two state-model rows, one sentence in `docs/settings.md`.
 
 ## Outcome
+
+Built 2027-01-01 in `337fe1e`, `2d0bef0`, `7c93bc4` and `46fcd68`. All settings now live in `~/.config/agent-quota/settings.conf`; existing ones are copied once from `shell.json`. The owner dropped "a change that cannot be saved still applies for the session" after two reviews: it is refused and the panel says so. That message stays until the next successful change. The owner has not seen it on the live bar yet.
