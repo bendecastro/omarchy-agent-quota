@@ -3,6 +3,7 @@
 3. 031-build-settings-tab-on-first-open
 4. 032-read-records-once-for-all-monitors
 7. 036-renew-lapsed-logins
+8. 037-council-design-fixes
 8. 028-vertical-bar-support
 9. 018-pace-warns-before-cooked
 10. 019-pill-shows-only-when-action-is-due
