@@ -2,7 +2,6 @@
 2. 030-publish-once-per-poll
 3. 031-build-settings-tab-on-first-open
 4. 032-read-records-once-for-all-monitors
-5. 034-own-settings-file
 6. 035-quiet-providers
 7. 036-renew-lapsed-logins
 8. 028-vertical-bar-support
