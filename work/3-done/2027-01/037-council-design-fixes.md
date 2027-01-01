@@ -14,6 +14,10 @@ Planned by: pi · anthropic/claude-opus-5-6:high
 Build driver: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: two council rounds tested the claims, every diff is reviewed before it lands, and the owner looks at the live bar before a push
+Review: OK after two fixes
+Reviewed by: pi · openai-codex/gpt-6.3-astra:medium
+Gate: `scripts/gate` passed on b5f582f
+Rounds: 2 blocking reviews, 0 replans
 
 ## Requirements
 
@@ -57,3 +61,4 @@ A live drain still shows its flame in every row. Setup and sign-in stay as they 
 
 ## Outcome
 
+Built 2027-01-01 in `43ecb7e`. The review found one fault, fixed at its cause in `b5f582f`: on a clear bar the plugin read `bar.foreground` instead of the wallpaper-adjusted `bar.barForeground`, for plain text and logos too, already before this item. Accepted as is: when Claude's renewal works but the fetch right after it fails, the next drop may count as use, so Quiet could show a red gauge for up to an hour. Shown on the live bar; not pushed.
