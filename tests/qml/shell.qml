@@ -12,7 +12,7 @@ SettingsPopup {
   preferences: Settings.read({ providers: ["codex", "claude", "gemini"] })
   palette: themeColors.palette
   readonly property ThemeColors themeColors: ThemeColors {}
-  onChange: (key, value) => preferences = Settings.apply(preferences, { key, value }).next
+  onChange: (key, value) => preferences = Settings.parse(Settings.change(Settings.format(preferences), key, value)).preferences
   property string refreshedProvider: ""
   onRefreshProvider: provider => refreshedProvider = provider
   property string switchedTab: ""

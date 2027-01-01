@@ -20,12 +20,8 @@ function shell() {
   function attach(id, lastTick = now) {
     const log = event => calls.push(`${id}:${event}`)
     const w = {
-      id, lastTick, graceUntil: 0, saveQueue: [], ownsRefresh: false,
+      id, lastTick, graceUntil: 0, ownsRefresh: false,
       preferences: {}, popupTab: 'overview',
-      syncFromSettings() {
-        const writer = s.host()
-        this.preferences = writer?.saveQueue.length ? writer.preferences : {}
-      },
       showSignIn(state) { this.state = state; log(state.stage || 'idle') },
       showRefresh(feedback, running) { this.feedback = feedback; log(`refresh ${running}`) },
       becomeHost() { log('host') },
@@ -41,7 +37,6 @@ function shell() {
         log('tick')
       },
       readRecords() { log('read'); this.reload?.() },
-      flushSaveQueue() { log('flush') },
       schedulePostSignInRefresh(pending) { this.postSignInRefresh = pending; log('restart') },
     }
     s.register(w)
@@ -62,26 +57,22 @@ test('T1–T2 first attach elects one host; idle peers never inherit last-batch 
 })
 
 test('T1–T6 only a departing host hands pending work to its first survivor before promotion', () => {
-  for (const count of [0, 1, 2]) for (const queued of [false, true]) for (const deferred of [false, true]) {
+  for (const count of [0, 1, 2]) for (const deferred of [false, true]) {
     const { s, attach, calls } = shell()
     const a = attach(0)
     const peers = Array.from({ length: count }, (_, i) => attach(i + 1))
-    const queue = queued ? [{ key: 'providers' }, { key: 'theme' }] : []
-    a.saveQueue = queue
     const pending = deferred ? { provider: 'gemini', agent: 'agy', at: now } : null
     a.postSignInRefresh = pending
     calls.length = 0
     s.detach(a, now, errors)
     assert.deepEqual([...s.widgets()], peers)
     assert.equal(s.host(), peers[0] ?? null)
-    assert.ok(!s.isHost(a)) // late save stop must return before slicing or syncing
+    assert.ok(!s.isHost(a))
     if (!count) {
       assert.deepEqual(calls, [])
       continue
     }
-    assert.deepEqual(calls, [...(queued ? ['1:flush'] : []), ...(deferred ? ['1:restart'] : []), '1:host'])
-    assert.deepEqual([...peers[0].saveQueue], queue)
-    assert.equal(a.saveQueue.length, 0)
+    assert.deepEqual(calls, [...(deferred ? ['1:restart'] : []), '1:host'])
     assert.equal(a.postSignInRefresh, null)
     if (pending) assert.deepEqual(peers[0].postSignInRefresh, pending)
     if (count === 2) {
@@ -264,7 +255,7 @@ test('S2/S9 last unplug revokes before TERM; first reattach sees interruption un
   }
 })
 
-test('S5–S7 detach order: release, flush, restart, revoke, resolve live or missing launcher, promote', () => {
+test('S5–S7 detach order: release, restart, revoke, resolve live or missing launcher, promote', () => {
   for (const target of ['other', 'same', 'gone', 'cancel']) for (const unplug of [true, false]) {
     const { s, attach, calls, Refresh } = shell()
     const a = attach(0), b = attach(1), c = attach(2)
@@ -275,7 +266,6 @@ test('S5–S7 detach order: release, flush, restart, revoke, resolve live or mis
     if (target === 'gone') s.detach(c, now, errors)
     const pending = { provider: 'muse', agent: 'muse', at: now }
     a.postSignInRefresh = pending
-    a.saveQueue = [{ key: 'providers' }]
     a.beforeRefresh = { codex: {} }
     const started = Refresh.claim(s.shared, a.beforeRefresh, now, false)
     a.ownsRefresh = true
@@ -286,7 +276,7 @@ test('S5–S7 detach order: release, flush, restart, revoke, resolve live or mis
       s.detach(a, now, { ...errors, started })
       expected.push('1:refresh false')
       if (target !== 'gone') expected.push('2:refresh false')
-      expected.push('1:flush', '1:restart', '0:stop')
+      expected.push('1:restart', '0:stop')
       assert.equal(b.postSignInRefresh, pending)
     } else send(a, 'exited', errors)
     const lost = target === 'gone' || (target === 'same' && unplug)
@@ -307,33 +297,6 @@ test('S5–S7 detach order: release, flush, restart, revoke, resolve live or mis
     }
   }
 })
-
-test('T2/T5 new peers sync pending preferences; late save stop cannot drop the transferred head', () => {
-  const { s, attach, calls } = shell()
-  const a = attach(0), b = attach(1)
-  const writer = s.host()
-  const head = { key: 'providers', value: ['muse'] }
-  writer.saveQueue.push(head)
-  for (const w of s.widgets()) w.preferences = { providers: head.value }
-  const c = attach(2)
-  assert.deepEqual(c.preferences, a.preferences)
-  c.syncFromSettings = () => calls.push('unexpected sync')
-  b.flushSaveQueue = () => {
-    assert.equal(a.saveQueue.length, 0)
-    assert.equal(b.saveQueue[0], head)
-  }
-  s.detach(a, now, errors)
-  calls.length = 0
-  if (s.isHost(a)) {
-    a.saveQueue = a.saveQueue.slice(1)
-    if (!a.saveQueue.length) for (const w of s.widgets()) w.syncFromSettings()
-  }
-  assert.equal(s.host(), b)
-  assert.equal(b.saveQueue[0], head)
-  assert.deepEqual(c.preferences, a.preferences)
-  assert.deepEqual(calls, [])
-})
-
 // Each column starts afresh. Probe the resulting ownership through the next
 // exit and launch, including idle/error states whose old process is still up.
 const rows = [
@@ -520,7 +483,7 @@ function library(name, ...imports) {
 const [Usage, Visibility, Settings, Refresh, SignIn] = ['Usage', 'Visibility', 'Settings', 'Refresh', 'SignIn'].map(name => library(name)())
 const createShellState = library('ShellState', 'SignIn', 'Refresh')
 
-function monitors(count, enabled = ['claude', 'codex', 'gemini']) {
+function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = false) {
   const clock = { now }
   const s = createShellState(SignIn, Refresh)
   const parsed = [], started = [], bars = [], disk = {}
@@ -559,13 +522,20 @@ function monitors(count, enabled = ['claude', 'codex', 'gemini']) {
 
   function add(beforeRegister = () => {}) {
     const timer = () => ({ running: false, start() { this.running = true }, restart() { this.running = true }, stop() { this.running = false } })
-    let preferences = Settings.read(), readings = s.readings, running = false
+    let preferences = s.preferences || Settings.read({ providers: [] }), readings = s.readings, running = false
     const bar = {
       Refresh, Settings, Visibility, Usage: CountedUsage, ShellState: s, Date: FixedDate,
       settings: { providers: enabled, autoProviders: [] }, publications: 0, wentBlank: false,
       lastTick: clock.now, graceUntil: 0, refreshHistory: s.shared.history, beforeRefresh: {}, ownsRefresh: false,
-      refreshFeedback: {}, refreshing: false, saveQueue: [], postSignInRefresh: null, popupTab: 'overview',
-      saveProcess: { running: false }, pollTimer: timer(), resetWakeTimer: timer(), feedbackTimer: timer(), postSignInRefreshTimer: timer(),
+      refreshFeedback: {}, refreshing: false, postSignInRefresh: null, popupTab: 'overview',
+      FileViewError: { FileNotFound: 'missing', Success: 'ok' },
+      settingsPath: 'settings.conf', injectionFallback: timer(),
+      settingsFile: {
+        get readError() { return disk.config === undefined ? 'missing' : disk.config === null ? 'denied' : 'ok' },
+        reload() {}, text() { return disk.config === null ? 'font-size=12' : disk.config || '' },
+        setText(text) { if (!readOnly) disk.config = text },
+      },
+      pollTimer: timer(), resetWakeTimer: timer(), feedbackTimer: timer(), postSignInRefreshTimer: timer(),
       refreshProcess: {
         command: [],
         get running() { return running },
@@ -670,9 +640,9 @@ const events = {
   'a peer is removed': { possible: m => m.bars.length > 1, parses: () => [], act(m) { m.remove(m.bars.at(-1)) } },
   'the host is removed': { parses: m => m.bars.length > 1 ? everyProvider : [], act(m) { m.remove(m.bars[0]) } },
   'a provider is enabled or disabled': { parses: () => [], act(m) {
-    m.s.host().changeSetting('providerMode', { id: 'grok', mode: m.enabled.includes('grok') ? 'off' : 'on' }) } },
+    m.s.host().syncSettings('providerMode', { id: 'grok', mode: m.enabled.includes('grok') ? 'off' : 'on' }) } },
   'the session-window setting changes': { parses: () => everyProvider, act(m) {
-    m.s.host().changeSetting('sessionMode', m.bars[0].preferences.sessionMode === 'off' ? 'full' : 'off') } },
+    m.s.host().syncSettings('sessionMode', m.bars[0].preferences.sessionMode === 'off' ? 'full' : 'off') } },
   'sign-in finishes': { parses: () => ['codex'], act(m) { m.s.host().signInFinished('codex') } },
 }
 
@@ -741,8 +711,7 @@ test('shared readings: an added bar shows them before it registers, with the run
   for (const start of Object.keys(columns)) {
     const m = column(start)
     const { bar, atOnce } = m.add()
-    // Its own settings arrive on registering, so until then it shows the default providers.
-    assert.deepEqual(atOnce, everyProvider.map(provider => `${provider} ${m.s.readings[provider].limitsFetchedAt}`))
+    assert.deepEqual(atOnce, m.enabled.map(provider => `${provider} ${m.s.readings[provider].limitsFetchedAt}`))
     assert.equal(bar.refreshFeedback.codex, m.s.shared.running ? 'running' : undefined)
   }
 })
@@ -831,9 +800,9 @@ test('shared readings: a provider switched on shows its current reading, one swi
     const m = column(start)
     m.write(now - 200000, ['muse'])
     m.changeRecord('muse')
-    during(m, () => m.s.host().changeSetting('providerMode', { id: 'muse', mode: 'on' }))
+    during(m, () => m.s.host().syncSettings('providerMode', { id: 'muse', mode: 'on' }))
     for (const bar of m.bars) assert.ok(bar.shown().includes(`muse ${now - 200000}`), start)
-    during(m, () => m.s.host().changeSetting('providerMode', { id: 'muse', mode: 'off' }))
+    during(m, () => m.s.host().syncSettings('providerMode', { id: 'muse', mode: 'off' }))
     for (const bar of m.bars) assert.ok(!bar.shown().some(text => text.startsWith('muse')), start)
   }
 })
@@ -845,7 +814,7 @@ test('shared readings: a session-window setting applies to every record, and to 
     const m = column(start)
     expired(m)
     for (const [mode, expected] of [['off', 'weekly'], ['full', 'session,weekly'], ['off', 'weekly']]) {
-      m.s.host().changeSetting('sessionMode', mode)
+      m.s.host().syncSettings('sessionMode', mode)
       assert.deepEqual(kinds(m), m.bars.map(() => everyProvider.map(() => expected)), `${start}, ${mode}`)
     }
     if (m.bars.length === 1) continue
@@ -895,4 +864,38 @@ test('all bars follow drain changes from the reading bar, including a bar added 
   const before = states()
   s.shareDrains(bars[0], {})
   assert.deepEqual([before, states()], [['offered', 'offered', 'offered'], [null, null, null]])
+})
+
+test('empty and unreadable files block edits; deletion waits for a panel change across host hand-over', () => {
+  for (const config of ['', ' \r\n', null, undefined]) {
+    const m = monitors(2)
+    m.disk.config = 'font-size=19\nclaude=off'
+    m.s.host().syncSettings()
+    m.disk.config = config
+    m.remove(m.s.host())
+    const host = m.s.host()
+    assert.equal(host.preferences.fontSize, 19)
+    assert.equal(m.disk.config, config)
+    host.syncSettings('sessionMode', 'off')
+    if (config === undefined) {
+      assert.match(m.disk.config, /font-size = 19/)
+      assert.match(m.disk.config, /claude = off/)
+      assert.match(m.disk.config, /5-hour-window = off/)
+    } else {
+      assert.equal(m.disk.config, config)
+      assert.equal(host.preferences.sessionMode, 'full')
+    }
+  }
+})
+
+test('read-only home keeps injected and panel settings for the session without retrying on poll', () => {
+  const m = monitors(2, ['claude'], true)
+  assert.deepEqual(m.enabled, ['claude'])
+  m.s.host().syncSettings('sessionMode', 'off')
+  m.remove(m.s.host())
+  m.add()
+  m.s.host().settingsFile.setText = () => assert.fail('retried a failed save')
+  m.s.host().syncSettings()
+  for (const bar of m.bars) assert.equal(bar.preferences.sessionMode, 'off')
+  assert.equal(m.disk.config, undefined)
 })

@@ -1,69 +1,54 @@
 # Agent Quota settings
 
-In `~/.config/omarchy/shell.json`, find the entry with `"id": "bc.agent-quota"`
-under `bar.layout`. Put settings alongside `id`. Omarchy reloads the file when
-you save it. If the JSON fails to parse, the shell uses defaults and won't
-save bar changes over the broken file. Fix the JSON and save again.
-See `/usr/share/omarchy/shell/shell.qml` (lines 94–105, 135 and 164–172).
+Right-click the bar and choose **Edit settings file**. Agent Quota opens
+`~/.config/agent-quota/settings.conf` (or `$XDG_CONFIG_HOME/agent-quota/settings.conf`
+if set). Save to apply changes on every monitor. The panel edits the same file.
 
-## Settings panel and `shell.json`
+## Providers
 
-The plugin's Settings popup shows the everyday controls: **Providers** (order plus On / Auto / Off),
-**5-hour window**, **Bar details** (sets Percentages and Reset countdowns together),
-**Keyboard shortcut**, and **Edit settings file**.
+Put one provider per line, in bar order. For example:
 
-All six keys below are supported in `manifest.json`, Omarchy's widget settings, and
-`~/.config/omarchy/shell.json`. Fine-tuning keys (`showResetCredits` and independent
-`numberMode` / `countdownMode`) live in `shell.json` or Omarchy's widget settings.
-
-Use the stored values in parentheses. In JSON, quote enum strings and provider
-IDs, but not booleans. Defaults below come from [manifest.json](../manifest.json).
-
-| Setting (key) | Type | Choices (stored values) | Default |
-| --- | --- | --- | --- |
-| Providers (`providers`) | multiselect (array) | Claude (`claude`), Codex (`codex`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Claude, Codex, Gemini, Grok, Muse |
-| Auto-show providers (`autoProviders`) | multiselect (array) | Claude (`claude`), Codex (`codex`), Gemini (`gemini`), Grok (`grok`), Muse (`muse`) | Claude, Codex, Gemini, Grok, Muse |
-| Percentages (`numberMode`) | enum (string) | Auto (`auto`), Off (`off`), On (`on`) | Auto |
-| Reset countdowns (`countdownMode`) | enum (string) | Auto (`auto`), Off (`off`), On (`on`) | Auto |
-| 5-hour window (`sessionMode`) | enum (string) | Off (`off`), Gauge (`bar`), Full (`full`) | Full |
-| Banked reset credits (`showResetCredits`) | boolean | On (`true`), Off (`false`) | On |
-
-Providers sets the bar order. A provider in both lists is **Auto**, one in
-Providers alone is **On**, and one absent from Providers is **Off**.
-
-Pills always show pace gauges for the windows they display, and the provider logo
-sits between the 5-hour and weekly sides.
-
-Keys left over from removed settings (the old `showCountdowns` and `showSession`, Pace bars
-and Provider logo) are ignored. Use Reset countdowns (`countdownMode`) and 5-hour window
-(`sessionMode`) instead of the first two.
-
-## Outside the panel
-
-[BarWidget.qml](../BarWidget.qml) also reads two numbers:
-
-- `fontSize`: base font size, default 11, minimum 8.
-- `horizontalMargin`: space on each side, default 7.5. Negative values clamp to 0.
-
-For either key, setting 0 restores the default.
-
-## Command line
-
-`omarchy bar get bc.agent-quota <key>` reads a stored setting, not its default.
-It exits with status 1 if the key is unset. To change one setting, use
-`omarchy bar set bc.agent-quota <key> <value> [--json]`. Omit `--json` for
-strings and include it for arrays, booleans and numbers.
-
-```sh
-omarchy bar get bc.agent-quota sessionMode
-# Set the 5-hour window to Gauge
-omarchy bar set bc.agent-quota sessionMode bar
-# Turn Banked reset credits Off
-omarchy bar set bc.agent-quota showResetCredits false --json
-# Show Claude before Codex and turn the other providers Off
-omarchy bar set bc.agent-quota providers '["claude","codex"]' --json
-omarchy bar set bc.agent-quota fontSize 12 --json
+```conf
+codex = on    # Always on the bar
+claude = auto # Show when there's something to act on
+grok = off    # Hide everywhere
 ```
+
+The provider keys are `claude`, `codex`, `gemini`, `grok` and `muse`.
+All default to Auto (`auto`). Omitted providers follow the listed ones in that
+order. The Settings panel also lets you choose On (`on`), Auto or Off (`off`)
+and move enabled providers. See [when Auto appears](decisions/0002-auto-visibility.md).
+
+## Display
+
+| Setting | File key | Values | Default |
+| --- | --- | --- | --- |
+| 5-hour window | `5-hour-window` | Full (`full`), Gauge (`gauge`), Off (`off`) | `full` |
+| Percentages | `percentages` | On (`on`), Auto (`auto`), Off (`off`) | `auto` |
+| Reset countdowns | `countdowns` | On (`on`), Auto (`auto`), Off (`off`) | `auto` |
+| Banked reset credits | `banked-resets` | On (`on`), Off (`off`) | `on` |
+| Text size | `font-size` | Pixels, minimum 8 | `11` |
+| Space on each side | `margin` | Pixels, minimum 0 | `7.5` |
+
+**Bar details** in the panel sets Percentages and Reset countdowns together.
+Edit the file to set them separately, hide the banked reset badge or adjust sizes.
+**Keyboard shortcut** opens `~/.config/hypr/bindings.lua`; the shortcut belongs to Hyprland.
+
+## Editing and recovery
+
+Use `key = value` without quotes. Spacing and letter case don't matter. `#` starts
+a comment. The last occurrence of a key wins. Missing or invalid values use the
+default. Settings shows the first line it couldn't understand above **Edit settings file**.
+The panel keeps comments and unrelated lines, including unknown settings.
+
+On first use, Agent Quota copies your widget settings from Omarchy's `shell.json`
+into a commented file. It leaves the old keys alone and ignores them while the
+file exists. Neither `omarchy bar set` nor Omarchy's widget settings change this file.
+
+If you delete the file, the next panel change recreates it from the current choices,
+but a cold start without it imports the widget settings or defaults again.
+If the file is empty or unreadable, the bar keeps its last settings and won't write
+over it. If creation fails, panel changes last only for the session.
 
 ## Quota drain
 

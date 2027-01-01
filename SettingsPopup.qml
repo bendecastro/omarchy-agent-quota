@@ -21,6 +21,7 @@ KeyboardPanel {
   property var refreshFeedback: ({})
   property var providerSnapshots: ({})
   property var preferences: Settings.read()
+  property var settingsIssue: null
   property var palette: null
   yielding: root.signInView.yielding
 
@@ -1044,6 +1045,17 @@ KeyboardPanel {
             }
           }
 
+          Text {
+            visible: !!root.settingsIssue
+            width: settingsTab.width
+            text: root.settingsIssue ? root.t("settingsIssue", "Line %1 not understood: %2").arg(root.settingsIssue.line).arg(root.settingsIssue.text) : ""
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+
           CursorButton {
             cursorRow: "editSettingsFile"
             action: "edit"
@@ -1051,7 +1063,7 @@ KeyboardPanel {
             bordered: true
             text: root.t("editSettingsFile", "Edit settings file")
             onClicked: {
-              Util.execArgv(Settings.editSettingsCommand(Quickshell.env("HOME")))
+              Util.execArgv(Settings.editSettingsCommand(Quickshell.env("XDG_CONFIG_HOME"), Quickshell.env("HOME")))
               root.close()
             }
           }

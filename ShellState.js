@@ -8,6 +8,9 @@ var visibilityMemory = {}
 // The latest reading of every supported provider, shown by all bars.
 var readings = {}
 var drains = {}
+var settingsText = null
+var preferences = null
+var settingsIssue = null
 
 let live = []
 let session = SignIn.createSession()
@@ -21,7 +24,10 @@ function isHost(widget) { return live[0] === widget }
 function signInState() { return session.state }
 
 function register(widget) {
-  widget.syncFromSettings()
+  if (preferences) {
+    widget.preferences = preferences
+    widget.settingsIssue = settingsIssue
+  }
   live.push(widget)
   widget.readings = readings
   widget.drains = drains
@@ -39,11 +45,6 @@ function detach(widget, now, options) {
     publishRefresh()
   }
   const next = wasHost && host()
-  if (next && widget.saveQueue.length) {
-    next.saveQueue = widget.saveQueue.slice()
-    widget.saveQueue = []
-    next.flushSaveQueue()
-  }
   if (next && widget.postSignInRefresh) {
     const pending = widget.postSignInRefresh
     widget.postSignInRefresh = null
@@ -78,6 +79,17 @@ function shareReadings(from, next) {
   if (!isHost(from)) return
   readings = next
   for (const widget of live) widget.readings = readings
+}
+
+function shareSettings(from, text, parsed) {
+  if (!isHost(from)) return
+  settingsText = text
+  preferences = parsed.preferences
+  settingsIssue = parsed.issue
+  for (const widget of live) {
+    widget.preferences = preferences
+    widget.settingsIssue = settingsIssue
+  }
 }
 
 function shareDrains(from, next) {

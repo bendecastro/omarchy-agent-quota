@@ -3,38 +3,33 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
-const { defaults, schema } = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url))).barWidget
-Object.assign(defaults, { fontSize: 11, horizontalMargin: 7.5 })
+const ids = ['claude', 'codex', 'gemini', 'grok', 'muse']
+const modes = ['auto', 'off', 'on']
+const defaults = { providers: ids, autoProviders: ids, numberMode: 'auto', countdownMode: 'auto',
+  sessionMode: 'full', showResetCredits: true, fontSize: 11, horizontalMargin: 7.5 }
 const Settings = vm.createContext({})
 vm.runInContext(readFileSync(new URL('../../Settings.js', import.meta.url), 'utf8'), Settings)
 
-test('defaults match every manifest setting and ignore retired switches', () => {
-  const expected = ['claude', 'codex', 'gemini', 'grok', 'muse']
-  assert.deepEqual(structuredClone(Settings.supportedProviders), expected)
-  assert.deepEqual(defaults.providers, expected)
-  assert.deepEqual(defaults.autoProviders, expected)
-  assert.deepEqual(structuredClone(Settings.read()), defaults)
-  assert.deepEqual(structuredClone(Settings.read({ showCountdowns: false, showSession: false, showPace: false, iconPosition: 'left' })), defaults)
-  for (const { key, defaultValue } of schema) assert.deepEqual(defaults[key], defaultValue)
+test('new files use the defaults and ignore retired switches', () => {
+  const legacy = { showCountdowns: false, showSession: false, showPace: false, iconPosition: 'left' }
+  assert.deepEqual(structuredClone(Settings.read(legacy)), defaults)
+  assert.deepEqual(structuredClone(Settings.parse(Settings.format(Settings.read())).preferences), defaults)
 })
 
-test('all manifest choices round-trip; invalid values default on read and never save', () => {
-  for (const { key, type, options } of schema) {
-    if (type === 'multiselect') continue
-    const values = options?.map(option => option.value) ?? [true, false]
-    for (const value of [...values, 'bad', null, 0, type === 'enum' ? false : 'false']) {
+test('all choices round-trip; invalid values default on migration and never save', () => {
+  const text = Settings.format(defaults)
+  for (const [key, values] of Object.entries({ numberMode: modes, countdownMode: modes,
+    sessionMode: ['full', 'bar', 'off'], showResetCredits: [true, false] })) {
+    for (const value of [...values, 'bad', null, 0, typeof values[0] === 'string' ? false : 'false']) {
       const valid = values.includes(value)
-      assert.equal(Settings.read({ [key]: type === 'enum' && valid ? value.toUpperCase() : value })[key],
-        valid ? value : defaults[key])
-      const result = Settings.apply(defaults, { key, value })
-      assert.deepEqual(structuredClone(result.next), valid ? { ...defaults, [key]: value } : defaults)
-      assert.deepEqual(structuredClone(result.writes), valid ? [{ key, value }] : [])
+      const legacy = typeof value === 'string' ? value.toUpperCase() : value
+      assert.equal(Settings.read({ [key]: legacy })[key], valid ? value : defaults[key])
+      const result = Settings.change(text, key, value)
+      if (!valid) assert.equal(result, text)
+      assert.deepEqual(structuredClone(Settings.parse(result).preferences), valid ? { ...defaults, [key]: value } : defaults)
     }
   }
 })
-
-const modes = ["auto", "off", "on"]
-const ids = schema.find(field => field.key === 'providers').options.map(option => option.value)
 
 test('provider lists keep first supported occurrence and default Auto to enabled', () => {
   assert.deepEqual(structuredClone(Settings.supportedProviders), ids)
@@ -46,71 +41,11 @@ test('provider lists keep first supported occurrence and default Auto to enabled
   assert.deepEqual(structuredClone(Settings.read({ providers: [] }).autoProviders), [])
 })
 
-test('every provider mode transition writes only changed lists in order', () => {
-  const modes = ['on', 'auto', 'off']
-  for (const id of ids) for (const from of modes) for (const mode of modes) {
-    const others = ids.filter(other => other !== id)
-    const state = m => ({ ...defaults,
-      providers: m === 'off' ? others : [...others, id],
-      autoProviders: m === 'auto' ? [...others, id] : others
-    })
-    const current = state(from)
-    const next = state(mode)
-    const writes = ['providers', 'autoProviders'].filter(key => current[key].length !== next[key].length)
-      .map(key => ({ key, value: next[key] }))
-    const result = Settings.apply(current, { key: 'providerMode', value: { id, mode } })
-    assert.deepEqual(structuredClone(result), { next, writes })
-    assert.deepEqual(current, state(from))
+test('editSettingsCommand opens the same settings file under XDG or the default config home', () => {
+  for (const [xdg, dir] of [['', '/example user/.config'], ['/my config', '/my config']]) {
+    assert.deepEqual(structuredClone(Settings.editSettingsCommand(xdg, '/example user')),
+      ['omarchy-launch-editor', dir + '/agent-quota/settings.conf'])
   }
-})
-
-test('moving one row respects both edges and never changes Auto membership', () => {
-  for (let count = 1; count <= ids.length; count++) {
-    const providers = ids.slice(0, count)
-    const current = Settings.read({ providers })
-    for (const [index, id] of providers.entries()) for (const delta of [-1, 1]) {
-      const result = Settings.apply(current, { key: 'moveProvider', value: { id, delta } })
-      const expected = providers.slice()
-      const valid = !!expected[index + delta]
-      if (valid) {
-        expected.splice(index, 1)
-        expected.splice(index + delta, 0, id)
-      }
-      assert.deepEqual(structuredClone(result.next.providers), expected)
-      assert.deepEqual(structuredClone(result.next.autoProviders), providers)
-      assert.deepEqual(structuredClone(result.writes), valid ? [{ key: 'providers', value: expected }] : [])
-    }
-  }
-})
-
-test('detailMode writes only changed numberMode and countdownMode keys and ignores invalid values', () => {
-  const modes = ['auto', 'off', 'on']
-  for (const num of modes) for (const cd of modes) for (const nextMode of [...modes, 'bad', null, false]) {
-    const current = Settings.read({ numberMode: num, countdownMode: cd })
-    const result = Settings.apply(current, { key: 'detailMode', value: nextMode })
-    if (!modes.includes(nextMode)) {
-      assert.deepEqual(structuredClone(result), { next: structuredClone(current), writes: [] })
-      continue
-    }
-    const writes = []
-    if (num !== nextMode) writes.push({ key: 'numberMode', value: nextMode })
-    if (cd !== nextMode) writes.push({ key: 'countdownMode', value: nextMode })
-    assert.deepEqual(structuredClone(result), {
-      next: { ...structuredClone(current), numberMode: nextMode, countdownMode: nextMode },
-      writes,
-    })
-  }
-})
-
-test('editSettingsCommand opens shell.json under the given home path, preserving spaces', () => {
-  assert.deepEqual(
-    structuredClone(Settings.editSettingsCommand('/home/example user')),
-    ['omarchy-launch-editor', '/home/example user/.config/omarchy/shell.json'],
-  )
-  assert.deepEqual(
-    structuredClone(Settings.editSettingsCommand('/home/dev')),
-    ['omarchy-launch-editor', '/home/dev/.config/omarchy/shell.json'],
-  )
 })
 
 test('file keys ignore case, last wins, bad lines fall back locally and report the first', () => {
@@ -195,4 +130,27 @@ test('detail choices patch both values, insert missing neighbours and leave unre
     }
   }
   assert.equal(Settings.change('5-hour-window = full # ok', 'sessionMode', 'bar'), '5-hour-window = gauge # ok')
+})
+
+test('choosing a default repairs a bad value and adding a missing provider keeps its neighbours in order', () => {
+  assert.equal(Settings.change('grok = quite # fix', 'providerMode', { id: 'grok', mode: 'auto' }), 'grok = auto # fix')
+  assert.equal(Settings.change('5-hour-window = ???', 'sessionMode', 'full'), '5-hour-window = full')
+  const text = 'gemini=on\n# display\nmargin=4'
+  for (const id of ids) {
+    const result = Settings.change(text, 'providerMode', { id, mode: 'on' })
+    assert.deepEqual([...Settings.parse(result).preferences.providers], ['gemini', 'claude', 'codex', 'grok', 'muse'])
+    assert.ok(result.endsWith('# display\nmargin=4'))
+  }
+})
+
+test('moving a duplicated provider keeps the winning line effective', () => {
+  const text = 'claude=auto\ngrok=off # old\n# keep\ngrok=on # current'
+  for (const [id, delta] of [['grok', -1], ['claude', 1]]) {
+    const result = Settings.change(text, 'moveProvider', { id, delta })
+    const prefs = Settings.parse(result).preferences
+    assert.deepEqual([...prefs.providers], ['grok', 'claude', 'codex', 'gemini', 'muse'])
+    assert.ok(!prefs.autoProviders.includes('grok'))
+    assert.deepEqual(result.split('\n').sort(), text.split('\n').sort())
+    assert.equal(result.split('\n')[2], '# keep')
+  }
 })

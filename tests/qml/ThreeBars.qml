@@ -13,6 +13,12 @@ QtObject {
   readonly property int recordCount: 5
   readonly property string usageDir: Quickshell.env("HOME") + "/.local/state/omarchy/agents/usage/"
   readonly property FileView museRecord: FileView { path: root.usageDir + "muse.json"; blockAllReads: true }
+  readonly property FileView config: FileView {
+    path: Quickshell.env("HOME") + "/.config/agent-quota/settings.conf"
+    blockAllReads: true
+    blockWrites: true
+    printErrors: false
+  }
   // The refresh stand-in in scripts/qml-test waits for this file.
   readonly property FileView finishRefresh: FileView { path: Quickshell.env("HOME") + "/finish-refresh"; printErrors: false }
 
@@ -33,7 +39,6 @@ QtObject {
   readonly property Component bar: QuotaWidget {
     property int publications: 0
     property bool wentBlank: false
-    settings: ({ providers: ["claude", "codex", "gemini", "grok", "muse"], autoProviders: [] })
     onProviderSnapshotsChanged: {
       publications++
       if (Object.values(providerSnapshots).some(reading => reading.setup)) wentBlank = true
@@ -93,11 +98,15 @@ QtObject {
 
     yield* expectParsesOnceSettled(recordCount, "starting three bars", () => {
       add()
+      // Like Omarchy, inject after component completion.
+      widgets[0].settings = { autoProviders: [], fontSize: 14 }
       widgets[0].wentBlank = false // it had nothing to show before its first read
       add()
       add()
     }, () => widgets.every(widget => widget.providerSnapshots.muse.limitsFetchedAt))
     expectSameReadings(widgets, "start")
+    config.reload()
+    check(config.text().includes("font-size = 14") && widgets.every(w => w.baseFontSize === 14), "late injection was not migrated")
 
     const polls = [...widgets[0].data].filter(item => item && item.interval === 30000 && item.repeat === true)
     check(polls.length === 1 && polls[0].running, "the first bar runs no 30-second poll")
@@ -106,10 +115,18 @@ QtObject {
 
     // At most twice: for the new readings, and for the bar's own new preferences.
     expectPublications(widgets, 2, "a new session-window setting", () => {
-      for (const widget of widgets) widget.settings = Object.assign({}, widget.settings, { sessionMode: "off" })
+      config.setText(config.text() + "# keep\nmargin = 4\n")
+      ShellState.host().syncSettings("sessionMode", "off")
     })
     expectSameReadings(widgets, "session-window setting")
+    config.reload()
+    check(config.text().includes("5-hour-window = off") && config.text().endsWith("# keep\nmargin = 4\n"), "panel overwrote an editor save")
+    check(widgets.every(w => w.horizontalMargin === 4), "panel missed the new margin")
 
+    config.setText(config.text() + "font-size = 16\ngrok = quite\n")
+    const deadline = Date.now() + 2000
+    yield* until(() => widgets.every(w => w.baseFontSize === 16) || Date.now() >= deadline)
+    check(widgets.every(w => w.baseFontSize === 16 && w.settingsIssue?.text === "grok = quite"), "editor replacement was not shared")
     const changedAt = Date.now() - 1000
     yield* expectParsesOnceSettled(1, "a changed record", () => {
       museRecord.setText(museRecord.text().replace(/"limitsFetchedAt":\d+/, '"limitsFetchedAt":' + changedAt))
@@ -127,6 +144,10 @@ QtObject {
       () => ShellState.host() === widgets[0])
     check(widgets[0].ownsRefresh && ShellState.shared.running, "the peer lost its refresh when the host left")
     expectSameReadings(widgets, "host left")
+    check(widgets.every(w => w.baseFontSize === 16 && w.preferences.sessionMode === "off"), "settings lost on hand-over")
+    ShellState.host().syncSettings("detailMode", "on")
+    config.reload()
+    check(config.text().includes("percentages = on") && widgets.every(w => w.preferences.countdownMode === "on"), "new host did not save")
     finishRefresh.setText("now")
     yield* until(() => !ShellState.shared.running)
     check(widgets[0].providerSnapshots.codex.limitsFetchedAt > before, "the refreshed record does not show")

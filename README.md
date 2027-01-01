@@ -20,7 +20,7 @@ Auto mode keeps your bar quiet unless something needs attention:
 
 Gauges grow from the center: **purple up** means quota to spare, **green** means on pace, **peach or red down** means slow down. Colors follow your Omarchy theme.
 
-Hover any pill for reset times and banked reset credits, click for the full Overview (including hidden Auto providers), middle-click to refresh, or right-click for Settings. See the [settings reference](docs/settings.md) and [Auto visibility rules](docs/decisions/0002-auto-visibility.md) for details.
+Hover any pill for reset times and banked reset credits, click for the full Overview (including hidden Auto providers), middle-click to refresh, or right-click for Settings. **Edit settings file** opens `~/.config/agent-quota/settings.conf`. Changes apply on every monitor when you save. See the [settings reference](docs/settings.md) and [Auto visibility rules](docs/decisions/0002-auto-visibility.md) for details.
 
 ## Requirements
 
@@ -47,7 +47,7 @@ omarchy bar move bc.agent-quota --section right --index 0
 
 ## Keyboard
 
-Open **Settings → Keyboard shortcut** to see your current binding or copy a suggested `o.bind` line for `~/.config/hypr/bindings.lua` (the plugin never edits your config), or add one yourself:
+Open **Settings → Keyboard shortcut** to see your current binding or copy a suggested `o.bind` line for `~/.config/hypr/bindings.lua` (the plugin never edits your Hyprland bindings), or add one yourself:
 
 ```lua
 o.bind("SUPER + CTRL + Q", "Agent quota", "omarchy-shell shell toggle bc.agent-quota")

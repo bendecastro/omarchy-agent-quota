@@ -45,9 +45,8 @@ The owner, on an Omarchy desktop, glancing at the top bar while working with cod
 
 ## Settings
 
-Defined in `manifest.json` (`barWidget.schema`) and saved through `omarchy-bar set`:
-providers, auto-show providers, percentages, reset countdowns, 5-hour window mode,
-banked reset credits. Limits are fetched through Omarchy when older than 5 minutes; there is no poll setting (decision 0005).
+The Settings panel and [settings file](settings.md) share one set of choices across monitors.
+Limits are fetched through Omarchy when older than 5 minutes; there is no poll setting (decision 0005).
 
 ## Boundaries
 

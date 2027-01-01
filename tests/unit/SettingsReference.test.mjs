@@ -1,17 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
 
-const manifest = JSON.parse(readFileSync(new URL('../../manifest.json', import.meta.url), 'utf8'))
-const rows = readFileSync(new URL('../../docs/settings.md', import.meta.url), 'utf8').split('\n')
+const Settings = vm.createContext({})
+vm.runInContext(readFileSync(new URL('../../Settings.js', import.meta.url), 'utf8'), Settings)
+const reference = readFileSync(new URL('../../docs/settings.md', import.meta.url), 'utf8')
 
-for (const { key, label, options } of manifest.barWidget.schema) {
-  test(`docs/settings.md lists ${key} and its Settings labels`, () => {
-    const row = rows.find(line => line.startsWith(`| ${label} (\`${key}\`) |`))
-    assert.ok(row, `Missing ${label} (${key})`)
-    for (const option of options ?? []) {
-      const pair = `${option.label} (\`${option.value}\`)`
-      assert.ok(row.includes(pair), `Missing ${pair} for ${key}`)
-    }
-  })
-}
+test('documentation lint: the reference lists every generated settings key', () => {
+  for (const [, key] of Settings.format(Settings.read()).matchAll(/^([\w-]+) +=/gm)) {
+    assert.ok(reference.includes('`' + key + '`'), `Missing ${key} in docs/settings.md`)
+  }
+})

@@ -91,10 +91,6 @@ test('BarWidget wiring lint: sign-in exit reports a translated interruption', ()
   assert.match(barWidget, /onExited: ShellState\.dispatchSignIn\(root, "exited", \{[^}]*interruptedError: root\.interruptedError\b/)
 })
 
-test('BarWidget wiring lint: only the current host handles a save stop', () => {
-  assert.match(barWidget, /id: saveProcess\s+onRunningChanged:\s*\{\s*if \(running \|\| !ShellState\.isHost\(root\)\) return/)
-})
-
 test('BarWidget wiring lint: ShellState owns widget lifetime and polling', () => {
   assert.doesNotMatch(barWidget, /Refresh(State|\.detach)/)
   assert.match(barWidget, /Component\.onCompleted: ShellState\.register\(root\)/)
@@ -106,7 +102,7 @@ test('BarWidget wiring lint: ShellState owns widget lifetime and polling', () =>
     'only becomeHost and readRecords may touch the reader')
   assert.match(barWidget, /function readRecords\(providers, onlyAgent\)\s*\{\s*return reader\.reloadUsage\(providers, onlyAgent\)\s*\}/)
   assert.match(barWidget, /interval: 30000\s+running: false/)
-  const host = barWidget.match(/function becomeHost\(\)\s*\{([^}]*)\}/)?.[1] ?? ''
+  const host = barWidget.match(/function becomeHost\(\)\s*\{([^]*?)\n  \}/)?.[1] ?? ''
   assert.match(host, /pollTimer\.start\(\)/)
   assert.match(host, /reader\.active = true\s+readRecords\(Settings\.supportedProviders, ""\)/)
   assert.match(host, /scheduleResetWake\(\)/)

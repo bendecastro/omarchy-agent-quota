@@ -235,6 +235,7 @@ SettingsPopup {
         autoProviders: ["codex", "gemini"]
       })
       providerSnapshots = ({})
+      settingsIssue = name === "settings-focus" ? Settings.parse("\n".repeat(8) + "grok = quite").issue : null
       if (name === "settings-focus") {
         panel.navigate({ row: "codex", action: "auto" })
       } else {

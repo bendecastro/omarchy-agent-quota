@@ -12,6 +12,7 @@
   "shortcut.label": "Keyboard shortcut",
   "shortcut.setup": "Set up…",
   "shortcut.unbound": "Not set:",
+  "settingsIssue": "Line %1 not understood: %2",
   "editSettingsFile": "Edit settings file",
   "section.providers": "Providers",
   "section.display": "Display",

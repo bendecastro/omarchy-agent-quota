@@ -9,7 +9,11 @@ const options = {
   "font-size": { comment: "Text size, and space on each side, in pixels", key: "fontSize", min: 8, fallback: 11 },
   margin: { width: 9, key: "horizontalMargin", min: 0, fallback: 7.5 }
 }
-const providerModes = ["auto", "off", "on"]
+const providerModes = {
+  on: { hint: "always on the bar" },
+  auto: { list: "autoProviders", hint: "appears when there is something to act on" },
+  off: { hint: "not shown anywhere" }
+}
 
 function providerList(raw, allowed, fallback) {
   if (!Array.isArray(raw)) return fallback.slice()
@@ -40,57 +44,23 @@ function read(settings) {
   return result
 }
 
-function apply(current, change) {
-  const { key, value } = change
-  const next = Object.assign({}, current)
-  const writes = []
-  function write(name, data) {
-    next[name] = data
-    writes.push({ key: name, value: data })
-  }
-  if (Object.values(options).some(o => o.key === key && o.values && Object.values(o.values).includes(value))) write(key, value)
-  if (key === "detailMode" && modes.includes(value)) {
-    for (const name of ["numberMode", "countdownMode"]) {
-      if (current[name] !== value) write(name, value)
-    }
-  }
-  if (key === "providerMode" && value && supportedProviders.includes(value.id) && modes.includes(value.mode)) {
-    const { id, mode } = value
-    for (const name of ["providers", "autoProviders"]) {
-      const list = current[name]
-      const include = name === "providers" ? mode !== "off" : mode === "auto"
-      if (include !== list.includes(id)) write(name, include ? list.concat(id) : list.filter(item => item !== id))
-    }
-  }
-  if (key === "moveProvider" && value && [-1, 1].includes(value.delta)) {
-    const index = current.providers.indexOf(value.id)
-    const target = index + value.delta
-    if (index >= 0 && target >= 0 && target < current.providers.length) {
-      const list = current.providers.slice()
-      list[index] = list[target]
-      list[target] = value.id
-      write("providers", list)
-    }
-  }
-  return { next, writes }
+function editSettingsCommand(configHome, home) {
+  return ["omarchy-launch-editor", path(configHome, home)]
 }
 
-function editSettingsCommand(home) {
-  return ["omarchy-launch-editor", home + "/.config/omarchy/shell.json"]
-}
-
-function decode(option, token) {
+function decode(option, rawValue) {
   const values = option.values
-  if (Array.isArray(values)) return values.includes(token) ? token : undefined
-  if (values) return Object.keys(values).includes(token) ? values[token] : undefined
-  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/.test(token) && Number.isFinite(Number(token)))
-    return Math.max(option.min, Number(token))
+  if (Array.isArray(values)) return values.includes(rawValue) ? rawValue : undefined
+  if (values) return Object.keys(values).includes(rawValue) ? values[rawValue] : undefined
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/.test(rawValue) && Number.isFinite(Number(rawValue)))
+    return Math.max(option.min, Number(rawValue))
 }
 
 function parse(text) {
   const preferences = read()
   const positions = {}
   const providers = {}
+  const providerRows = []
   let issue = null
   const lines = text.split("\n")
   for (const [index, line] of lines.entries()) {
@@ -98,15 +68,16 @@ function parse(text) {
     if (!code) continue
     const match = code.match(/^([\w-]+)\s*=\s*(.*)$/)
     const name = match && match[1]
-    const token = match && match[2]
+    const rawValue = match && match[2]
     let value
     if (supportedProviders.includes(name)) {
-      if (providerModes.includes(token)) value = token
+      if (Object.keys(providerModes).includes(rawValue)) value = rawValue
       providers[name] = value || "auto"
+      providerRows.push({ name, index })
       positions[name] = index
     } else if (Object.keys(options).includes(name)) {
       const option = options[name]
-      value = decode(option, token)
+      value = decode(option, rawValue)
       preferences[option.key] = value ?? option.fallback
       positions[name] = index
     }
@@ -114,13 +85,18 @@ function parse(text) {
   }
   const order = supportedProviders.slice().sort((a, b) => (positions[a] ?? lines.length) - (positions[b] ?? lines.length))
   preferences.providers = order.filter(id => providers[id] !== "off")
-  preferences.autoProviders = preferences.providers.filter(id => !providers[id] || providers[id] === "auto")
-  return { preferences, issue, positions, lines, order }
+  for (const [mode, { list }] of Object.entries(providerModes)) {
+    if (list) preferences[list] = preferences.providers.filter(id => (providers[id] || "auto") === mode)
+  }
+  return { preferences, issue, positions, lines, order, providerRows }
 }
 
 function providerMode(preferences, id) {
   if (!preferences.providers.includes(id)) return "off"
-  return preferences.autoProviders.includes(id) ? "auto" : "on"
+  for (const [mode, { list }] of Object.entries(providerModes)) {
+    if (list && preferences[list]?.includes(id)) return mode
+  }
+  return "on"
 }
 
 function encode(option, value) {
@@ -132,8 +108,8 @@ function encode(option, value) {
 function format(preferences) {
   const order = preferences.providers.concat(supportedProviders.filter(id => !preferences.providers.includes(id)))
   const lines = ["# Agent Quota settings. Changes apply when you save.", "",
-    "# Providers, in bar order", "#   on      always on the bar",
-    "#   auto    appears when there is something to act on", "#   off     not shown anywhere"]
+    "# Providers, in bar order"]
+  for (const [mode, { hint }] of Object.entries(providerModes)) lines.push("#   " + mode.padEnd(8) + hint)
   for (const id of order) lines.push(id.padEnd(6) + " = " + providerMode(preferences, id))
   for (const [name, option] of Object.entries(options)) {
     if (option.comment) lines.push("", "# " + option.comment)
@@ -146,32 +122,39 @@ function format(preferences) {
 
 function change(text, key, value) {
   if (key === "detailMode") return change(change(text, "numberMode", value), "countdownMode", value)
-  const { preferences, positions, lines, order } = parse(text)
-  const listed = order.filter(id => positions[id] !== undefined)
-  const lastProvider = positions[listed[listed.length - 1]]
+  const { preferences, positions, lines, order, providerRows } = parse(text)
+  const missing = order.filter(id => positions[id] === undefined)
+  const lastProvider = providerRows[providerRows.length - 1]?.index
+  const newline = text.includes("\r\n") ? "\r\n" : "\n"
   function insert(after, row) {
-    const cr = text.includes("\r\n") ? "\r" : ""
+    const cr = newline === "\r\n" ? "\r" : ""
     if (after === undefined) after = lines.length - (text.endsWith("\n") ? 2 : 1)
     if (after === lines.length - 1) lines[after] += cr + "\n" + row
     else lines.splice(after + 1, 0, row + cr)
   }
-  function replace(name, token) {
+  function moveLine(index, line) {
+    lines[index] = line.replace(/\r$/, "") + (lines[index].endsWith("\r") ? "\r" : "")
+  }
+  function replace(name, rawValue) {
     const index = positions[name]
-    lines[index] = lines[index].replace(/^(.*?=[ \t]*)[^#\r]*?(\s*(?:#.*)?\r?)$/, "$1" + token + "$2")
+    lines[index] = lines[index].replace(/^(.*?=[ \t]*)([^#\r]*?)(\s*(?:#.*)?\r?)$/,
+      (line, start, old, end) => old.toLowerCase() === rawValue ? line : start + rawValue + end)
   }
   for (const [name, option] of Object.entries(options)) {
     if (key !== option.key || !option.values) continue
-    const token = encode(option, value)
-    if (!token || decode(option, token) !== value) return text
+    const rawValue = encode(option, value)
+    if (!rawValue || decode(option, rawValue) !== value) return text
     if (positions[name] === undefined) {
       const neighbour = name === "percentages" ? "countdowns" : "percentages"
-      insert(option.values === modes ? positions[neighbour] : undefined, name + " = " + token)
-    } else if (preferences[key] !== value) replace(name, token)
+      insert(option.values === modes ? positions[neighbour] : undefined, name + " = " + rawValue)
+    } else replace(name, rawValue)
   }
-  if (key === "providerMode" && value && supportedProviders.includes(value.id) && providerModes.includes(value.mode)) {
+  if (key === "providerMode" && value && supportedProviders.includes(value.id) && Object.keys(providerModes).includes(value.mode)) {
     const { id, mode } = value
-    if (positions[id] === undefined) insert(lastProvider, id + " = " + mode)
-    else if (providerMode(preferences, id) !== mode) replace(id, mode)
+    if (positions[id] === undefined) {
+      const rows = missing.slice(0, missing.indexOf(id)).map(name => name + " = auto")
+      insert(lastProvider, rows.concat(id + " = " + mode).join(newline))
+    } else replace(id, mode)
   }
   if (key === "moveProvider" && value && [-1, 1].includes(value.delta)) {
     const index = preferences.providers.indexOf(value.id)
@@ -180,15 +163,26 @@ function change(text, key, value) {
     const a = positions[value.id], b = positions[target]
     if (a === undefined || b === undefined) {
       // Make the implicit prefix explicit so the swap cannot reorder other providers.
-      const missing = order.filter(id => positions[id] === undefined)
       const through = Math.max(missing.indexOf(value.id), missing.indexOf(target))
       const rows = missing.slice(0, through + 1).map(id => id + " = auto")
-      insert(lastProvider, rows.join(text.includes("\r\n") ? "\r\n" : "\n"))
+      insert(lastProvider, rows.join(newline))
       return change(lines.join("\n"), key, value)
     }
-    const left = lines[a], right = lines[b]
-    lines[a] = right.replace(/\r$/, "") + (left.endsWith("\r") ? "\r" : "")
-    lines[b] = left.replace(/\r$/, "") + (right.endsWith("\r") ? "\r" : "")
+    // Slide shadowed duplicates with the later row, or an old value could win.
+    const first = Math.min(a, b)
+    const later = a > b ? value.id : target
+    let slot = first
+    const earlierLine = lines[first]
+    for (const row of providerRows) {
+      if (row.index <= first || row.name !== later) continue
+      moveLine(slot, lines[row.index])
+      slot = row.index
+    }
+    moveLine(slot, earlierLine)
   }
   return lines.join("\n")
+}
+
+function path(configHome, home) {
+  return (configHome || home + "/.config") + "/agent-quota/settings.conf"
 }

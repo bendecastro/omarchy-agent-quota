@@ -72,4 +72,4 @@ Lower the count in the test when a hit disappears, removing zero entries; never 
 Mark an exception on the same line with `// design-allow <rule>: <reason>`.
 These are single-line text searches, not a QML parser or a visual review.
 
-[SettingsLabels.test.mjs](../../tests/unit/SettingsLabels.test.mjs) checks [setting names](controls.md#setting-names): each `manifest.json` setting label and enum option label equals the Settings panel string in `i18n/en.json`.
+[SettingsLabels.test.mjs](../../tests/unit/SettingsLabels.test.mjs) checks [setting names](controls.md#setting-names): the panel labels for provider modes and the 5-hour window in `i18n/en.json`.

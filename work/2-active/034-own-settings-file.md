@@ -64,13 +64,14 @@ Plan review: none: cheap to undo, and every diff is reviewed before the next ite
 | no file | writing fails (read-only home) | injected settings in use; panel changes apply for the session; no retry loop |
 | file read | panel change | newest text re-read, lines changed, written, shared with all bars |
 | file read | edited outside | re-read, shared with all bars |
-| file read | deleted outside | last settings stay in use; the next panel change or shell start writes a full file again from them |
+| file read | deleted outside | last settings stay in use; the next panel change writes a full file from them; a cold start without a file imports injected settings or defaults again |
 | file read | unreadable or momentarily empty (editor mid-save) | last settings stay in use; nothing is written |
 
 ## Steps
 
 - [x] Parser, writer, migration and defaults as pure functions in `Settings.js`, test first: round trip keeps every byte, moving, missing keys, duplicates, bad lines, CRLF, migration from real-shaped `shell.json` entries (including absent `autoProviders` and leftover `showPace`).
-- [ ] Host-owned file in `BarWidget.qml` / `ShellState.js` replacing the `omarchy-bar set` queue; panel line for unread lines; extend `tests/qml` for a live edit, a panel change and a host hand-over on real files.
-- [ ] Docs in the same change: rewrite `docs/settings.md` for the file, `README.md` where it mentions settings, `.bc-agent/conventions/file-layout.md`, and a new `docs/decisions/0006-own-settings-file.md` (why not `shell.json`, what is lost: `omarchy bar set` and Omarchy's widget settings no longer change these options).
+- [x] Host-owned file in `BarWidget.qml` / `ShellState.js` replacing the `omarchy-bar set` queue; panel line for unread lines; extend `tests/qml` for a live edit, a panel change and a host hand-over on real files.
+  Amended 2027-01-01: A cold start after deletion imports injected settings or defaults because no second persistent copy exists.
+- [x] Docs in the same change: rewrite `docs/settings.md` for the file, `README.md` where it mentions settings, `.bc-agent/conventions/file-layout.md`, and a new `docs/decisions/0006-own-settings-file.md` (why not `shell.json`, what is lost: `omarchy bar set` and Omarchy's widget settings no longer change these options).
 
 ## Outcome

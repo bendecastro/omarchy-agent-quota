@@ -17,12 +17,14 @@ BarWidget {
   id: root
   moduleName: "bc.agent-quota"
 
-  readonly property real horizontalMargin: Math.max(0, Number(root.setting("horizontalMargin", 7.5)) || 7.5)
-  readonly property real baseFontSize: Math.max(8, Number(root.setting("fontSize", 11)) || 11)
+  readonly property real horizontalMargin: preferences.horizontalMargin
+  readonly property real baseFontSize: preferences.fontSize
   readonly property string stateHome: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
   readonly property string usageDir: stateHome + "/omarchy/agents/usage/"
 
-  property var preferences: Settings.read()
+  property var preferences: ShellState.preferences || Settings.read({ providers: [] })
+  property var settingsIssue: null
+  readonly property string settingsPath: Settings.path(Quickshell.env("XDG_CONFIG_HOME"), Quickshell.env("HOME"))
 
   property bool popupOpen: false
   readonly property bool opened: popupOpen
@@ -39,7 +41,6 @@ BarWidget {
   property var drains: ShellState.drains
   property var beforeRefresh: ({})
   readonly property int visibleProviderCount: countShown(providerSnapshots)
-  property var saveQueue: []
   readonly property var providerSnapshots: {
     const now = Date.now()
     const records = {}
@@ -73,7 +74,10 @@ BarWidget {
     onLoadFailed: ShellState.shareDrains(root, {})
   }
   // Also catch creation and atomic replacement when the file watch missed them.
-  onLastTickChanged: if (reader.active) drainFile.reload()
+  onLastTickChanged: if (reader.active) {
+    drainFile.reload()
+    syncSettings()
+  }
 
   ThemeColors {
     id: themeColors
@@ -100,9 +104,47 @@ BarWidget {
     closeHoverCard()
   }
 
-  function syncFromSettings() {
-    const writer = ShellState.host()
-    preferences = writer && writer.saveQueue.length ? writer.preferences : Settings.read(settings)
+  // Reads and atomic writes finish before host hand-over, including a panel click
+  // just before unplug. Only the host assigns a path.
+  FileView {
+    id: settingsFile
+    // FileView.loaded can be true even after a permission error.
+    property int readError: FileViewError.Unknown
+    blockAllReads: true
+    blockWrites: true
+    atomicWrites: true
+    watchChanges: true
+    printErrors: false
+    onLoaded: readError = FileViewError.Success
+    onLoadFailed: error => readError = error
+    onFileChanged: root.syncSettings()
+  }
+
+  // Omarchy injects the layout entry after loading the widget. Also handle
+  // hosts which never supply settings for a new, unconfigured widget.
+  Timer {
+    id: injectionFallback
+    interval: 100
+    onTriggered: root.syncSettings()
+  }
+  onSettingsChanged: if (ShellState.isHost(root) && ShellState.settingsText === null) {
+    injectionFallback.stop()
+    syncSettings()
+  }
+
+  function syncSettings(key, value) {
+    if (!ShellState.isHost(root)) return
+    settingsFile.reload()
+    const disk = settingsFile.text()
+    let text = disk
+    const missing = settingsFile.readError === FileViewError.FileNotFound
+    if (missing) {
+      if (!key && (ShellState.settingsText !== null || injectionFallback.running)) return
+      text = Settings.format(ShellState.preferences || Settings.read(settings))
+    } else if (settingsFile.readError !== FileViewError.Success || !disk.trim()) return
+    if (key) text = Settings.change(text, key, value)
+    if (missing || text !== disk) settingsFile.setText(text)
+    if (text !== ShellState.settingsText) ShellState.shareSettings(root, text, Settings.parse(text))
   }
 
   function handleOpenPopup(tab) {
@@ -138,31 +180,6 @@ BarWidget {
 
   function countShown(snapshots) {
     return Object.values(snapshots).filter(snapshot => snapshot.shownOnBar).length
-  }
-
-  // The first registered bar serializes changes from every monitor. Keep the
-  // in-flight write at the head so a surviving bar can resume on unplug.
-  function changeSetting(key, value) {
-    const result = Settings.apply(preferences, { key, value })
-    if (!result.writes.length) return
-    for (const widget of ShellState.widgets()) {
-      widget.preferences = result.next
-    }
-    const queue = saveQueue.slice()
-    for (const write of result.writes) {
-      const index = queue.findIndex((item, i) => i > 0 && item.key === write.key)
-      if (index < 0) queue.push(write)
-      else queue[index] = write
-    }
-    saveQueue = queue
-    flushSaveQueue()
-  }
-
-  function flushSaveQueue() {
-    if (saveProcess.running || !saveQueue.length) return
-    const item = saveQueue[0]
-    saveProcess.command = ["omarchy-bar", "set", "bc.agent-quota", item.key, JSON.stringify(item.value), "--json"]
-    saveProcess.running = true
   }
 
   property var refreshFeedback: ({})
@@ -280,7 +297,6 @@ BarWidget {
     started: refreshProcess.command,
     interruptedError: root.interruptedError
   })
-  onSettingsChanged: syncFromSettings()
 
   implicitWidth: Math.max(12, container.implicitWidth + root.horizontalMargin * 2)
   implicitHeight: root.barSize
@@ -460,10 +476,11 @@ BarWidget {
         activeTab: root.popupTab
         providerSnapshots: root.providerSnapshots
         preferences: root.preferences
+        settingsIssue: root.settingsIssue
         palette: themeColors.palette
         signIn: root.signInState
         onSetActiveTab: function(tab) { root.popupTab = tab }
-        onChange: (key, value) => ShellState.host()?.changeSetting(key, value)
+        onChange: (key, value) => ShellState.host()?.syncSettings(key, value)
         onRefreshAll: root.refreshUsage(true, "")
         onRefreshProvider: provider => root.refreshUsage(true, Usage.agentId(provider))
         onSignInAction: (kind, payload) => ShellState.dispatchSignIn(root, kind, payload)
@@ -484,6 +501,9 @@ BarWidget {
 
   function becomeHost() {
     pollTimer.start()
+    if (ShellState.settingsText === null && !Object.keys(settings || {}).length) injectionFallback.start()
+    settingsFile.path = settingsPath
+    syncSettings()
     reader.snapshots = ShellState.readings // before activation, so a partial read never blanks a pill
     reader.active = true
     readRecords(Settings.supportedProviders, "")
@@ -532,15 +552,5 @@ BarWidget {
       interruptedError: root.interruptedError,
       fallbackError: translations.t("signin.unfinished", "Sign-in did not finish. Try again.")
     })
-  }
-
-  Process {
-    id: saveProcess
-    onRunningChanged: {
-      if (running || !ShellState.isHost(root)) return
-      root.saveQueue = root.saveQueue.slice(1)
-      if (root.saveQueue.length) root.flushSaveQueue()
-      else for (const widget of ShellState.widgets()) widget.syncFromSettings()
-    }
   }
 }
