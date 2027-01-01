@@ -509,7 +509,7 @@ test('expiredAt records the earliest expired monitored window reset and stays 0 
   const unmonitoredExpired = usage.snapshot('codex', {
     ...record,
     limits: [{ ...session, resetsAt: after(-0.1) }, weekly],
-  }, now, {}, false)
+  }, now, {}, { sessionMode: 'off' })
   assert.equal(unmonitoredExpired.expiredAt, 0)
 
   const earlierReset = Date.parse(after(-0.5))
@@ -606,4 +606,47 @@ test('a pause without limits retains the last known weekly reset for Quiet', () 
   usage.snapshot('grok', record, now, history)
   const snap = usage.snapshot('grok', { ...record, limits: [], usageStatusText: 'Limits paused' }, now + hour, history)
   assert.equal(snap.weeklyResetAt, now + 84 * hour)
+})
+
+test('even office use tracks working time for every reset day, including weekend resets and settings edits', () => {
+  const daysOff = [6, 0]
+  for (let day = 1; day <= 7; day++) {
+    const start = new Date(2027, 1, day, 12).getTime()
+    const reset = start + 168 * hour
+    let worked = 0, spent = 0
+    for (let i = 0; i < 168; i++) {
+      const at = start + i * hour
+      const local = new Date(at)
+      const percent = spent / 40
+      const limits = [{ ...weekly, percent, resetsAt: new Date(reset).toISOString() }]
+      const history = {}
+      const poll = settings => usage.snapshot('codex', { ...record, limitsFetchedAt: at, limits }, at, history, settings)
+      const plain = poll({})
+      const adjusted = poll({ daysOff })
+      const expected = usage.pace(percent, (120 - worked) * hour, 120 * hour)
+      if (!daysOff.includes(local.getDay())) {
+        assert.deepEqual(adjusted.weeklyPace, expected, local.toString())
+        worked++
+        if (local.getHours() >= 9 && local.getHours() < 17) spent++
+      }
+      assert.equal(adjusted.windows[0].resetText, plain.windows[0].resetText)
+      assert.deepEqual(poll({}).weeklyPace, plain.weeklyPace)
+    }
+  }
+})
+
+test('working time counts actual local hours across short and long Sundays', () => {
+  const previous = process.env.TZ
+  try {
+    process.env.TZ = 'America/New_York'
+    for (const [month, sunday, hours] of [[2, 14, 23], [10, 7, 25]]) {
+      const start = new Date(2027, month, sunday - 1).getTime()
+      const end = new Date(2027, month, sunday + 1, 12).getTime()
+      assert.equal(usage.workingTime(start, end, [0]), 36 * hour)
+      assert.equal(usage.workingTime(start, end, [6]), (hours + 12) * hour)
+    }
+  } finally {
+    if (previous === undefined) delete process.env.TZ
+    else process.env.TZ = previous
+  }
 })

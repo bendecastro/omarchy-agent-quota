@@ -138,7 +138,7 @@ test('only monitored sessions affect freshness, and expired unmonitored sessions
       const expired = untilReset <= 0
       const session = { label: '5h window', percent: 1, resetsAt: new Date(now + untilReset * minute).toISOString() }
       const snap = Usage.snapshot('codex', { schemaVersion: 1, ready: true, limits: [session, week],
-        limitsFetchedAt: now - age * minute, limitsStale }, now, {}, monitored)
+        limitsFetchedAt: now - age * minute, limitsStale }, now, {}, { sessionMode: monitored ? 'full' : 'off' })
       const expected = limitsStale || age >= 60 || (monitored && (expired || age >= 30))
       assert.equal(snap.stale, expected, JSON.stringify({ settings, expired, limitsStale, age }))
       assert.equal(Visibility.layout(snap, settings, now).question, expected)

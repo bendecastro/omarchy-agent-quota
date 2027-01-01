@@ -7,6 +7,7 @@ detail. Use these terms in code, issues and docs.
 - **Pill**: one provider's group on the bar: logo, 5-hour and weekly gauges, optional text.
 - **5-hour window**: the provider's short rolling usage window; settings call it "5-hour window" (Full, Gauge, Off).
 - **Weekly window**: the provider's 7-day quota window.
+- **Working time**: elapsed time outside the local calendar days listed in `days-off`; the basis for weekly pace.
 - **Quota left**: the percentage of a window's quota still available.
 - **Drain**: deliberate use of spare weekly quota before an early reset. A drain offer awaits an answer.
 - **Pace**: how quickly quota is being spent relative to time passing, judged at the latest reading.

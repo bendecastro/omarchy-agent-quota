@@ -11,8 +11,8 @@ function remainingColor(percent) {
 }
 
 // Judge the reading at fetch time, not as the countdown ticks (ADR 0001).
-function pace(used, remaining, duration, recent = 0, previous = 0) {
-  const t = Math.max(0, Math.min(1, remaining / duration))
+function pace(used, remaining, duration, recent = 0, previous = 0, fraction = remaining / duration) {
+  const t = Math.max(0, Math.min(1, fraction))
   const whole = Math.abs(used * 100 - Math.round(used * 100)) <= 1e-9
   const adjusted = whole ? Math.max(0, used - .005) : used
   const average = (adjusted + .25) / (1 - t + .25)
@@ -67,18 +67,43 @@ function displayText(value, maxLength = 48) {
   return typeof value === 'string' && !/[@<>\r\n]/.test(value) ? value.trim().slice(0, maxLength) : ''
 }
 
-function readingPace(history, key, reset, duration, fetchedAt, used) {
+function workingTime(start, end, daysOff) {
+  let total = 0
+  while (start < end) {
+    const date = new Date(start)
+    const off = daysOff.includes(date.getDay())
+    const next = Math.min(end, date.setHours(24, 0, 0, 0))
+    if (!off) total += next - start
+    start = next
+  }
+  return total
+}
+
+function readingPace(history, key, reset, duration, fetchedAt, used, daysOff) {
   let series = history[key]
   if (!series || series.reset !== reset) series = history[key] = { reset, entries: [] }
   const entries = series.entries
-  if (entries.length && fetchedAt <= entries[entries.length - 1].fetchedAt) return series.pace
-  entries.push({ fetchedAt, used })
+  const calendar = duration === 7 * day && daysOff?.length ? daysOff.join() : ''
+  const changed = series.calendar !== calendar
+  const latest = entries[entries.length - 1]
+  if (latest && fetchedAt <= latest.fetchedAt) {
+    if (!changed) return series.pace
+    fetchedAt = latest.fetchedAt
+    used = latest.used
+  } else entries.push({ fetchedAt, used })
+  series.calendar = calendar
   while (fetchedAt - entries[0].fetchedAt > hour / 2) entries.shift()
   const dt = fetchedAt - entries[0].fetchedAt
   const du = used - entries[0].used
   const flat = entries.length >= 3 && entries.slice(-3).every(entry => entry.used === used)
   const recent = !flat && dt >= hour / 6 && du >= .03 - 1e-12 ? (du - .01) / (dt / duration) : 0
-  series.pace = pace(used, reset - fetchedAt, duration, recent, series.pace?.balanceStep)
+  let fraction
+  if (calendar) {
+    const start = reset - duration
+    const total = workingTime(start, reset, daysOff)
+    fraction = total ? workingTime(Math.max(start, fetchedAt), reset, daysOff) / total : 0
+  }
+  series.pace = pace(used, reset - fetchedAt, duration, recent, changed ? 0 : series.pace?.balanceStep, fraction)
   return series.pace
 }
 
@@ -99,7 +124,8 @@ function creditSummary(kinds, now) {
   return summary
 }
 
-function readRecord(provider, record, now, history, monitorSession) {
+function readRecord(provider, record, now, history, settings) {
+  const monitorSession = settings.sessionMode !== 'off'
   const data = { provider, windows: [], extraLines: [], sessionPace: null, weeklyPace: null,
     resetCredits: null, fableResetCredits: null, fable: null, plan: '', stale: false, expiredAt: 0, reauth: false, status: 'setup',
     tooltip: 'Set up ' + (providerNames[provider] || provider) + ' in Omarchy' }
@@ -200,7 +226,7 @@ function readRecord(provider, record, now, history, monitorSession) {
       win.resetText = countdown(remaining)
       win.resetAtText = resetAt(new Date(reset), remaining)
       if (!data.stale) {
-        win.pace = readingPace(history, `${provider}:${kind}:${duration}:${occurrence}`, reset, duration, record.limitsFetchedAt, limit.percent)
+        win.pace = readingPace(history, `${provider}:${kind}:${duration}:${occurrence}`, reset, duration, record.limitsFetchedAt, limit.percent, settings.daysOff)
         const gauge = weekly ? 'weeklyPace' : 'sessionPace'
         if (!data[gauge] || win.pace.balanceStep < data[gauge].balanceStep) data[gauge] = win.pace
       }
@@ -236,8 +262,8 @@ function readRecord(provider, record, now, history, monitorSession) {
  * - fable: null or {label, left, color, resetText, resetAtText}, the Fable week, kept out of windows so it never
  *   drives pace, Auto or the bar.
  */
-function snapshot(provider, record, now, history = {}, monitorSession = true) {
-  const data = readRecord(provider, record, now, history, monitorSession)
+function snapshot(provider, record, now, history = {}, settings = {}) {
+  const data = readRecord(provider, record, now, history, settings)
   data.limitsFetchedAt = record && Number.isFinite(record.limitsFetchedAt) ? record.limitsFetchedAt : undefined
   if (data.paused && !data.weeklyResetAt) data.weeklyResetAt = history[`${provider}:weekly:${7 * day}:0`]?.reset
   data.limitsStale = !!record && record.limitsStale === true
@@ -293,7 +319,7 @@ function sessionNudge(win, data) {
     && data.windows.some(w => w.kind === 'weekly' && w.left > 0)
 }
 
-function snapshotFromText(provider, text, now, history, monitorSession) {
+function snapshotFromText(provider, text, now, history, settings) {
   let record = null
   try {
     if (text) record = JSON.parse(text)
@@ -302,7 +328,7 @@ function snapshotFromText(provider, text, now, history, monitorSession) {
     data.tooltip = 'Invalid usage record'
     return data
   }
-  return snapshot(provider, record, now, history, monitorSession)
+  return snapshot(provider, record, now, history, settings)
 }
 
 function drainsFromText(text, now) {

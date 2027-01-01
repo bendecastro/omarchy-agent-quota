@@ -40,7 +40,7 @@ Not built: working hours within a day, different days per provider, learning the
 ## Steps
 
 - [x] Settings, test first: both keys parsed, written and described (`Settings.js`), including bad values, all seven days, commas, full names and letter case.
-- [ ] Working time and weekly pace, test first (`Usage.js`): requirements 3, 6 and 7, with a clock change, a reset inside a day off, and the even Monday to Friday week above for all seven reset days.
+- [x] Working time and weekly pace, test first (`Usage.js`): requirements 3, 6 and 7, with a clock change, a reset inside a day off, and the even Monday to Friday week above for all seven reset days.
 - [ ] Surplus rule and last day, test first (`Usage.js`, `Visibility.js`, `Refresh.js`): requirements 2, 4 and 5 on On, Auto and Quiet.
 - [ ] QML passes the settings through; `scripts/qml-test` covers a save that changes pace on the bar.
 - [ ] Docs in the same commits: `docs/settings.md`, `docs/glossary.md`, dated amendments to ADR 0001 (working time, unused quota) and ADR 0002 (last day), one short mention in `README.md`.
