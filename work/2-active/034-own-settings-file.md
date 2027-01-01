@@ -62,6 +62,8 @@ Plan review: none: cheap to undo, and every diff is reviewed before the next ite
 | --- | --- | --- |
 | no file | host starts | file written from injected settings; those settings in use meanwhile |
 | no file | writing fails (read-only home) | injected settings in use; panel changes apply for the session; no retry loop |
+| file empty or unreadable | host starts | injected settings or defaults in use; panel changes apply for the session; nothing is written; a later good file is read and shared |
+| file read | panel change, writing fails (read-only file) | changes apply for the session; the next panel change tries again; an edit outside is re-read and wins |
 | file read | panel change | newest text re-read, lines changed, written, shared with all bars |
 | file read | edited outside | re-read, shared with all bars |
 | file read | deleted outside | last settings stay in use; the next panel change writes a full file from them; a cold start without a file imports injected settings or defaults again |

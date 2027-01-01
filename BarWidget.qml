@@ -117,19 +117,9 @@ BarWidget {
     printErrors: false
     onLoaded: readError = FileViewError.Success
     onLoadFailed: error => readError = error
+    property bool unsaved: false
+    onSaveFailed: unsaved = true
     onFileChanged: root.syncSettings()
-  }
-
-  // Omarchy injects the layout entry after loading the widget. Also handle
-  // hosts which never supply settings for a new, unconfigured widget.
-  Timer {
-    id: injectionFallback
-    interval: 100
-    onTriggered: root.syncSettings()
-  }
-  onSettingsChanged: if (ShellState.isHost(root) && ShellState.settingsText === null) {
-    injectionFallback.stop()
-    syncSettings()
   }
 
   function syncSettings(key, value) {
@@ -139,12 +129,21 @@ BarWidget {
     let text = disk
     const missing = settingsFile.readError === FileViewError.FileNotFound
     if (missing) {
-      if (!key && (ShellState.settingsText !== null || injectionFallback.running)) return
+      if (!key && ShellState.settingsText !== null) return
       text = Settings.format(ShellState.preferences || Settings.read(settings))
-    } else if (settingsFile.readError !== FileViewError.Success || !disk.trim()) return
+    } else if (settingsFile.readError !== FileViewError.Success || !disk.trim()) {
+      // Nothing read yet: use the injected settings and panel changes for this session, unsaved.
+      if (ShellState.settingsText === null && (key || !ShellState.preferences)) {
+        text = Settings.format(ShellState.preferences || Settings.read(settings))
+        ShellState.shareSettings(root, null, Settings.parse(Settings.change(text, key, value)))
+      }
+      return
+    } else if (disk === ShellState.unsavedOver) text = ShellState.settingsText
     if (key) text = Settings.change(text, key, value)
-    if (missing || text !== disk) settingsFile.setText(text)
-    if (text !== ShellState.settingsText) ShellState.shareSettings(root, text, Settings.parse(text))
+    settingsFile.unsaved = false
+    if (missing || (key && text !== disk)) settingsFile.setText(text)
+    if (key || text !== ShellState.settingsText)
+      ShellState.shareSettings(root, text, Settings.parse(text), settingsFile.unsaved ? disk : null)
   }
 
   function handleOpenPopup(tab) {
@@ -501,9 +500,9 @@ BarWidget {
 
   function becomeHost() {
     pollTimer.start()
-    if (ShellState.settingsText === null && !Object.keys(settings || {}).length) injectionFallback.start()
     settingsFile.path = settingsPath
-    syncSettings()
+    // Omarchy injects the layout entry right after creating the widget, in the same turn.
+    Qt.callLater(syncSettings)
     reader.snapshots = ShellState.readings // before activation, so a partial read never blanks a pill
     reader.active = true
     readRecords(Settings.supportedProviders, "")

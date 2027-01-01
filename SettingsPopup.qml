@@ -185,11 +185,6 @@ KeyboardPanel {
     text: root.t("overview.tokenmaxxing", "Tokenmaxxing")
   }
 
-  function providerMode(id) {
-    if (!enabledProviders.includes(id)) return "off"
-    return preferences.autoProviders.includes(id) ? "auto" : "on"
-  }
-
   property var cursorButtons: []
   property var cursor: ({ row: "header", action: activeTab === "settings" ? "overview" : "settings", goal: null })
   readonly property var cursorRows: PanelCursor.layout({
@@ -640,7 +635,7 @@ KeyboardPanel {
           readonly property var card: {
             const s = root.strings
             return Card.present(overviewCard.snap, {
-              isAuto: root.providerMode(overviewCard.modelData) === "auto",
+              isAuto: Settings.providerMode(root.preferences, overviewCard.modelData) === "auto",
               overview: true,
               age: overviewUpdate.age,
               t: (key, fallback) => s ? s.t(key) : fallback,
@@ -667,7 +662,7 @@ KeyboardPanel {
               anchors.verticalCenter: parent.verticalCenter
               provider: overviewCard.modelData
               snapshot: overviewCard.snap
-              isAuto: root.providerMode(overviewCard.modelData) === "auto"
+              isAuto: Settings.providerMode(root.preferences, overviewCard.modelData) === "auto"
               overview: true
               translate: root.t
             }
@@ -899,7 +894,7 @@ KeyboardPanel {
               id: providerRow
               required property string modelData
               readonly property var actions: root.cursorRows.find(line => line[0].row === modelData) || []
-              readonly property string mode: root.providerMode(modelData)
+              readonly property string mode: Settings.providerMode(root.preferences, modelData)
               readonly property bool isEnabled: mode !== "off"
 
               width: column.width

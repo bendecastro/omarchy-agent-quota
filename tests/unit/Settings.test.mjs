@@ -111,6 +111,18 @@ test('moving swaps enabled lines including comments, even across disabled and om
         const row = name => `${name}=on # ${name}`
         assert.equal(result, text.replace(row(id), '@').replace(row(target), row(id)).replace('@', row(target)))
       }
+      // An older line for any listed provider, at every place above the one that counts.
+      const lines = text.split('\r\n')
+      for (const old of listed) for (let at = 0; at <= lines.findIndex(line => line.startsWith(old)); at++) {
+        const before = lines.toSpliced(at, 0, `${old}=${old === 'codex' ? 'on' : 'off'} # old`)
+        const after = Settings.change(before.join('\r\n'), 'moveProvider', { id, delta })
+        assert.deepEqual([...Settings.parse(after).preferences.providers], expected)
+        if (!target) assert.equal(after, before.join('\r\n'))
+        if (!listed.includes(id) || !listed.includes(target)) continue
+        const moved = after.split('\r\n')
+        assert.deepEqual(moved.toSorted(), before.toSorted())
+        for (const [line, kept] of before.entries()) if (!ids.some(name => kept.startsWith(name))) assert.equal(moved[line], kept)
+      }
     }
   }
   assert.equal(Settings.change('grok=on\n# note\nmargin=3', 'providerMode', { id: 'claude', mode: 'off' }),

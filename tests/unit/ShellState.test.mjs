@@ -467,6 +467,7 @@ const barCode = compile(barSource, {
   resetWake: { body: handler('resetWakeTimer', 'onTriggered') },
   signInFollowUp: { body: handler('postSignInRefreshTimer', 'onTriggered') },
   refreshStopped: { on: 'refreshProcess', body: handler('refreshProcess', 'onRunningChanged') },
+  saveFailed: { on: 'settingsFile', body: handler('settingsFile', 'onSaveFailed') },
   snapshotsChanged: { on: 'reader', body: handler('reader', 'onSnapshotsChanged') },
   published: { body: publishBody },
   publishedChanged: { body: publishedHandler },
@@ -483,10 +484,10 @@ function library(name, ...imports) {
 const [Usage, Visibility, Settings, Refresh, SignIn] = ['Usage', 'Visibility', 'Settings', 'Refresh', 'SignIn'].map(name => library(name)())
 const createShellState = library('ShellState', 'SignIn', 'Refresh')
 
-function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = false) {
+function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = false, config) {
   const clock = { now }
   const s = createShellState(SignIn, Refresh)
-  const parsed = [], started = [], bars = [], disk = {}
+  const parsed = [], started = [], bars = [], disk = { config }, later = []
   const CountedUsage = { ...Usage, snapshotFromText(provider, ...rest) {
     parsed.push(provider)
     return Usage.snapshotFromText(provider, ...rest)
@@ -529,11 +530,12 @@ function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = fal
       lastTick: clock.now, graceUntil: 0, refreshHistory: s.shared.history, beforeRefresh: {}, ownsRefresh: false,
       refreshFeedback: {}, refreshing: false, postSignInRefresh: null, popupTab: 'overview',
       FileViewError: { FileNotFound: 'missing', Success: 'ok' },
-      settingsPath: 'settings.conf', injectionFallback: timer(),
+      settingsPath: 'settings.conf', Qt: { callLater: fn => later.push(fn) },
       settingsFile: {
+        unsaved: false,
         get readError() { return disk.config === undefined ? 'missing' : disk.config === null ? 'denied' : 'ok' },
         reload() {}, text() { return disk.config === null ? 'font-size=12' : disk.config || '' },
-        setText(text) { if (!readOnly) disk.config = text },
+        setText(text) { if (readOnly) bar.saveFailed(); else disk.config = text },
       },
       pollTimer: timer(), resetWakeTimer: timer(), feedbackTimer: timer(), postSignInRefreshTimer: timer(),
       refreshProcess: {
@@ -563,12 +565,18 @@ function monitors(count, enabled = ['claude', 'codex', 'gemini'], readOnly = fal
     beforeRegister()
     s.register(bar)
     bars.push(bar)
+    endTurn()
     return { bar, atOnce }
   }
 
   function remove(bar) {
     bars.splice(bars.indexOf(bar), 1)
     s.detach(bar, clock.now, { started: bar.refreshProcess.command, interruptedError: 'interrupted' })
+    endTurn()
+  }
+
+  function endTurn() {
+    while (later.length) later.shift()()
   }
 
   // The reader's file watch delivers a changed record.
@@ -898,4 +906,60 @@ test('read-only home keeps injected and panel settings for the session without r
   m.s.host().syncSettings()
   for (const bar of m.bars) assert.equal(bar.preferences.sessionMode, 'off')
   assert.equal(m.disk.config, undefined)
+})
+
+test('a cold start on an empty or unreadable file uses injected and panel settings until a good file appears', () => {
+  for (const config of ['', ' \r\n', null]) {
+    const m = monitors(2, ['grok', 'claude'], false, config)
+    const sees = (providers, mode) => {
+      for (const bar of m.bars) assert.deepEqual([[...bar.preferences.providers], bar.preferences.sessionMode], [providers, mode])
+      assert.equal(m.disk.config, config)
+    }
+    sees(['grok', 'claude'], 'full')
+    m.s.host().syncSettings('sessionMode', 'off')
+    m.s.host().syncSettings('providerMode', { id: 'claude', mode: 'off' })
+    sees(['grok'], 'off')
+    m.s.host().syncSettings()
+    m.remove(m.s.host())
+    m.add()
+    sees(['grok'], 'off')
+    m.disk.config = 'font-size=19'
+    m.s.host().syncSettings()
+    for (const bar of m.bars) assert.deepEqual([bar.preferences.fontSize, bar.preferences.sessionMode], [19, 'full'])
+    assert.equal(m.disk.config, 'font-size=19')
+  }
+})
+
+test('panel changes to a read-only file last for the session, until the file is edited or can be saved', () => {
+  for (const edited of [true, false]) {
+    const config = 'font-size=19 # mine\nclaude=on'
+    const m = monitors(2, [], true, config)
+    const sees = (mode, resets, size) => {
+      for (const bar of m.bars)
+        assert.deepEqual([bar.preferences.sessionMode, bar.preferences.showResetCredits, bar.preferences.fontSize], [mode, resets, size])
+    }
+    m.s.host().syncSettings('sessionMode', 'off')
+    m.s.host().syncSettings()
+    sees('off', true, 19)
+    m.s.host().syncSettings('showResetCredits', false)
+    m.remove(m.s.host())
+    m.add()
+    const host = m.s.host()
+    host.settingsFile.setText = () => assert.fail('retried a failed save')
+    host.syncSettings()
+    sees('off', false, 19)
+    assert.equal(m.disk.config, config)
+    if (edited) {
+      m.disk.config = 'font-size=12'
+      host.syncSettings()
+      sees('full', true, 12)
+    } else {
+      host.settingsFile.setText = text => { m.disk.config = text }
+      host.syncSettings('sessionMode', 'bar')
+      host.syncSettings()
+      sees('bar', false, 19)
+      assert.match(m.disk.config, /^font-size=19 # mine\nclaude=on\n/)
+      assert.match(m.disk.config, /banked-resets = off/)
+    }
+  }
 })

@@ -22,6 +22,11 @@ QtObject {
   // The refresh stand-in in scripts/qml-test waits for this file.
   readonly property FileView finishRefresh: FileView { path: Quickshell.env("HOME") + "/finish-refresh"; printErrors: false }
 
+  readonly property Process shell: Process {
+    property int code: 0
+    onExited: exitCode => code = exitCode
+  }
+
   readonly property Timer next: Timer {
     interval: 10
     running: true
@@ -51,6 +56,13 @@ QtObject {
 
   function* until(condition) {
     while (!condition()) yield
+  }
+
+  function* run(script) {
+    shell.command = ["/usr/bin/sh", "-c", 'PATH=/usr/bin; cd "$HOME/.config/agent-quota" && ' + script]
+    shell.running = true
+    yield* until(() => !shell.running)
+    check(shell.code === 0, "failed: " + script)
   }
 
   function expectParses(count, event, act) {
@@ -103,7 +115,7 @@ QtObject {
       widgets[0].wentBlank = false // it had nothing to show before its first read
       add()
       add()
-    }, () => widgets.every(widget => widget.providerSnapshots.muse.limitsFetchedAt))
+    }, () => widgets.every(widget => widget.providerSnapshots.muse?.limitsFetchedAt))
     expectSameReadings(widgets, "start")
     config.reload()
     check(config.text().includes("font-size = 14") && widgets.every(w => w.baseFontSize === 14), "late injection was not migrated")
@@ -158,5 +170,40 @@ QtObject {
     yield* until(() => !ShellState.host())
     expectParses(recordCount, "the first bar after all had left", add)
     expectSameReadings(widgets, "first bar after all had left")
+
+    // Each part below needs the real FileView: a stand-in cannot show links or permissions.
+    function* coldStart(setup, settings) {
+      while (widgets.length) widgets.pop().destroy()
+      yield* until(() => !ShellState.host())
+      yield* run(setup)
+      ShellState.settingsText = ShellState.preferences = null
+      add()
+      if (settings) widgets[0].settings = settings
+    }
+    function* soon(condition, message) {
+      const end = Date.now() + 2000
+      yield* until(() => condition() || Date.now() >= end)
+      check(condition(), message)
+    }
+    yield* coldStart("rm settings.conf")
+    yield* soon(() => widgets[0].preferences.providers.length === 5, "a bar without injected settings has no defaults")
+    yield* run("grep -q '^font-size = 11$' settings.conf")
+
+    yield* run("mkdir ../dotfiles && mv settings.conf ../dotfiles/quota.conf && ln -s ../dotfiles/quota.conf settings.conf")
+    widgets[0].syncSettings("sessionMode", "off")
+    yield* run("test -L settings.conf && grep -q '^5-hour-window = off$' ../dotfiles/quota.conf")
+
+    yield* run("chmod 444 ../dotfiles/quota.conf")
+    widgets[0].syncSettings("sessionMode", "bar")
+    widgets[0].syncSettings()
+    check(widgets[0].preferences.sessionMode === "bar", "a poll undid a panel change to a read-only file")
+    yield* run("grep -q '^5-hour-window = off$' settings.conf")
+
+    yield* coldStart("chmod 000 ../dotfiles/quota.conf", { fontSize: 14 })
+    yield* soon(() => widgets[0].baseFontSize === 14 && widgets[0].preferences.providers.length === 5,
+      "a cold start on an unreadable file ignores the injected settings")
+    yield* run("chmod 644 ../dotfiles/quota.conf")
+    widgets[0].syncSettings()
+    check(widgets[0].baseFontSize === 11 && widgets[0].preferences.sessionMode === "off", "the readable file was not picked up")
   }
 }
