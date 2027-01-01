@@ -45,7 +45,7 @@ When prompted, enable the widget and accept the preselected **left** section (Om
 omarchy plugin enable bc.agent-quota
 ```
 
-To move it, for example to the start of the right section:
+To move it, drag it along the bar, or use a command. For example, to put it at the start of the right section:
 
 ```sh
 omarchy bar move bc.agent-quota --section right --index 0

@@ -134,7 +134,9 @@ function format(preferences) {
     if (option.comment) lines.push("", "# " + option.comment)
     lines.push(name.padEnd(option.width || 0) + " = " + encode(option, preferences[option.key]))
   }
-  lines.push("", "# Keyboard shortcut: set in ~/.config/hypr/bindings.lua",
+  lines.push("", "# Place on the bar: drag it, or run",
+    "#   omarchy bar move bc.agent-quota --section right",
+    "", "# Keyboard shortcut: set in ~/.config/hypr/bindings.lua",
     "# (Settings > Keyboard shortcut shows the current one and opens that file)", "")
   return lines.join("\n")
 }

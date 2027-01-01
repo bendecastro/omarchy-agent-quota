@@ -93,6 +93,7 @@ the shell skips the retry delay.
 **Bar details** in the panel sets Percentages and Reset countdowns together.
 When the settings differ, the panel shows **mixed**. Edit the file to set them separately, hide the banked reset badge or adjust sizes.
 **Keyboard shortcut** opens `~/.config/hypr/bindings.lua`; the shortcut belongs to Hyprland.
+The place on the bar belongs to Omarchy: drag the widget, or use [`omarchy bar move`](../README.md#install).
 
 ## Editing and recovery
 
