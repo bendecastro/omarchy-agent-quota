@@ -1043,7 +1043,9 @@ KeyboardPanel {
           Text {
             visible: !!root.settingsIssue
             width: settingsTab.width
-            text: root.settingsIssue ? root.t("settingsIssue", "Line %1 not understood: %2").arg(root.settingsIssue.line).arg(root.settingsIssue.text) : ""
+            text: !root.settingsIssue ? ""
+              : root.settingsIssue.unsaved ? root.t("settingsUnsaved", "Not changed: the settings file can't be saved")
+              : root.t("settingsIssue", "Line %1 not understood: %2").arg(root.settingsIssue.line).arg(root.settingsIssue.text)
             textFormat: Text.PlainText
             elide: Text.ElideRight
             color: Commons.Color.popups.text

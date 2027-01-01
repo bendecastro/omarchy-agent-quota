@@ -48,8 +48,8 @@ file exists. Neither `omarchy bar set` nor Omarchy's widget settings change this
 If you delete the file, the next panel change recreates it from the current choices,
 but a cold start without it imports the widget settings or defaults again.
 If the file is empty or unreadable, the bar keeps its last settings and won't write
-over it. At a cold start it uses the widget settings or defaults instead, and panel
-changes last only for the session. They also do if the file can't be created or is read-only.
+over it; at a cold start it uses the widget settings or defaults. When the file can't be
+read or saved, a panel change is not applied and the panel says so.
 
 ## Quota drain
 

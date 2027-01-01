@@ -196,7 +196,7 @@ QtObject {
     yield* run("chmod 444 ../dotfiles/quota.conf")
     widgets[0].syncSettings("sessionMode", "bar")
     widgets[0].syncSettings()
-    check(widgets[0].preferences.sessionMode === "bar", "a poll undid a panel change to a read-only file")
+    check(widgets[0].preferences.sessionMode === "off" && widgets[0].settingsIssue?.unsaved, "a change that could not be saved was applied or not reported")
     yield* run("grep -q '^5-hour-window = off$' settings.conf")
 
     yield* coldStart("chmod 000 ../dotfiles/quota.conf", { fontSize: 14 })

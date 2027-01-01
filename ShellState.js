@@ -9,8 +9,6 @@ var visibilityMemory = {}
 var readings = {}
 var drains = {}
 var settingsText = null
-// The file's text when saving settingsText over it failed, so a poll does not undo the change.
-var unsavedOver = null
 var preferences = null
 var settingsIssue = null
 
@@ -83,16 +81,19 @@ function shareReadings(from, next) {
   for (const widget of live) widget.readings = readings
 }
 
-function shareSettings(from, text, parsed, over = null) {
+function shareSettings(from, text, parsed) {
   if (!isHost(from)) return
   settingsText = text
-  unsavedOver = over
   preferences = parsed.preferences
-  settingsIssue = parsed.issue
-  for (const widget of live) {
-    widget.preferences = preferences
-    widget.settingsIssue = settingsIssue
-  }
+  for (const widget of live) widget.preferences = preferences
+  shareSettingsIssue(from, parsed.issue)
+}
+
+// Either { line, text } not understood, or { unsaved: true } after a panel change that could not be saved.
+function shareSettingsIssue(from, issue) {
+  if (!isHost(from)) return
+  settingsIssue = issue
+  for (const widget of live) widget.settingsIssue = issue
 }
 
 function shareDrains(from, next) {

@@ -896,70 +896,62 @@ test('empty and unreadable files block edits; deletion waits for a panel change 
   }
 })
 
-test('read-only home keeps injected and panel settings for the session without retrying on poll', () => {
+// One rule for every file that cannot be saved: the bar keeps showing what it read, and every panel says so.
+function refuses(m, key, value) {
+  const before = m.bars.map(bar => structuredClone(bar.preferences))
+  const config = m.disk.config
+  m.s.host().syncSettings(key, value)
+  m.s.host().syncSettings()
+  assert.deepEqual(m.bars.map(bar => structuredClone(bar.preferences)), before)
+  assert.deepEqual(m.bars.map(bar => bar.settingsIssue?.unsaved), m.bars.map(() => true))
+  assert.equal(m.disk.config, config)
+}
+
+test('a read-only home keeps the injected settings, refuses panel changes and never retries on poll', () => {
   const m = monitors(2, ['claude'], true)
   assert.deepEqual(m.enabled, ['claude'])
-  m.s.host().syncSettings('sessionMode', 'off')
+  refuses(m, 'sessionMode', 'off')
   m.remove(m.s.host())
   m.add()
   m.s.host().settingsFile.setText = () => assert.fail('retried a failed save')
   m.s.host().syncSettings()
-  for (const bar of m.bars) assert.equal(bar.preferences.sessionMode, 'off')
-  assert.equal(m.disk.config, undefined)
+  for (const bar of m.bars) assert.deepEqual([...bar.preferences.providers], ['claude'])
 })
 
-test('a cold start on an empty or unreadable file uses injected and panel settings until a good file appears', () => {
+test('a cold start on an empty or unreadable file uses the injected settings until a good file appears', () => {
   for (const config of ['', ' \r\n', null]) {
     const m = monitors(2, ['grok', 'claude'], false, config)
-    const sees = (providers, mode) => {
-      for (const bar of m.bars) assert.deepEqual([[...bar.preferences.providers], bar.preferences.sessionMode], [providers, mode])
+    const sees = () => {
+      for (const bar of m.bars) assert.deepEqual([...bar.preferences.providers], ['grok', 'claude'])
       assert.equal(m.disk.config, config)
     }
-    sees(['grok', 'claude'], 'full')
-    m.s.host().syncSettings('sessionMode', 'off')
-    m.s.host().syncSettings('providerMode', { id: 'claude', mode: 'off' })
-    sees(['grok'], 'off')
-    m.s.host().syncSettings()
+    sees()
+    refuses(m, 'providerMode', { id: 'claude', mode: 'off' })
     m.remove(m.s.host())
     m.add()
-    sees(['grok'], 'off')
+    sees()
     m.disk.config = 'font-size=19'
     m.s.host().syncSettings()
-    for (const bar of m.bars) assert.deepEqual([bar.preferences.fontSize, bar.preferences.sessionMode], [19, 'full'])
+    for (const bar of m.bars) assert.deepEqual([bar.preferences.fontSize, bar.settingsIssue], [19, null])
     assert.equal(m.disk.config, 'font-size=19')
   }
 })
 
-test('panel changes to a read-only file last for the session, until the file is edited or can be saved', () => {
-  for (const edited of [true, false]) {
-    const config = 'font-size=19 # mine\nclaude=on'
-    const m = monitors(2, [], true, config)
-    const sees = (mode, resets, size) => {
-      for (const bar of m.bars)
-        assert.deepEqual([bar.preferences.sessionMode, bar.preferences.showResetCredits, bar.preferences.fontSize], [mode, resets, size])
-    }
-    m.s.host().syncSettings('sessionMode', 'off')
+test('a read-only file refuses panel changes; outside edits always win and a later save clears the message', () => {
+  const m = monitors(2, [], true, 'font-size=19 # mine\n5-hour-window=full')
+  refuses(m, 'sessionMode', 'off')
+  // The same change made by hand, then undone.
+  for (const mode of ['off', 'full']) {
+    m.disk.config = `font-size=19 # mine\n5-hour-window=${mode}`
     m.s.host().syncSettings()
-    sees('off', true, 19)
-    m.s.host().syncSettings('showResetCredits', false)
+    for (const bar of m.bars) assert.equal(bar.preferences.sessionMode, mode)
     m.remove(m.s.host())
     m.add()
-    const host = m.s.host()
-    host.settingsFile.setText = () => assert.fail('retried a failed save')
-    host.syncSettings()
-    sees('off', false, 19)
-    assert.equal(m.disk.config, config)
-    if (edited) {
-      m.disk.config = 'font-size=12'
-      host.syncSettings()
-      sees('full', true, 12)
-    } else {
-      host.settingsFile.setText = text => { m.disk.config = text }
-      host.syncSettings('sessionMode', 'bar')
-      host.syncSettings()
-      sees('bar', false, 19)
-      assert.match(m.disk.config, /^font-size=19 # mine\nclaude=on\n/)
-      assert.match(m.disk.config, /banked-resets = off/)
-    }
   }
+  refuses(m, 'sessionMode', 'off')
+  m.s.host().settingsFile.setText = text => { m.disk.config = text }
+  m.s.host().syncSettings('showResetCredits', false)
+  for (const bar of m.bars)
+    assert.deepEqual([bar.preferences.sessionMode, bar.preferences.showResetCredits, bar.settingsIssue], ['full', false, null])
+  assert.match(m.disk.config, /^font-size=19 # mine\n5-hour-window=full\n/)
 })

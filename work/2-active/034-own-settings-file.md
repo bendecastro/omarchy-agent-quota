@@ -13,8 +13,7 @@ Plan driver: self
 Planned by: pi · anthropic/claude-opus-5-6:high
 Built by: pi · openai-codex/gpt-6.3-astra:low
 Plan review: none: cheap to undo, and every diff is reviewed before the next item builds on it; the owner looks at the live bar before a push
-Replanning: panel changes that cannot be saved kept producing new failure paths — decides: owner
-Rounds: 2 blocking reviews, 0 replans
+Rounds: 2 blocking reviews, 1 replans
 Reviewed by: pi · anthropic/claude-opus-5-6:medium, recheck openai-codex/gpt-6.3-astra:medium
 Gate: `scripts/gate` passed on 7c93bc4 (2027-01-01)
 
@@ -65,9 +64,9 @@ Gate: `scripts/gate` passed on 7c93bc4 (2027-01-01)
 | State | Event | Next |
 | --- | --- | --- |
 | no file | host starts | file written from injected settings; those settings in use meanwhile |
-| no file | writing fails (read-only home) | injected settings in use; panel changes apply for the session; no retry loop |
-| file empty or unreadable | host starts | injected settings or defaults in use; panel changes apply for the session; nothing is written; a later good file is read and shared |
-| file read | panel change, writing fails (read-only file) | changes apply for the session; the next panel change tries again; an edit outside is re-read and wins |
+| no file | writing fails (read-only home) | injected settings in use; a panel change is not applied and the panel says so; no retry loop |
+| file empty or unreadable | host starts | injected settings or defaults in use; a panel change is not applied and the panel says so; nothing is written; a later good file is read and shared |
+| file read | panel change, writing fails (read-only file) | not applied, and the panel says so; the next panel change tries again from the file's text |
 | file read | panel change | newest text re-read, lines changed, written, shared with all bars |
 | file read | edited outside | re-read, shared with all bars |
 | file read | deleted outside | last settings stay in use; the next panel change writes a full file from them; a cold start without a file imports injected settings or defaults again |
@@ -90,6 +89,8 @@ Trigger: two blocking reviews in a row, each on a path the state model did not h
 - Recheck: a panel change cannot be saved (read-only file), the file is then made writable, hand-edited to exactly the panel's text, and that edit undone. The undo must win. Today the bar keeps the panel's value and the next panel change writes it over the undo (`ShellState.unsavedOver` is never cleared when the file matches).
 
 Owner decides: drop "a panel change that cannot be saved still applies for the session" (recommended: the change is not applied and the panel says the file could not be saved; `unsavedOver` and this whole path go away), or keep it and clear the remembered text when the file matches.
+
+Decided by the owner, 2027-01-01: drop it.
 
 Expected change: a few lines in `BarWidget.qml` and `ShellState.js`, two state-model rows, one sentence in `docs/settings.md`.
 

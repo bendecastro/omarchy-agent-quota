@@ -132,18 +132,16 @@ BarWidget {
       if (!key && ShellState.settingsText !== null) return
       text = Settings.format(ShellState.preferences || Settings.read(settings))
     } else if (settingsFile.readError !== FileViewError.Success || !disk.trim()) {
-      // Nothing read yet: use the injected settings and panel changes for this session, unsaved.
-      if (ShellState.settingsText === null && (key || !ShellState.preferences)) {
-        text = Settings.format(ShellState.preferences || Settings.read(settings))
-        ShellState.shareSettings(root, null, Settings.parse(Settings.change(text, key, value)))
-      }
+      if (key) ShellState.shareSettingsIssue(root, { unsaved: true })
+      else if (!ShellState.preferences) ShellState.shareSettings(root, null, { preferences: Settings.read(settings), issue: null })
       return
-    } else if (disk === ShellState.unsavedOver) text = ShellState.settingsText
+    }
     if (key) text = Settings.change(text, key, value)
     settingsFile.unsaved = false
     if (missing || (key && text !== disk)) settingsFile.setText(text)
-    if (key || text !== ShellState.settingsText)
-      ShellState.shareSettings(root, text, Settings.parse(text), settingsFile.unsaved ? disk : null)
+    // The bar shows what the file says, so a change that could not be saved is not applied.
+    if (key && settingsFile.unsaved) ShellState.shareSettingsIssue(root, { unsaved: true })
+    else if (key || text !== ShellState.settingsText) ShellState.shareSettings(root, text, Settings.parse(text))
   }
 
   function handleOpenPopup(tab) {
